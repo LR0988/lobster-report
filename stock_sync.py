@@ -260,10 +260,10 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
         print(f"  ✗ 同步全球主權泰坦失敗: {e}")
         critical_failures.append(f"global_sovereign_dashboard: {e}")
 
-    # 上傳全球泰坦互補戰艦 V12 五檔精銳22號同步版最新數據 (complementary_v3_dashboard)
+    # 上傳全球泰坦互補戰艦 V16 雙梯無過擬合冠軍版最新數據 (complementary_v3_dashboard)
     try:
-        v12_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultComplementaryV3Data.json")
-        v3_data = _load_fresh_json_if_exists(v12_def_path) if reuse_fresh_json else None
+        v16_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultComplementaryV3Data.json")
+        v3_data = _load_fresh_json_if_exists(v16_def_path) if reuse_fresh_json else None
         if not v3_data or v3_data.get("status") != "ok":
             import importlib
             import complementary_v3_service
@@ -275,9 +275,9 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
                 ("complementary_v3_dashboard", json.dumps(v3_data, ensure_ascii=False)),
                 label="complementary_v3_dashboard",
             )
-            print("  ✓ 全球泰坦互補戰艦 V12 五檔精銳22號同步版最新即時數據同步至 stock_ml_cache 完成")
+            print("  ✓ 全球泰坦互補戰艦 V16 雙梯無過擬合冠軍版最新即時數據同步至 stock_ml_cache 完成")
     except Exception as e:
-        print(f"  ✗ 同步全球泰坦互補戰艦 V12 五檔精銳22號同步版失敗: {e}")
+        print(f"  ✗ 同步全球泰坦互補戰艦 V16 雙梯無過擬合冠軍版失敗: {e}")
         critical_failures.append(f"complementary_v3_dashboard: {e}")
 
     # 上傳台股因果泰坦 (大凹洞轉型波段母子艦隊 PIT) 最新數據 (causal_titan_dashboard)
