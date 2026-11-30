@@ -116,10 +116,9 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
   const [usdFx, setUsdFx] = useState(() => {
     try {
       const v = parseFloat(localStorage.getItem(keys.fx));
-      return Number.isFinite(v) && v > 20 ? v : 32.5;
-    } catch {
-      return 32.5;
-    }
+      if (Number.isFinite(v) && v > 20) return v;
+    } catch {}
+    return Number(defaultData?.latest_usdtwd) || 32.931;
   });
   const [txHistory, setTxHistory] = useState(() => {
     try {
@@ -137,6 +136,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     }
   });
   const [rebalMode, setRebalMode] = useState('shielded'); // 'shielded' (V16 含盾實戰) | 'unshielded' (V16 純股100%)
+  const [bilReserveMode, setBilReserveMode] = useState('bil_all'); // 'bil_all' | 'split_currency' | 'twd_cash'
   const [customEdits, setCustomEdits] = useState({});
   const [cashModalOpen, setCashModalOpen] = useState(false);
   const [cashAction, setCashAction] = useState('deposit');
@@ -146,6 +146,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     pos: null,
     shares: '',
     price: '',
+    fx_rate: '',
     date: '',
     tax_fee: '0',
     reason: '手動平倉獲利了結',
@@ -161,6 +162,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     currency: 'USD',
     shares: '',
     price: '',
+    fx_rate: '',
     tax_fee: '0',
     cash_flow_twd: '',
     realized_pnl_twd: '',
@@ -237,6 +239,16 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       const cur = tx.currency || (tk.endsWith('.TW') || tk.endsWith('.TWO') ? 'TWD' : 'USD');
       const fee = Number(tx.tax_fee || 0);
       if (act === '買入' || act === '買進' || act === '加碼') {
+        const isUsd = cur === 'USD';
+        const grossCur = sh * px + fee;
+        const inferredFx =
+          !isUsd
+            ? 1.0
+            : Number(tx.fx_rate) > 15
+              ? Number(tx.fx_rate)
+              : Math.abs(Number(tx.cash_flow_twd || 0)) > 0 && grossCur > 0
+                ? Math.abs(Number(tx.cash_flow_twd)) / grossCur
+                : usdFx;
         if (!posMap[tk]) {
           posMap[tk] = {
             ticker: tk,
@@ -246,6 +258,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             shares: 0,
             rawCostCur: 0,
             entryFeeCur: 0,
+            costTwdHist: 0,
             firstDate: tx.date,
             lastNote: tx.note || '',
             latestBuyTxId: tx.id,
@@ -254,6 +267,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         posMap[tk].shares += sh;
         posMap[tk].rawCostCur += sh * px;
         posMap[tk].entryFeeCur += fee;
+        posMap[tk].costTwdHist += grossCur * inferredFx;
         if (tx.date && (!posMap[tk].firstDate || tx.date < posMap[tk].firstDate)) {
           posMap[tk].firstDate = tx.date;
         }
@@ -265,6 +279,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           const ratio = sellSh / posMap[tk].shares;
           posMap[tk].rawCostCur *= (1 - ratio);
           posMap[tk].entryFeeCur *= (1 - ratio);
+          posMap[tk].costTwdHist *= (1 - ratio);
           posMap[tk].shares -= sellSh;
           if (posMap[tk].shares <= 1e-6) {
             delete posMap[tk];
@@ -286,23 +301,33 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       const livePx = lt
         ? Number(lt.price)
         : Number(matchPick?.current_price || matchPick?.entry_price || avgEntry);
-      const fx = p.currency === 'USD' ? usdFx : 1;
+      const isUsd = p.currency === 'USD';
+      const fx = isUsd ? usdFx : 1;
       const mvTwd = p.shares * livePx * fx;
-      const costTwd = (p.rawCostCur + p.entryFeeCur) * fx;
+      const totalCurCost = p.rawCostCur + p.entryFeeCur;
+      const entryFx = isUsd && totalCurCost > 0 ? p.costTwdHist / totalCurCost : 1.0;
+      const costTwd = p.costTwdHist > 0 ? p.costTwdHist : totalCurCost * fx;
       const unPnlTwd = mvTwd - costTwd;
+      const pricePnlTwd = isUsd ? ((livePx - avgEntry) * p.shares - p.entryFeeCur) * entryFx : unPnlTwd;
+      const fxPnlTwd = isUsd ? p.shares * livePx * (usdFx - entryFx) : 0;
       const retPct = costTwd > 0 ? (unPnlTwd / costTwd) * 100 : 0;
+      const stockRetPct = avgEntry > 0 ? ((livePx - avgEntry) / avgEntry) * 100 : 0;
       return {
         ...p,
         name: resolveDisplayName(p.ticker, matchPick?.name || lt?.name || p.name),
         entry_date: p.firstDate,
         entry_price: avgEntry,
         entry_fee: p.entryFeeCur,
+        entry_fx: entryFx,
         current_price: livePx,
         price_date: lt?.date || matchPick?.price_date || data?.latest_data_date,
         market_value_twd: mvTwd,
         cost_twd: costTwd,
         unrealized_pnl_twd: unPnlTwd,
+        price_pnl_twd: pricePnlTwd,
+        fx_pnl_twd: fxPnlTwd,
         unrealized_ret_pct: retPct,
+        stock_ret_pct: stockRetPct,
       };
     });
     return { idleCash: cash, userPositions: posList };
@@ -572,7 +597,77 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
 
     const trancheASuggestions = buildTeamList('A', picksA, budgetTwdA, expAPct, heldInA);
     const trancheBSuggestions = buildTeamList('B', picksB, budgetTwdB, expBPct, heldInB);
-    const pendingCount = [...trancheASuggestions, ...trancheBSuggestions].filter(
+
+    // 🛡️ BIL 護盾避險倉跟單建議 (支援全買 BIL / 分幣別泊車 / 留台幣現金)
+    const bilPrice = Number(data?.live_prices?.BIL?.price || shieldStatus?.bil_price || 91.67);
+    const bilDate = data?.live_prices?.BIL?.date || shieldStatus?.bil_price_date || data?.latest_us_date || '';
+    const usWeightA = picksA.filter((p) => p.market === 'US').reduce((s, p) => s + Number(p.tranche_weight_pct || 0), 0) / 100.0;
+    const usWeightB = picksB.filter((p) => p.market === 'US').reduce((s, p) => s + Number(p.tranche_weight_pct || 0), 0) / 100.0;
+    const totalUnshPct = Math.max(0.01, expAPct + expBPct);
+    const usShare = (expAPct * usWeightA + expBPct * usWeightB) / totalUnshPct;
+    const bilTargetPct =
+      !isShielded || bilReserveMode === 'twd_cash'
+        ? 0
+        : bilReserveMode === 'split_currency'
+          ? Number((bilReservePct * (usShare > 0.05 ? usShare : 0.5)).toFixed(1))
+          : bilReservePct;
+    const bilTargetTwd = baseCapitalTwd * (bilTargetPct / 100.0);
+    const bilTargetOrig = bilTargetTwd / usdFx;
+    const bilTargetShares = bilPrice > 0 ? Math.floor(bilTargetOrig / bilPrice) : 0;
+    const heldBil = userPositions.find((up) => up.ticker === 'BIL');
+    const curBilShares = heldBil ? Number(heldBil.shares) || 0 : 0;
+    const diffBil = bilTargetShares - curBilShares;
+    const bilKey = `sep_${effectiveRebalMode}_${bilReserveMode}_BIL`;
+    let bilAction = '續抱';
+    let bilColor = '#10B981';
+    let bilRecShares = 0;
+    let bilBalanced = true;
+    if (bilTargetShares === 0 && curBilShares > 0) {
+      bilAction = '賣出';
+      bilColor = '#EF4444';
+      bilRecShares = curBilShares;
+      bilBalanced = false;
+    } else if (diffBil > 0) {
+      bilAction = curBilShares > 0 ? '加碼' : '買入';
+      bilColor = curBilShares > 0 ? '#38BDF8' : '#F59E0B';
+      bilRecShares = diffBil;
+      bilBalanced = false;
+    } else if (diffBil < 0 && Math.abs(diffBil) * bilPrice * usdFx > Math.max(3000, baseCapitalTwd * 0.02)) {
+      bilAction = '減持';
+      bilColor = '#F59E0B';
+      bilRecShares = Math.abs(diffBil);
+      bilBalanced = false;
+    }
+    const bilSuggestion = {
+      key: bilKey,
+      teamId: 'SHIELD',
+      rank: 0,
+      action: bilAction,
+      actionColor: bilColor,
+      ticker: 'BIL',
+      name: 'SPDR 1-3月美國國庫券 ETF (BIL 護盾避險池)',
+      sector: 'T-Bill 避險收息',
+      market: '美股',
+      currency: 'USD',
+      trancheWeightPct: bilTargetPct,
+      totalWeightPct: bilTargetPct,
+      targetTwd: bilTargetTwd,
+      targetOrig: bilTargetOrig,
+      currentShares: curBilShares,
+      targetShares: bilTargetShares,
+      recShares: bilRecShares,
+      recAmountOrig: bilRecShares * bilPrice,
+      recAmountTwd: bilRecShares * bilPrice * usdFx,
+      defaultPrice: bilPrice,
+      priceDate: bilDate,
+      defaultTaxFee: bilRecShares > 0 ? calcFee('BIL', bilAction, bilRecShares, bilPrice) : 0,
+      role: '🛡️ dd252 護盾 BIL 短債避險',
+      heldPos: heldBil,
+      isBalanced: bilBalanced,
+      isExecuted: dismissedSuggestions.includes(bilKey),
+    };
+
+    const pendingCount = [...trancheASuggestions, ...trancheBSuggestions, ...(bilTargetPct > 0 || curBilShares > 0 ? [bilSuggestion] : [])].filter(
       (s) => s.action !== '續抱' && !s.isExecuted && s.recShares > 0
     ).length;
 
@@ -581,20 +676,23 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       expAPct,
       expBPct,
       bilReservePct,
+      bilTargetPct,
       budgetTwdA,
       budgetTwdB,
       bilReserveTwd,
       trancheASuggestions,
       trancheBSuggestions,
+      bilSuggestion,
       pendingCount,
     };
-  }, [totalNetAssetsTwd, effectiveRebalMode, trancheA, trancheB, shieldStatus, userPositions, usdFx, dismissedSuggestions, data]);
+  }, [totalNetAssetsTwd, effectiveRebalMode, bilReserveMode, trancheA, trancheB, shieldStatus, userPositions, usdFx, dismissedSuggestions, data]);
 
   const getRowValues = (sugg) => {
     const edits = customEdits[sugg.key] || {};
     return {
       shares: edits.shares !== undefined ? edits.shares : String(sugg.recShares),
       price: edits.price !== undefined ? edits.price : String(sugg.defaultPrice),
+      fxRate: edits.fxRate !== undefined ? edits.fxRate : String(sugg.currency === 'USD' ? usdFx : 1),
     };
   };
 
@@ -616,15 +714,16 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const rowVal = getRowValues(sugg);
     const shares = parseFloat(rowVal.shares);
     const price = parseFloat(rowVal.price);
+    const parsedFx = parseFloat(rowVal.fxRate);
     if (!Number.isFinite(shares) || shares <= 0 || !Number.isFinite(price) || price <= 0) {
       alert('請輸入有效股數與成交價格');
       return;
     }
     const isUsd = sugg.currency === 'USD';
-    const fx = isUsd ? usdFx : 1;
+    const fx = isUsd ? (Number.isFinite(parsedFx) && parsedFx > 15 ? parsedFx : usdFx) : 1;
     const fee = calcFee(sugg.ticker, sugg.action, shares, price);
     const today = data?.latest_data_date || new Date().toISOString().split('T')[0];
-    const teamTag = sugg.teamId === 'A' ? '🅰️ 1號A隊調倉' : '🅱️ 22號B隊調倉';
+    const teamTag = sugg.teamId === 'SHIELD' ? '🛡️ dd252 BIL 護盾' : sugg.teamId === 'A' ? '🅰️ 1號A隊調倉' : '🅱️ 22號B隊調倉';
 
     if (sugg.action === '買入' || sugg.action === '買進' || sugg.action === '加碼') {
       const totalCostTwd = (shares * price + fee) * fx;
@@ -645,11 +744,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           currency: sugg.currency,
           shares,
           price,
+          fx_rate: fx,
           tax_fee: fee,
           cash_flow_twd: -Math.round(totalCostTwd),
           realized_pnl_twd: null,
           realized_return_pct: null,
-          note: `${teamTag}：${actName} ${shares} 股 @ ${price} (${sugg.role})`,
+          note: `${teamTag}：${actName} ${shares} 股 @ ${price}${isUsd ? ` (匯率 ${fx})` : ''}`,
         },
         ...prev,
       ]);
@@ -658,9 +758,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       const grossTwd = shares * price * fx;
       const netCashTwd = grossTwd - fee * fx;
       const ep = sugg.heldPos?.entry_price || price;
-      const netPnlTwd = Math.round(((price - ep) * shares - fee) * fx);
-      const costBasis = ep * shares * fx;
-      const retPct = costBasis > 0 ? Math.round((netPnlTwd / costBasis) * 1000) / 10 : 0;
+      const costTwdBasis =
+        sugg.heldPos && sugg.heldPos.shares > 0
+          ? (sugg.heldPos.cost_twd || ep * sugg.heldPos.shares * fx) * Math.min(1, shares / sugg.heldPos.shares)
+          : ep * shares * fx;
+      const netPnlTwd = Math.round(netCashTwd - costTwdBasis);
+      const retPct = costTwdBasis > 0 ? Math.round((netPnlTwd / costTwdBasis) * 1000) / 10 : 0;
       setTxHistory((prev) => [
         {
           id: `tx_${Date.now()}_${sugg.ticker}`,
@@ -671,11 +774,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           currency: sugg.currency,
           shares,
           price,
+          fx_rate: fx,
           tax_fee: fee,
           cash_flow_twd: Math.round(netCashTwd),
           realized_pnl_twd: netPnlTwd,
           realized_return_pct: retPct,
-          note: `${teamTag}：${sugg.action} ${shares} 股 (實現 ${fmtTwd(netPnlTwd)})`,
+          note: `${teamTag}：${sugg.action} ${shares} 股 @ ${price} (含匯差實現 ${fmtTwd(netPnlTwd)})`,
         },
         ...prev,
       ]);
@@ -690,20 +794,26 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         ? separatedTrancheSuggestions.trancheASuggestions
         : teamId === 'B'
           ? separatedTrancheSuggestions.trancheBSuggestions
-          : [...separatedTrancheSuggestions.trancheASuggestions, ...separatedTrancheSuggestions.trancheBSuggestions];
+          : [
+              ...separatedTrancheSuggestions.trancheASuggestions,
+              ...separatedTrancheSuggestions.trancheBSuggestions,
+              ...(separatedTrancheSuggestions.bilTargetPct > 0 || separatedTrancheSuggestions.bilSuggestion.currentShares > 0
+                ? [separatedTrancheSuggestions.bilSuggestion]
+                : []),
+            ];
     const activeLines = list
       .filter((s) => s.action !== '續抱' && s.recShares > 0)
       .map((s) => {
         const rv = getRowValues(s);
         const curr = s.currency === 'USD' ? 'US$ ' : 'NT$ ';
-        return `[${s.teamId}梯隊] ${s.ticker} ${s.name}: ${s.action} ${rv.shares} 股 (參考價 ${curr}${rv.price})`;
+        return `[${s.teamId === 'SHIELD' ? 'BIL護盾' : `${s.teamId}梯隊`}] ${s.ticker} ${s.name}: ${s.action} ${rv.shares} 股 (參考價 ${curr}${rv.price})`;
       });
     if (activeLines.length === 0) {
       triggerNotice(`ℹ️ 目前 ${teamId} 梯隊持股已對齊官方持倉，無需送出委託！`);
       return;
     }
     navigator.clipboard.writeText(activeLines.join('\n'));
-    triggerNotice(`📋 已複製 ${activeLines.length} 筆 ${teamId === 'ALL' ? 'A+B 雙梯隊' : `${teamId} 梯隊`}跟單委託指令！`);
+    triggerNotice(`📋 已複製 ${activeLines.length} 筆 ${teamId === 'ALL' ? 'A+B+BIL 完整' : `${teamId} 梯隊`}跟單委託指令！`);
   };
 
   const handleSyncToOfficialABTranches = () => {
@@ -711,21 +821,47 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const isShielded = effectiveRebalMode === 'shielded';
     const expA = separatedTrancheSuggestions.expAPct;
     const expB = separatedTrancheSuggestions.expBPct;
+    const bilSugg = separatedTrancheSuggestions.bilSuggestion;
     const listA = (trancheA?.picks || []).map((p) => `${p.ticker}(${p.tranche_weight_pct}%)`).join('、');
     const listB = (trancheB?.picks || []).map((p) => `${p.ticker}(${p.tranche_weight_pct}%)`).join('、');
     if (
       !window.confirm(
-        `確定要依目前總資產 ${fmtTwd(baseCap)}，一鍵將個人帳本同步為「V16 ${isShielded ? '含盾實戰' : '純股無盾 100%'} A+B 官方持倉」嗎？\n\n` +
+        `確定要依目前總資產 ${fmtTwd(baseCap)}（匯率 ${usdFx}），一鍵同步為「V16 ${isShielded ? '含盾實戰' : '純股無盾 100%'} 官方持倉」嗎？\n\n` +
           `・🅰️ A 梯隊 (${trancheA?.entry_date || '1號進場'}・佔總資金 ${fmtNum(expA, 2)}%)：${listA}\n` +
           `・🅱️ B 梯隊 (${trancheB?.entry_date || '22號進場'}・佔總資金 ${fmtNum(expB, 2)}%)：${listB}\n` +
-          (isShielded ? `・🛡️ BIL / 現金避險保留水位：${fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%\n\n` : '\n') +
-          `系統將自動生成標準建倉流水帳！`
+          (isShielded && bilSugg.targetShares > 0
+            ? `・🛡️ BIL 護盾避險 (${fmtNum(bilSugg.trancheWeightPct, 1)}%)：買進 ${bilSugg.targetShares} 股 @ $${bilSugg.defaultPrice}\n\n`
+            : '\n') +
+          `系統將自動生成對應之標準建倉流水帳（含當下交易匯率 ${usdFx}）！`
       )
     ) {
       return;
     }
 
     const newTxList = [];
+    if (isShielded && bilReserveMode !== 'twd_cash' && bilSugg.targetShares > 0) {
+      const shB = bilSugg.targetShares;
+      const pxB = bilSugg.defaultPrice;
+      const feeB = calcFee('BIL', '買入', shB, pxB);
+      const costB = Math.round((shB * pxB + feeB) * usdFx);
+      newTxList.push({
+        id: `tx_v16_BIL_${Date.now()}`,
+        date: data?.latest_us_date || trancheB?.entry_date || '2026-11-27',
+        action: '買入',
+        ticker: 'BIL',
+        name: bilSugg.name,
+        currency: 'USD',
+        shares: shB,
+        price: pxB,
+        fx_rate: usdFx,
+        tax_fee: feeB,
+        cash_flow_twd: -costB,
+        realized_pnl_twd: null,
+        realized_return_pct: null,
+        note: `🛡️ dd252 護盾 BIL 短債停泊 (${fmtNum(bilSugg.trancheWeightPct, 1)}%・匯率 ${usdFx})`,
+      });
+    }
+
     const buildOfficialBuys = (teamLabel, teamPicks, budgetTwd) => {
       teamPicks.forEach((p, idx) => {
         const isUsd = p.market === 'US';
@@ -745,11 +881,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           currency: isUsd ? 'USD' : 'TWD',
           shares: sh,
           price: entryPx,
+          fx_rate: fx,
           tax_fee: fee,
           cash_flow_twd: -costTwd,
           realized_pnl_twd: null,
           realized_return_pct: null,
-          note: `${teamLabel === 'A' ? '🅰️ 1號A隊' : '🅱️ 22號B隊'}：V16 官方建倉 Rank #${p.rank || idx + 1} (梯內 ${wPct}%)`,
+          note: `${teamLabel === 'A' ? '🅰️ 1號A隊' : '🅱️ 22號B隊'}：V16 官方建倉 Rank #${p.rank || idx + 1} (梯內 ${wPct}%${isUsd ? `・匯率 ${fx}` : ''})`,
         });
       });
     };
@@ -766,17 +903,18 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       currency: 'TWD',
       shares: 0,
       price: 0,
+      fx_rate: 1,
       tax_fee: 0,
       cash_flow_twd: baseCap,
       realized_pnl_twd: null,
       realized_return_pct: null,
-      note: `V16 標準本金 ${fmtTwd(baseCap)}（${isShielded ? '含盾實戰' : '純股 100%'}）`,
+      note: `V16 標準本金 ${fmtTwd(baseCap)}（${isShielded ? '含盾實戰 + BIL' : '純股 100%'}）`,
     });
 
     setTxHistory(newTxList);
     setDismissedSuggestions([]);
     setCustomEdits({});
-    triggerNotice('✅ 已成功將帳本同步為 V16 A+B 雙梯官方持倉！');
+    triggerNotice('✅ 已成功將帳本同步為 V16 A+B 雙梯與 BIL 護盾官方持倉！');
   };
 
   const handleManualCloudSave = async () => {
@@ -843,6 +981,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       currency: 'USD',
       shares: '10',
       price: '',
+      fx_rate: String(usdFx),
       tax_fee: '0',
       cash_flow_twd: '',
       realized_pnl_twd: '',
@@ -864,6 +1003,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       currency: 'USD',
       shares: '',
       price: '',
+      fx_rate: String(usdFx),
       tax_fee: '0',
       cash_flow_twd: '',
       realized_pnl_twd: '',
@@ -873,6 +1013,15 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
   };
 
   const handleOpenEditTx = (tx) => {
+    const isUsd = (tx.currency || 'USD') === 'USD';
+    const inferredFx =
+      !isUsd
+        ? 1
+        : Number(tx.fx_rate) > 15
+          ? Number(tx.fx_rate)
+          : Math.abs(Number(tx.cash_flow_twd || 0)) > 0 && Number(tx.shares) > 0 && Number(tx.price) > 0
+            ? Math.round((Math.abs(Number(tx.cash_flow_twd)) / (Number(tx.shares) * Number(tx.price) + Number(tx.tax_fee || 0))) * 1000) / 1000
+            : usdFx;
     setEditTxModal({
       open: true,
       isNew: false,
@@ -884,6 +1033,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       currency: tx.currency || 'USD',
       shares: tx.shares !== undefined && tx.shares !== null ? String(tx.shares) : '',
       price: tx.price !== undefined && tx.price !== null ? String(tx.price) : '',
+      fx_rate: String(inferredFx),
       tax_fee: tx.tax_fee !== undefined && tx.tax_fee !== null ? String(tx.tax_fee) : '0',
       cash_flow_twd: tx.cash_flow_twd !== undefined && tx.cash_flow_twd !== null ? String(tx.cash_flow_twd) : '',
       realized_pnl_twd: tx.realized_pnl_twd !== undefined && tx.realized_pnl_twd !== null ? String(tx.realized_pnl_twd) : '',
@@ -909,7 +1059,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const tf = parseFloat(editTxModal.tax_fee) || 0;
     const act = editTxModal.action;
     const isUsd = editTxModal.currency === 'USD';
-    const fx = isUsd ? usdFx || 32.5 : 1.0;
+    const fxIn = parseFloat(editTxModal.fx_rate);
+    const fx = isUsd ? (Number.isFinite(fxIn) && fxIn > 15 ? fxIn : usdFx || 32.931) : 1.0;
 
     let cf = 0;
     if (['買入', '買進', '加碼'].includes(act)) {
@@ -938,7 +1089,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const px = parseFloat(editTxModal.price) || 0;
     const tf = parseFloat(editTxModal.tax_fee) || 0;
     const isUsd = editTxModal.currency === 'USD';
-    const fx = isUsd ? usdFx || 32.5 : 1.0;
+    const fxIn = parseFloat(editTxModal.fx_rate);
+    const fx = isUsd ? (Number.isFinite(fxIn) && fxIn > 15 ? fxIn : usdFx || 32.931) : 1.0;
     let cf = editTxModal.cash_flow_twd !== '' ? parseFloat(editTxModal.cash_flow_twd) : NaN;
     if (!Number.isFinite(cf)) {
       if (['買入', '買進', '加碼'].includes(editTxModal.action)) {
@@ -959,6 +1111,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       currency: editTxModal.currency || (tk.endsWith('.TW') ? 'TWD' : 'USD'),
       shares: sh,
       price: px,
+      fx_rate: fx,
       tax_fee: tf,
       cash_flow_twd: cf,
       realized_pnl_twd: editTxModal.realized_pnl_twd !== '' ? parseFloat(editTxModal.realized_pnl_twd) : null,
@@ -1024,13 +1177,13 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     }
     const act = sh >= pos.shares - 1e-4 ? '賣出' : '減持';
     const isUsd = pos.currency === 'USD';
-    const fx = isUsd ? usdFx : 1;
+    const fxIn = parseFloat(exitModal.fx_rate);
+    const fx = isUsd ? (Number.isFinite(fxIn) && fxIn > 15 ? fxIn : usdFx) : 1;
     const fee = Number.isFinite(feeInput) && feeInput >= 0 ? feeInput : calcFee(pos.ticker, act, sh, px);
     const netCashTwd = Math.round((sh * px - fee) * fx);
-    const entryFeePortion = (pos.entry_fee || 0) * Math.min(1, sh / Math.max(pos.shares, 1e-6));
-    const netPnlTwd = Math.round(((px - pos.entry_price) * sh - fee - entryFeePortion) * fx);
-    const costBasis = (pos.entry_price * sh + entryFeePortion) * fx;
-    const retPct = costBasis > 0 ? Math.round((netPnlTwd / costBasis) * 1000) / 10 : 0;
+    const costBasisTwd = (pos.cost_twd || pos.entry_price * pos.shares * fx) * Math.min(1, sh / Math.max(pos.shares, 1e-6));
+    const netPnlTwd = Math.round(netCashTwd - costBasisTwd);
+    const retPct = costBasisTwd > 0 ? Math.round((netPnlTwd / costBasisTwd) * 1000) / 10 : 0;
     const exitDate = exitModal.date || data?.latest_data_date || new Date().toISOString().split('T')[0];
     setTxHistory((prev) => [
       {
@@ -1042,16 +1195,17 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         currency: pos.currency,
         shares: sh,
         price: px,
+        fx_rate: fx,
         tax_fee: fee,
         cash_flow_twd: netCashTwd,
         realized_pnl_twd: netPnlTwd,
         realized_return_pct: retPct,
-        note: `${exitModal.reason || `手動${act}`} ${pos.ticker} ${sh} 股 (實現 ${fmtTwd(netPnlTwd)})`,
+        note: `${exitModal.reason || `手動${act}`} ${pos.ticker} ${sh} 股${isUsd ? ` @ 匯率 ${fx}` : ''} (含匯差實現 ${fmtTwd(netPnlTwd)})`,
       },
       ...prev,
     ]);
-    setExitModal({ open: false, pos: null, shares: '', price: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' });
-    triggerNotice(`🚪 已${act} ${pos.ticker} ${sh} 股（實現 ${fmtTwd(netPnlTwd)}）`);
+    setExitModal({ open: false, pos: null, shares: '', price: '', fx_rate: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' });
+    triggerNotice(`🚪 已${act} ${pos.ticker} ${sh} 股（含匯差實現 ${fmtTwd(netPnlTwd)}）`);
   };
 
   // Normalized Equity Chart Series
@@ -1447,16 +1601,31 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-            <label style={{ fontSize: '0.76rem', color: '#94A3B8', display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(0,0,0,0.3)', padding: '0.3rem 0.6rem', borderRadius: '6px' }}>
-              USD/TWD
-              <input
-                type="number"
-                step="0.1"
-                value={usdFx}
-                onChange={(e) => setUsdFx(parseFloat(e.target.value) || 32.5)}
-                style={{ width: '54px', background: 'transparent', border: 'none', color: '#FDE047', fontWeight: 'bold', textAlign: 'right' }}
-              />
-            </label>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(0,0,0,0.3)', padding: '0.28rem 0.55rem', borderRadius: '6px' }}>
+              <label style={{ fontSize: '0.76rem', color: '#94A3B8', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                USD/TWD
+                <input
+                  type="number"
+                  step="0.01"
+                  value={usdFx}
+                  onChange={(e) => setUsdFx(parseFloat(e.target.value) || 32.931)}
+                  style={{ width: '58px', background: 'transparent', border: 'none', color: '#FDE047', fontWeight: 'bold', textAlign: 'right' }}
+                />
+              </label>
+              {data?.latest_usdtwd && Math.abs(Number(data.latest_usdtwd) - Number(usdFx)) > 0.02 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsdFx(Number(data.latest_usdtwd));
+                    triggerNotice(`💱 已帶入最新 USD/TWD 匯率 ${data.latest_usdtwd}`);
+                  }}
+                  style={{ border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(56,189,248,0.16)', color: '#7DD3FC', fontSize: '0.68rem', padding: '1px 5px', borderRadius: '4px', cursor: 'pointer' }}
+                  title={`最新市場匯率 (${data.latest_usdtwd_date || ''})`}
+                >
+                  帶入{data.latest_usdtwd}
+                </button>
+              )}
+            </div>
             <button type="button" className="btn btn-secondary" onClick={() => { setCashAction('deposit'); setCashModalOpen(true); }} style={{ fontSize: '0.78rem', padding: '0.38rem 0.75rem' }}>
               💰 資金存入 / 調整
             </button>
@@ -2048,7 +2217,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                       <th style={{ textAlign: 'right' }}>權重 (目標額)</th>
                       <th style={{ textAlign: 'right' }}>應有/現有</th>
                       <th style={{ textAlign: 'right', color: '#FDE047' }}>建議買賣</th>
-                      <th style={{ textAlign: 'center', width: '158px' }}>記帳 (股數 / 我買的價位)</th>
+                      <th style={{ textAlign: 'center', width: '215px' }}>記帳 (股數 / 我買的價 / 匯率)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2136,7 +2305,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                                   onChange={(e) => handleUpdateRowInput(sugg.key, 'shares', e.target.value)}
                                   title="成交股數"
                                   style={{
-                                    width: '48px',
+                                    width: '44px',
                                     padding: '2px 3px',
                                     borderRadius: '3px',
                                     background: 'rgba(0,0,0,0.65)',
@@ -2145,7 +2314,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                                     fontWeight: 'bold',
                                     textAlign: 'right',
                                     fontFamily: 'monospace',
-                                    fontSize: '0.75rem',
+                                    fontSize: '0.74rem',
                                   }}
                                 />
                                 <input
@@ -2155,7 +2324,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                                   onChange={(e) => handleUpdateRowInput(sugg.key, 'price', e.target.value)}
                                   title="我實際買進/成交價位"
                                   style={{
-                                    width: '58px',
+                                    width: '54px',
                                     padding: '2px 3px',
                                     borderRadius: '3px',
                                     background: 'rgba(0,0,0,0.65)',
@@ -2163,14 +2332,34 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                                     color: '#F8FAFC',
                                     textAlign: 'right',
                                     fontFamily: 'monospace',
-                                    fontSize: '0.75rem',
+                                    fontSize: '0.74rem',
                                   }}
                                 />
+                                {isUsd && (
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={rowVal.fxRate}
+                                    onChange={(e) => handleUpdateRowInput(sugg.key, 'fxRate', e.target.value)}
+                                    title="當下美元交割匯率 (USD/TWD)"
+                                    style={{
+                                      width: '46px',
+                                      padding: '2px 2px',
+                                      borderRadius: '3px',
+                                      background: 'rgba(0,0,0,0.65)',
+                                      border: '1px solid rgba(56,189,248,0.4)',
+                                      color: '#7DD3FC',
+                                      textAlign: 'right',
+                                      fontFamily: 'monospace',
+                                      fontSize: '0.72rem',
+                                    }}
+                                  />
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => executeSuggestion(sugg)}
                                   style={{
-                                    padding: '2px 7px',
+                                    padding: '2px 6px',
                                     fontSize: '0.72rem',
                                     background: `linear-gradient(135deg, ${sugg.actionColor}, #0284C7)`,
                                     color: '#FFF',
@@ -2195,6 +2384,111 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             </div>
           ))}
         </div>
+
+        {/* 🛡️ BIL 護盾避險倉獨立跟單列 (支持全買 BIL / 分幣別泊車 / 留台幣現金) */}
+        {(effectiveRebalMode === 'shielded' || separatedTrancheSuggestions.bilSuggestion.currentShares > 0) && (() => {
+          const bilSugg = separatedTrancheSuggestions.bilSuggestion;
+          const rv = getRowValues(bilSugg);
+          const isBuySide = bilSugg.action === '買入' || bilSugg.action === '加碼';
+          return (
+            <div style={{
+              marginTop: '0.9rem',
+              background: 'rgba(245, 158, 11, 0.08)',
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              borderTop: '3px solid #F59E0B',
+              borderRadius: '8px',
+              padding: '0.85rem',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.55rem' }}>
+                <div>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 'bold', color: '#FDE047' }}>
+                    🛡️ BIL 護盾避險倉跟單建議（當期防禦避險水位 {fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}% ｜ 現價 US$ {fmtNum(bilSugg.defaultPrice, 2)} {bilSugg.priceDate ? `(${bilSugg.priceDate})` : ''}）
+                  </span>
+                  <div style={{ fontSize: '0.72rem', color: '#CBD5E1', marginTop: '2px' }}>
+                    {bilReserveMode === 'split_currency'
+                      ? '⚖️ 分幣別泊車：僅美股護盾份額停泊美元 BIL，台股部分留台幣現金避險，大幅降低雙向結匯匯差與手續費。'
+                      : bilReserveMode === 'twd_cash'
+                        ? '🇹🇼 留台幣現金模式：0% 美元 BIL 曝險（免匯損但少了約 4%+ 美短債年化利息）。'
+                        : '💵 100% 依模型買進 BIL（美元短債避險領息，含 USD/TWD 匯率追蹤，待護盾解除自動提醒賣出）。'}
+                  </div>
+                </div>
+                <select
+                  value={bilReserveMode}
+                  onChange={(e) => setBilReserveMode(e.target.value)}
+                  style={{ background: 'rgba(15,23,42,0.9)', color: '#FDE047', border: '1px solid rgba(245,158,11,0.45)', borderRadius: '6px', padding: '0.28rem 0.55rem', fontSize: '0.74rem', fontWeight: 'bold' }}
+                >
+                  <option value="bil_all">{`💵 全買 BIL (${fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%)`}</option>
+                  <option value="split_currency">{`⚖️ 分幣別泊車 (僅美股部分買 BIL ${fmtNum(bilSugg.trancheWeightPct, 1)}%)`}</option>
+                  <option value="twd_cash">🇹🇼 全部留台幣現金 (0% BIL)</option>
+                </select>
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table className="custom-table" style={{ width: '100%', fontSize: '0.79rem' }}>
+                  <thead>
+                    <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
+                      <th style={{ width: '60px', textAlign: 'center' }}>動作</th>
+                      <th>避險標的</th>
+                      <th style={{ textAlign: 'right' }}>目標比率 (金額)</th>
+                      <th style={{ textAlign: 'right' }}>應有 / 現有股數</th>
+                      <th style={{ textAlign: 'right', color: '#FDE047' }}>建議買賣</th>
+                      <th style={{ textAlign: 'center', width: '220px' }}>記帳 (股數 / 我買的價 / 匯率)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td style={{ textAlign: 'center' }}>
+                        <span style={{ padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', fontSize: '0.71rem', background: `${bilSugg.actionColor}25`, color: bilSugg.actionColor, border: `1px solid ${bilSugg.actionColor}60` }}>
+                          {bilSugg.action}
+                        </span>
+                      </td>
+                      <td>
+                        <strong style={{ color: '#FDE047' }}>BIL</strong> <span style={{ color: '#E2E8F0' }}>{bilSugg.name}</span>
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                        <strong style={{ color: '#FBBF24' }}>{fmtNum(bilSugg.trancheWeightPct, 1)}%</strong>
+                        <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>
+                          ${Math.round(bilSugg.targetOrig).toLocaleString()} ({fmtTwd(bilSugg.targetTwd)})
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                        <strong style={{ color: '#F8FAFC' }}>應 {bilSugg.targetShares} 股</strong>
+                        <div style={{ fontSize: '0.68rem', color: bilSugg.currentShares > 0 ? '#34D399' : '#94A3B8' }}>現 {bilSugg.currentShares} 股</div>
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                        {bilSugg.action === '續抱' ? (
+                          <span style={{ color: '#34D399', fontWeight: 'bold' }}>0 股 (已齊)</span>
+                        ) : (
+                          <div>
+                            <strong style={{ color: isBuySide ? '#FDE047' : '#FCA5A5' }}>{isBuySide ? `+${bilSugg.recShares} 股` : `-${bilSugg.recShares} 股`}</strong>
+                            <div style={{ fontSize: '0.67rem', color: '#CBD5E1' }}>≈${Math.round(bilSugg.recAmountOrig).toLocaleString()}</div>
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        {bilSugg.isExecuted ? (
+                          <button type="button" onClick={() => setDismissedSuggestions((p) => p.filter((k) => k !== bilSugg.key))} style={{ padding: '2px 6px', fontSize: '0.7rem', background: 'rgba(59, 130, 246, 0.2)', color: '#93C5FD', border: '1px solid rgba(59, 130, 246, 0.4)', borderRadius: '4px', cursor: 'pointer' }}>
+                            ✅已記帳(重算)
+                          </button>
+                        ) : bilSugg.action === '續抱' ? (
+                          <span style={{ fontSize: '0.72rem', color: '#34D399' }}>✅ 達標</span>
+                        ) : (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
+                            <input type="number" value={rv.shares} onChange={(e) => handleUpdateRowInput(bilSugg.key, 'shares', e.target.value)} title="BIL 成交股數" style={{ width: '48px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid #F59E0B', color: '#FDE047', fontWeight: 'bold', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.74rem' }} />
+                            <input type="number" step="0.01" value={rv.price} onChange={(e) => handleUpdateRowInput(bilSugg.key, 'price', e.target.value)} title="BIL 我實際成交價 (USD)" style={{ width: '54px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(255,255,255,0.28)', color: '#F8FAFC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.74rem' }} />
+                            <input type="number" step="0.01" value={rv.fxRate} onChange={(e) => handleUpdateRowInput(bilSugg.key, 'fxRate', e.target.value)} title="當下 USD/TWD 匯率" style={{ width: '48px', padding: '2px 2px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(56,189,248,0.4)', color: '#7DD3FC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.72rem' }} />
+                            <button type="button" onClick={() => executeSuggestion(bilSugg)} style={{ padding: '2px 6px', fontSize: '0.72rem', background: `linear-gradient(135deg, ${bilSugg.actionColor}, #D97706)`, color: '#FFF', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>
+                              送出
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* =================================================================
@@ -2385,7 +2679,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                         {fmtNum(pos.shares, pos.currency === 'TWD' ? 0 : 2)} 股
                       </td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold' }}>
-                        {curr}{fmtNum(pos.entry_price, 2)}
+                        <div>{curr}{fmtNum(pos.entry_price, 2)}</div>
+                        {isUsd && <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>@匯率 {fmtNum(pos.entry_fx, 2)}</div>}
                       </td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
                         <div style={{ fontWeight: 'bold', color: '#F8FAFC' }}>{curr}{fmtNum(pos.current_price, 2)}</div>
@@ -2395,8 +2690,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                         {fmtTwd(pos.market_value_twd)}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: isWin ? '#F87171' : '#34D399' }}>
-                        <div>{isWin ? '+' : ''}{fmtTwd(pos.unrealized_pnl_twd)}</div>
-                        <div style={{ fontSize: '0.71rem' }}>({fmtPct(pos.unrealized_ret_pct)})</div>
+                        <div>{isWin ? '+' : ''}{fmtTwd(pos.unrealized_pnl_twd)} ({fmtPct(pos.unrealized_ret_pct)})</div>
+                        {isUsd && (
+                          <div style={{ fontSize: '0.66rem', color: '#CBD5E1', fontWeight: 'normal' }}>
+                            股價 {fmtTwd(pos.price_pnl_twd)} ｜ 匯差 {pos.fx_pnl_twd >= 0 ? '+' : ''}{fmtTwd(pos.fx_pnl_twd)}
+                          </div>
+                        )}
                       </td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1', fontWeight: 'bold' }}>
                         {allocPct.toFixed(1)}%
@@ -2425,6 +2724,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                             pos,
                             shares: String(pos.shares),
                             price: String(pos.current_price),
+                            fx_rate: String(usdFx),
                             date: data?.latest_data_date || new Date().toISOString().split('T')[0],
                             tax_fee: String(calcFee(pos.ticker, '賣出', pos.shares, pos.current_price)),
                             reason: '手動平倉獲利了結',
@@ -3238,6 +3538,18 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                   style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
                 />
               </div>
+              {exitModal.pos.currency === 'USD' && (
+                <div>
+                  <label style={{ fontSize: '0.75rem', color: '#7DD3FC' }}>出場交割匯率 (USD/TWD)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={exitModal.fx_rate || String(usdFx)}
+                    onChange={(e) => setExitModal((p) => ({ ...p, fx_rate: e.target.value }))}
+                    style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#7DD3FC', fontWeight: 'bold', border: '1px solid rgba(56,189,248,0.4)' }}
+                  />
+                </div>
+              )}
             </div>
             <label style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>平倉備註</label>
             <input
@@ -3351,6 +3663,18 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                   style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
                 />
               </div>
+              {editTxModal.currency === 'USD' && (
+                <div>
+                  <label style={{ fontSize: '0.74rem', color: '#7DD3FC' }}>成交匯率 (USD/TWD)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editTxModal.fx_rate}
+                    onChange={(e) => setEditTxModal((p) => ({ ...p, fx_rate: e.target.value }))}
+                    style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#7DD3FC', fontWeight: 'bold', border: '1px solid rgba(56,189,248,0.4)' }}
+                  />
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', marginBottom: '0.65rem' }}>

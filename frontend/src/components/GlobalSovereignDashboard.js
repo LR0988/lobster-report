@@ -373,8 +373,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
   const [usdFx, setUsdFx] = useState(() => {
     try {
       const saved = localStorage.getItem(storageKeys.usdFx) || (currentUsername === 'hotpotlu' ? localStorage.getItem(STORAGE_KEY_USDFX) : null);
-      return saved ? parseFloat(saved) : 32.5;
-    } catch { return 32.5; }
+      return saved ? parseFloat(saved) : 32.931;
+    } catch { return 32.931; }
   });
 
   // 1. 所有歷史進出紀錄流水帳 (全進出紀錄) - 唯一真實來源 (Single Source of Truth)
@@ -450,6 +450,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
           shares: 0,
           totalCost: 0,
           totalFee: 0,
+          totalCostTwdHist: 0,
           firstBuyDate: tx.date || '',
           lastTxDate: tx.date || '',
           originalRole: tx.note || ''
@@ -462,17 +463,30 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       const fee = parseFloat(tx.tax_fee) || 0;
 
       if (action === '買入' || action === '加碼') {
+        const isUsdTx = h.currency === 'USD';
+        const grossCur = shares * price + fee;
+        const inferredFx = !isUsdTx
+          ? 1.0
+          : (Number(tx.fx_rate) > 15
+            ? Number(tx.fx_rate)
+            : (Math.abs(Number(tx.cash_flow_twd || 0)) > 0 && grossCur > 0
+              ? Math.abs(Number(tx.cash_flow_twd)) / grossCur
+              : usdFx));
         h.shares += shares;
         h.totalCost += (shares * price);
         h.totalFee += fee;
+        h.totalCostTwdHist += grossCur * inferredFx;
         h.lastTxDate = tx.date || h.lastTxDate;
         if (!h.firstBuyDate) h.firstBuyDate = tx.date || '';
       } else if (action === '賣出' || action === '減持') {
         if (h.shares > 0) {
           const avgCost = h.totalCost / h.shares;
           const reduceShares = Math.min(shares, h.shares);
+          const ratio = reduceShares / h.shares;
           h.shares -= reduceShares;
           h.totalCost -= (reduceShares * avgCost);
+          h.totalFee *= (1 - ratio);
+          h.totalCostTwdHist *= (1 - ratio);
         }
         h.lastTxDate = tx.date || h.lastTxDate;
       }
@@ -500,6 +514,11 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         const role = defaultPos?.role || (h.originalRole ? (h.originalRole.match(/第[123][王者主力先鋒]+/)?.[0] || '👑 核心實盤持股') : '👑 核心實盤持股');
         const stopCondition = defaultPos?.stop_condition || '雙梯隊滿倉續抱，1號與22號雙軌換倉自然淘汰';
 
+        const totalCurWithFee = h.totalCost + h.totalFee;
+        const entryFx = h.currency === 'USD' && totalCurWithFee > 0 && h.totalCostTwdHist > 0
+          ? (h.totalCostTwdHist / totalCurWithFee)
+          : (h.currency === 'USD' ? usdFx : 1.0);
+
         activePositions.push({
           id: `pos_${baseTicker}`,
           ticker: h.ticker,
@@ -508,6 +527,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
           currency: h.currency,
           shares: h.shares,
           entry_price: parseFloat(avgPrice.toFixed(2)),
+          entry_fx: entryFx,
+          cost_twd_hist: h.totalCostTwdHist,
           current_price: curPrice,
           price_date: curDate,
           entry_date: h.firstBuyDate,
@@ -522,7 +543,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
     });
 
     return activePositions;
-  }, [txHistory, data?.live_prices, data?.current_picks, data?.latest_us_date, data?.latest_tw_date]);
+  }, [txHistory, data?.live_prices, data?.current_picks, data?.latest_us_date, data?.latest_tw_date, usdFx]);
 
   // 已送出/消掉的更動建議 key
   const [dismissedSuggestions, setDismissedSuggestions] = useState(() => {
@@ -551,7 +572,9 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
     entry_price: 0,
     entry_date: '',
     entry_fee: 0,
+    cost_twd_hist: 0,
     exit_price: '',
+    fx_rate: '',
     exit_date: new Date().toISOString().split('T')[0],
     exit_tax_fee: '',
     reason: '依策略輪動換股'
@@ -569,6 +592,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
     currency: 'USD',
     shares: '',
     price: '',
+    fx_rate: '',
     tax_fee: '',
     cash_flow_twd: '',
     realized_pnl_twd: '',
@@ -1344,7 +1368,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
     return {
       shares: edits.shares !== undefined ? edits.shares : String(sugg.recShares),
       price: edits.price !== undefined ? edits.price : String(sugg.defaultPrice),
-      taxFee: edits.taxFee !== undefined ? edits.taxFee : String(sugg.defaultTaxFee)
+      taxFee: edits.taxFee !== undefined ? edits.taxFee : String(sugg.defaultTaxFee),
+      fxRate: edits.fxRate !== undefined ? edits.fxRate : String(sugg.currency === 'USD' ? usdFx : 1)
     };
   };
 
@@ -1434,11 +1459,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         currency: p.market === 'US' ? 'USD' : 'TWD',
         shares: sh,
         price: entryPx,
+        fx_rate: fx,
         tax_fee: fee,
         cash_flow_twd: -costTwd,
         realized_pnl_twd: null,
         realized_return_pct: null,
-        note: `🅱️ 22號B隊調倉：官方標準持倉 Rank #${p.rank} (B隊${wPct}%)`
+        note: `🅱️ 22號B隊調倉：官方標準持倉 Rank #${p.rank} (B隊${wPct}%${p.market === 'US' ? `・匯率 ${fx}` : ''})`
       });
     });
 
@@ -1460,11 +1486,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         currency: p.market === 'US' ? 'USD' : 'TWD',
         shares: sh,
         price: entryPx,
+        fx_rate: fx,
         tax_fee: fee,
         cash_flow_twd: -costTwd,
         realized_pnl_twd: null,
         realized_return_pct: null,
-        note: `🅰️ 1號A隊調倉：官方標準持倉 Rank #${p.rank} (A隊${wPct}%)`
+        note: `🅰️ 1號A隊調倉：官方標準持倉 Rank #${p.rank} (A隊${wPct}%${p.market === 'US' ? `・匯率 ${fx}` : ''})`
       });
     });
 
@@ -1509,7 +1536,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
 
     const today = new Date().toISOString().split('T')[0];
     const isUsd = sugg.currency === 'USD';
-    const fx = isUsd ? usdFx : 1.0;
+    const fxIn = parseFloat(rowVal.fxRate);
+    const fx = isUsd ? (Number.isFinite(fxIn) && fxIn > 15 ? fxIn : usdFx) : 1.0;
 
     if (sugg.action === '買入') {
       const grossValTwd = actualShares * actualPrice * fx;
@@ -1538,11 +1566,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         currency: sugg.currency,
         shares: actualShares,
         price: actualPrice,
+        fx_rate: fx,
         tax_fee: actualTaxFee,
         cash_flow_twd: -Math.round(totalCostTwd),
         realized_pnl_twd: null,
         realized_return_pct: null,
-        note: `${modeNotePrefix}：買入建倉 (${sugg.role})`
+        note: `${modeNotePrefix}：買入建倉 (${sugg.role}${isUsd ? `・匯率 ${fx}` : ''})`
       };
       setTxHistory(prev => [newTx, ...prev]);
 
@@ -1561,11 +1590,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         currency: sugg.currency,
         shares: actualShares,
         price: actualPrice,
+        fx_rate: fx,
         tax_fee: actualTaxFee,
         cash_flow_twd: -Math.round(totalCostTwd),
         realized_pnl_twd: null,
         realized_return_pct: null,
-        note: `梯隊調倉：加碼 ${actualShares} 股`
+        note: `梯隊調倉：加碼 ${actualShares} 股${isUsd ? ` (匯率 ${fx})` : ''}`
       };
       setTxHistory(prev => [newTx, ...prev]);
 
@@ -1575,12 +1605,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       const grossProceedsTwd = actualShares * actualPrice * fx;
       const netProceedsTwd = grossProceedsTwd - (isUsd ? actualTaxFee * fx : actualTaxFee);
 
-      // 計算部分平倉已實現損益
+      // 計算部分平倉已實現損益 (含歷史換匯成本)
       const entryPrice = sugg.heldPos?.entry_price || actualPrice;
-      const grossPnl = (actualPrice - entryPrice) * actualShares;
-      const netPnlCurrency = grossPnl - actualTaxFee;
-      const netPnlTwd = Math.round(netPnlCurrency * fx);
-      const costBasis = (entryPrice * actualShares) * fx;
+      const costBasis = (isUsd && sugg.heldPos?.cost_twd_hist > 0 && sugg.heldPos?.shares > 0)
+        ? sugg.heldPos.cost_twd_hist * Math.min(1, actualShares / sugg.heldPos.shares)
+        : (entryPrice * actualShares) * fx;
+      const netPnlTwd = Math.round(netProceedsTwd - costBasis);
       const netRetPct = costBasis > 0 ? (netPnlTwd / costBasis) * 100 : 0;
 
       const newTx = {
@@ -1592,11 +1622,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         currency: sugg.currency,
         shares: actualShares,
         price: actualPrice,
+        fx_rate: fx,
         tax_fee: actualTaxFee,
         cash_flow_twd: Math.round(netProceedsTwd),
         realized_pnl_twd: netPnlTwd,
         realized_return_pct: Math.round(netRetPct * 10) / 10,
-        note: `梯隊調倉：減持部位 (實現淨利: NT$ ${Math.round(netPnlTwd).toLocaleString()})`
+        note: `梯隊調倉：減持部位 (含匯差實現: NT$ ${Math.round(netPnlTwd).toLocaleString()})`
       };
       setTxHistory(prev => [newTx, ...prev]);
 
@@ -1609,11 +1640,10 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
 
       const entryPrice = sugg.heldPos?.entry_price || actualPrice;
       const entryFee = sugg.heldPos?.entry_fee || 0;
-      const grossPnl = (actualPrice - entryPrice) * actualShares;
-      const totalTaxFeeCurrency = entryFee + actualTaxFee;
-      const netPnlCurrency = grossPnl - totalTaxFeeCurrency;
-      const netPnlTwd = Math.round(netPnlCurrency * fx);
-      const totalCostBasis = (entryPrice * actualShares + entryFee) * fx;
+      const totalCostBasis = (isUsd && sugg.heldPos?.cost_twd_hist > 0 && sugg.heldPos?.shares > 0)
+        ? sugg.heldPos.cost_twd_hist * Math.min(1, actualShares / sugg.heldPos.shares)
+        : (entryPrice * actualShares + entryFee) * fx;
+      const netPnlTwd = Math.round(netProceedsTwd - totalCostBasis);
       const netRetPct = totalCostBasis > 0 ? (netPnlTwd / totalCostBasis) * 100 : 0;
 
       const newTx = {
@@ -1625,11 +1655,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         currency: sugg.currency,
         shares: actualShares,
         price: actualPrice,
+        fx_rate: fx,
         tax_fee: actualTaxFee,
         cash_flow_twd: netProceedsTwd,
         realized_pnl_twd: netPnlTwd,
         realized_return_pct: netRetPct,
-        note: `月底調倉：完全出場清倉 (實現淨利: NT$ ${Math.round(netPnlTwd).toLocaleString()})`
+        note: `月底調倉：完全出場清倉 (含匯差實現: NT$ ${Math.round(netPnlTwd).toLocaleString()})`
       };
       setTxHistory(prev => [newTx, ...prev]);
 
@@ -1712,7 +1743,9 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       entry_price: pos.entry_price,
       entry_date: pos.entry_date,
       entry_fee: pos.entry_fee || 0,
+      cost_twd_hist: pos.cost_twd_hist || 0,
       exit_price: String(curPrice),
+      fx_rate: String(isUsd ? usdFx : 1),
       exit_date: new Date().toISOString().split('T')[0],
       exit_tax_fee: String(estTaxFee),
       reason: '手動平倉獲利了結'
@@ -1729,15 +1762,15 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
     }
 
     const isUsd = exitModal.currency === 'USD';
-    const fx = isUsd ? usdFx : 1.0;
+    const fxIn = parseFloat(exitModal.fx_rate);
+    const fx = isUsd ? (Number.isFinite(fxIn) && fxIn > 15 ? fxIn : usdFx) : 1.0;
     const grossProceedsTwd = exitModal.shares * exitPriceNum * fx;
     const netProceedsTwd = grossProceedsTwd - (isUsd ? taxFeeNum * fx : taxFeeNum);
 
-    const grossPnl = (exitPriceNum - exitModal.entry_price) * exitModal.shares;
-    const totalTaxFeeCurrency = exitModal.entry_fee + taxFeeNum;
-    const netPnlCurrency = grossPnl - totalTaxFeeCurrency;
-    const netPnlTwd = netPnlCurrency * fx;
-    const totalCostBasis = (exitModal.entry_price * exitModal.shares + exitModal.entry_fee) * fx;
+    const totalCostBasis = (isUsd && exitModal.cost_twd_hist > 0)
+      ? exitModal.cost_twd_hist
+      : (exitModal.entry_price * exitModal.shares + exitModal.entry_fee) * fx;
+    const netPnlTwd = Math.round(netProceedsTwd - totalCostBasis);
     const netRetPct = totalCostBasis > 0 ? (netPnlTwd / totalCostBasis) * 100 : 0;
 
     const newTx = {
@@ -1749,11 +1782,12 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       currency: exitModal.currency,
       shares: exitModal.shares,
       price: exitPriceNum,
+      fx_rate: fx,
       tax_fee: taxFeeNum,
       cash_flow_twd: netProceedsTwd,
       realized_pnl_twd: netPnlTwd,
       realized_return_pct: netRetPct,
-      note: `${exitModal.reason} (實現淨利: NT$ ${Math.round(netPnlTwd).toLocaleString()})`
+      note: `${exitModal.reason}${isUsd ? ` @ 匯率 ${fx}` : ''} (含匯差實現淨利: NT$ ${Math.round(netPnlTwd).toLocaleString()})`
     };
     setTxHistory(prev => [newTx, ...prev]);
 
@@ -1762,6 +1796,14 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
   };
 
   const handleOpenEditTx = (tx) => {
+    const isUsd = (tx.currency || 'USD') === 'USD';
+    const inferredFx = !isUsd
+      ? 1
+      : (Number(tx.fx_rate) > 15
+        ? Number(tx.fx_rate)
+        : (Math.abs(Number(tx.cash_flow_twd || 0)) > 0 && Number(tx.shares) > 0 && Number(tx.price) > 0
+          ? Math.round((Math.abs(Number(tx.cash_flow_twd)) / (Number(tx.shares) * Number(tx.price) + Number(tx.tax_fee || 0))) * 1000) / 1000
+          : usdFx));
     setEditTxModal({
       open: true,
       isNew: false,
@@ -1773,6 +1815,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       currency: tx.currency || 'USD',
       shares: tx.shares !== undefined && tx.shares !== null ? String(tx.shares) : '',
       price: tx.price !== undefined && tx.price !== null ? String(tx.price) : '',
+      fx_rate: String(inferredFx),
       tax_fee: tx.tax_fee !== undefined && tx.tax_fee !== null ? String(tx.tax_fee) : '0',
       cash_flow_twd: tx.cash_flow_twd !== undefined && tx.cash_flow_twd !== null ? String(tx.cash_flow_twd) : '',
       realized_pnl_twd: tx.realized_pnl_twd !== undefined && tx.realized_pnl_twd !== null ? String(tx.realized_pnl_twd) : '',
@@ -1793,6 +1836,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       currency: 'USD',
       shares: '50',
       price: '',
+      fx_rate: String(usdFx),
       tax_fee: '0',
       cash_flow_twd: '',
       realized_pnl_twd: '',
@@ -1807,7 +1851,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
     const tf = parseFloat(editTxModal.tax_fee) || 0;
     const act = editTxModal.action;
     const isUsd = editTxModal.currency === 'USD';
-    const fx = isUsd ? (usdFx || 32.5) : 1.0;
+    const fxIn = parseFloat(editTxModal.fx_rate);
+    const fx = isUsd ? (Number.isFinite(fxIn) && fxIn > 15 ? fxIn : (usdFx || 32.931)) : 1.0;
 
     let cf = 0;
     if (['買入', '加碼'].includes(act)) {
@@ -1850,6 +1895,10 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       return;
     }
 
+    const isUsdSave = (editTxModal.currency || 'USD') === 'USD';
+    const fxInSave = parseFloat(editTxModal.fx_rate);
+    const fxSave = isUsdSave ? (Number.isFinite(fxInSave) && fxInSave > 15 ? fxInSave : (usdFx || 32.931)) : 1.0;
+
     const updatedTx = {
       id: editTxModal.id || `tx_gl_${Date.now()}`,
       date: editTxModal.date,
@@ -1859,6 +1908,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
       currency: editTxModal.currency || 'USD',
       shares: parseFloat(editTxModal.shares) || 0,
       price: parseFloat(editTxModal.price) || 0,
+      fx_rate: fxSave,
       tax_fee: parseFloat(editTxModal.tax_fee) || 0,
       cash_flow_twd: editTxModal.cash_flow_twd !== '' ? parseFloat(editTxModal.cash_flow_twd) : 0,
       realized_pnl_twd: editTxModal.realized_pnl_twd !== '' ? parseFloat(editTxModal.realized_pnl_twd) : null,
@@ -2363,11 +2413,24 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               <span>USD匯率:</span>
               <input
                 type="number"
-                step="0.1"
+                step="0.01"
                 value={usdFx}
-                onChange={(e) => setUsdFx(parseFloat(e.target.value) || 32.5)}
+                onChange={(e) => setUsdFx(parseFloat(e.target.value) || 32.931)}
                 style={{ width: '58px', padding: '0.15rem 0.35rem', borderRadius: '4px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.2)', color: '#67E8F9', fontFamily: 'monospace', fontWeight: 'bold', fontSize: '0.8rem' }}
               />
+              {data?.latest_usdtwd && Math.abs(Number(data.latest_usdtwd) - Number(usdFx)) > 0.02 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsdFx(Number(data.latest_usdtwd));
+                    triggerNotice(`💱 已帶入最新 USD/TWD 匯率 ${data.latest_usdtwd}`);
+                  }}
+                  style={{ border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.16)', color: '#7DD3FC', fontSize: '0.68rem', padding: '1px 5px', borderRadius: '4px', cursor: 'pointer' }}
+                  title={`最新市場匯率 (${data.latest_usdtwd_date || ''})`}
+                >
+                  帶入{data.latest_usdtwd}
+                </button>
+              )}
             </div>
 
             {onTriggerScraper && (
@@ -3178,6 +3241,26 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                                       fontSize: '0.75rem'
                                     }}
                                   />
+                                  {isUsd && (
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      value={rowVal.fxRate}
+                                      onChange={(e) => handleUpdateRowInput(sugg.key, 'fxRate', e.target.value)}
+                                      title="成交匯率 (USD/TWD)"
+                                      style={{
+                                        width: '44px',
+                                        padding: '2px 2px',
+                                        borderRadius: '3px',
+                                        background: 'rgba(0,0,0,0.65)',
+                                        border: '1px solid rgba(56,189,248,0.4)',
+                                        color: '#7DD3FC',
+                                        textAlign: 'right',
+                                        fontFamily: 'monospace',
+                                        fontSize: '0.72rem'
+                                      }}
+                                    />
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => handleExecuteSuggestion(sugg)}
@@ -3352,10 +3435,13 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                       const isUsd = pos.currency === 'USD';
                       const curr = isUsd ? 'US$ ' : 'NT$ ';
                       const fx = isUsd ? usdFx : 1.0;
+                      const entryFx = isUsd ? (pos.entry_fx || fx) : 1.0;
                       const curPrice = pos.current_price || pos.entry_price;
-                      const costTwd = (pos.shares * pos.entry_price + (pos.entry_fee || 0)) * fx;
+                      const costTwd = (isUsd && pos.cost_twd_hist > 0) ? pos.cost_twd_hist : (pos.shares * pos.entry_price + (pos.entry_fee || 0)) * fx;
                       const valTwd = (pos.shares * curPrice) * fx;
                       const pnlTwd = valTwd - costTwd;
+                      const pricePnlTwd = isUsd ? ((curPrice - pos.entry_price) * pos.shares - (pos.entry_fee || 0)) * entryFx : pnlTwd;
+                      const fxPnlTwd = isUsd ? (pos.shares * curPrice) * (fx - entryFx) : 0;
                       const retPct = costTwd > 0 ? (pnlTwd / costTwd) * 100 : 0;
                       const allocPct = totalNetAssetsTwd > 0 ? (valTwd / totalNetAssetsTwd) * 100 : 0;
                       const isWin = pnlTwd >= 0;
@@ -3439,7 +3525,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                             {pos.shares?.toLocaleString()} 股
                           </td>
                           <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1' }}>
-                            {curr}{pos.entry_price?.toLocaleString()}
+                            <div>{curr}{pos.entry_price?.toLocaleString()}</div>
+                            {isUsd && <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>@匯率 {entryFx.toFixed(2)}</div>}
                           </td>
                           <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
                             <div style={{ fontWeight: 'bold', color: '#F8FAFC' }}>{curr}{curPrice?.toLocaleString()}</div>
@@ -3453,6 +3540,11 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                           <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: isWin ? '#34D399' : '#F87171' }}>
                             <div>{isWin ? '+' : ''}NT$ {Math.round(pnlTwd).toLocaleString()}</div>
                             <div style={{ fontSize: '0.72rem' }}>({isWin ? '+' : ''}{retPct.toFixed(2)}%)</div>
+                            {isUsd && (
+                              <div style={{ fontSize: '0.66rem', color: '#CBD5E1', fontWeight: 'normal' }}>
+                                股價 NT$ {Math.round(pricePnlTwd).toLocaleString()} ｜ 匯差 {fxPnlTwd >= 0 ? '+' : ''}NT$ {Math.round(fxPnlTwd).toLocaleString()}
+                              </div>
+                            )}
                           </td>
                           <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1', fontWeight: 'bold' }}>
                             {allocPct.toFixed(1)}%
@@ -5884,6 +5976,18 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                     <option value="停損出場">停損出場</option>
                   </select>
                 </div>
+                {exitModal.currency === 'USD' && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', color: '#7DD3FC', marginBottom: '0.2rem' }}>出場交割匯率 (USD/TWD)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={exitModal.fx_rate || String(usdFx)}
+                      onChange={(e) => setExitModal({ ...exitModal, fx_rate: e.target.value })}
+                      style={{ width: '100%', padding: '0.4rem', borderRadius: '4px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(56,189,248,0.45)', color: '#7DD3FC', fontWeight: 'bold', fontFamily: 'monospace' }}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* 實時預估淨額 */}
@@ -6094,6 +6198,23 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                   />
                 </div>
               </div>
+
+              {editTxModal.currency === 'USD' && (
+                <div style={{ marginBottom: '0.8rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.76rem', color: '#7DD3FC', marginBottom: '0.2rem' }}>成交匯率 (USD/TWD)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editTxModal.fx_rate}
+                    onChange={(e) => setEditTxModal({ ...editTxModal, fx_rate: e.target.value })}
+                    style={{
+                      width: '100%', padding: '0.45rem',
+                      background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(56,189,248,0.45)',
+                      borderRadius: '5px', color: '#7DD3FC', fontWeight: 'bold', fontSize: '0.84rem'
+                    }}
+                  />
+                </div>
+              )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '0.7rem', marginBottom: '0.8rem' }}>
                 <div>
