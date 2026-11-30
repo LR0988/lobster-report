@@ -95,7 +95,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
 
   // Navigation & View States
   const [engineLens, setEngineLens] = useState('v3_core'); // 'v3_core' | 'v3_champ' | 'v7_cochamp' | 'barbell_50'
-  const [picksTab, setPicksTab] = useState('holdings'); // 'holdings' | 'tranche_a' | 'tranche_b' | 'n6_holdings' | 'watchlist'
+  const [picksTab, setPicksTab] = useState('ab_split'); // 'ab_split' | 'merged' | 'watchlist'
   const [prosecutorTab, setProsecutorTab] = useState('grid27'); // 'grid27' | 'gate0' | 'loop1' | 'phase' | 'harsh_jk' | 'tier2'
 
   // Equity Chart States
@@ -104,6 +104,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
   const [chartShowTitan, setChartShowTitan] = useState(false);
   const [chartHoverIdx, setChartHoverIdx] = useState(null);
   const svgRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   // History Explorer States
   const [histYearFilter, setHistYearFilter] = useState('ALL');
@@ -135,12 +136,37 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       return [];
     }
   });
-  const [rebalMode, setRebalMode] = useState('sync22_n5'); // 'sync22_n5' (5-stock flagship) | 'sync22_n6' (6-stock balanced)
+  const [rebalMode, setRebalMode] = useState('shielded'); // 'shielded' (V16 含盾實戰) | 'unshielded' (V16 純股100%)
   const [customEdits, setCustomEdits] = useState({});
   const [cashModalOpen, setCashModalOpen] = useState(false);
   const [cashAction, setCashAction] = useState('deposit');
   const [cashAmountInput, setCashAmountInput] = useState('');
-  const [exitModal, setExitModal] = useState({ open: false, pos: null, shares: '', price: '' });
+  const [exitModal, setExitModal] = useState({
+    open: false,
+    pos: null,
+    shares: '',
+    price: '',
+    date: '',
+    tax_fee: '0',
+    reason: '手動平倉獲利了結',
+  });
+  const [editTxModal, setEditTxModal] = useState({
+    open: false,
+    isNew: false,
+    id: '',
+    date: '',
+    action: '買入',
+    ticker: '',
+    name: '',
+    currency: 'USD',
+    shares: '',
+    price: '',
+    tax_fee: '0',
+    cash_flow_twd: '',
+    realized_pnl_twd: '',
+    realized_return_pct: '',
+    note: '',
+  });
   const [hydratedCloud, setHydratedCloud] = useState(false);
 
   const triggerNotice = (msg) => {
@@ -195,7 +221,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     return () => window.removeEventListener('lobster:data-updated', onUpdated);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Derive Cash & Positions 100% from txHistory (Single Source of Truth)
+  // Derive Cash, Positions & Realized Stats 100% from txHistory (Single Source of Truth)
   const { idleCash, userPositions } = useMemo(() => {
     let cash = 0;
     const posMap = {};
@@ -203,32 +229,42 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     for (const tx of ordered) {
       cash += Number(tx.cash_flow_twd || 0);
       const act = tx.action;
+      if (['投入現金', '初始入金', '入金', '調整資金', '存入', '提出', '出金'].includes(act)) continue;
       const tk = String(tx.ticker || '').trim();
       if (!tk || tk === '-') continue;
       const sh = Number(tx.shares || 0);
       const px = Number(tx.price || 0);
-      const cur = tx.currency || (tk.endsWith('.TW') ? 'TWD' : 'USD');
+      const cur = tx.currency || (tk.endsWith('.TW') || tk.endsWith('.TWO') ? 'TWD' : 'USD');
       const fee = Number(tx.tax_fee || 0);
-      if (act === '買進' || act === '加碼') {
+      if (act === '買入' || act === '買進' || act === '加碼') {
         if (!posMap[tk]) {
           posMap[tk] = {
             ticker: tk,
             name: tx.name || tk,
+            market: tk.endsWith('.TW') || tk.endsWith('.TWO') ? 'TW' : 'US',
             currency: cur,
             shares: 0,
-            totalCostCur: 0,
+            rawCostCur: 0,
             entryFeeCur: 0,
             firstDate: tx.date,
+            lastNote: tx.note || '',
+            latestBuyTxId: tx.id,
           };
         }
         posMap[tk].shares += sh;
-        posMap[tk].totalCostCur += sh * px + fee;
+        posMap[tk].rawCostCur += sh * px;
         posMap[tk].entryFeeCur += fee;
+        if (tx.date && (!posMap[tk].firstDate || tx.date < posMap[tk].firstDate)) {
+          posMap[tk].firstDate = tx.date;
+        }
+        if (tx.note) posMap[tk].lastNote = tx.note;
+        posMap[tk].latestBuyTxId = tx.id;
       } else if (act === '減持' || act === '賣出') {
         if (posMap[tk] && posMap[tk].shares > 0) {
           const sellSh = Math.min(sh, posMap[tk].shares);
           const ratio = sellSh / posMap[tk].shares;
-          posMap[tk].totalCostCur *= (1 - ratio);
+          posMap[tk].rawCostCur *= (1 - ratio);
+          posMap[tk].entryFeeCur *= (1 - ratio);
           posMap[tk].shares -= sellSh;
           if (posMap[tk].shares <= 1e-6) {
             delete posMap[tk];
@@ -236,22 +272,33 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         }
       }
     }
+
     const liveMap = data?.live_prices || {};
+    const allOfficialPicks = [
+      ...(data?.merged_active_holdings || []),
+      ...(data?.official_active_tranches?.tranche_a?.picks || []),
+      ...(data?.official_active_tranches?.tranche_b?.picks || []),
+    ];
     const posList = Object.values(posMap).map((p) => {
       const lt = liveMap[p.ticker];
-      const livePx = lt ? Number(lt.price) : (p.shares > 0 ? p.totalCostCur / p.shares : 0);
-      const avgEntry = p.shares > 0 ? p.totalCostCur / p.shares : 0;
+      const matchPick = allOfficialPicks.find((pk) => pk.ticker === p.ticker);
+      const avgEntry = p.shares > 0 ? p.rawCostCur / p.shares : 0;
+      const livePx = lt
+        ? Number(lt.price)
+        : Number(matchPick?.current_price || matchPick?.entry_price || avgEntry);
       const fx = p.currency === 'USD' ? usdFx : 1;
       const mvTwd = p.shares * livePx * fx;
-      const costTwd = p.totalCostCur * fx;
+      const costTwd = (p.rawCostCur + p.entryFeeCur) * fx;
       const unPnlTwd = mvTwd - costTwd;
       const retPct = costTwd > 0 ? (unPnlTwd / costTwd) * 100 : 0;
       return {
         ...p,
-        name: resolveDisplayName(p.ticker, p.name || lt?.name),
+        name: resolveDisplayName(p.ticker, matchPick?.name || lt?.name || p.name),
+        entry_date: p.firstDate,
         entry_price: avgEntry,
+        entry_fee: p.entryFeeCur,
         current_price: livePx,
-        price_date: lt?.date || data?.latest_data_date,
+        price_date: lt?.date || matchPick?.price_date || data?.latest_data_date,
         market_value_twd: mvTwd,
         cost_twd: costTwd,
         unrealized_pnl_twd: unPnlTwd,
@@ -267,18 +314,41 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
   );
   const totalNetAssetsTwd = idleCash + totalMarketValueTwd;
   const totalInvestedPrincipal = useMemo(
-    () => txHistory.filter((t) => t.action === '投入現金').reduce((s, t) => s + Number(t.cash_flow_twd || 0), 0),
+    () =>
+      txHistory
+        .filter((t) => ['投入現金', '初始入金', '入金', '調整資金', '存入', '提出', '出金'].includes(t.action))
+        .reduce((s, t) => s + Number(t.cash_flow_twd || 0), 0),
     [txHistory]
   );
   const totalNetProfitTwd = totalNetAssetsTwd - totalInvestedPrincipal;
   const totalNetProfitPct = totalInvestedPrincipal > 0 ? (totalNetProfitTwd / totalInvestedPrincipal) * 100 : 0;
   const userExposurePct = totalNetAssetsTwd > 0 ? (totalMarketValueTwd / totalNetAssetsTwd) * 100 : 0;
 
+  const { totalRealizedPnlTwd, totalTaxesPaidTwd, winRate } = useMemo(() => {
+    let realPnl = 0;
+    let taxes = 0;
+    let closedCount = 0;
+    let winCount = 0;
+    txHistory.forEach((tx) => {
+      const fx = tx.currency === 'USD' ? usdFx : 1;
+      taxes += (Number(tx.tax_fee) || 0) * fx;
+      if (tx.realized_pnl_twd !== null && tx.realized_pnl_twd !== undefined) {
+        realPnl += Number(tx.realized_pnl_twd);
+        closedCount += 1;
+        if (Number(tx.realized_pnl_twd) > 0) winCount += 1;
+      }
+    });
+    return {
+      totalRealizedPnlTwd: realPnl,
+      totalTaxesPaidTwd: taxes,
+      winRate: closedCount > 0 ? (winCount / closedCount) * 100 : 0,
+    };
+  }, [txHistory, usdFx]);
+
   // V16 Dual-Tranche (Day 01 + Day 22) Holdings & Shield Status
   const tranches = data?.official_active_tranches || {};
   const trancheA = tranches.tranche_a || tranches.sync_01 || {};
   const trancheB = tranches.tranche_b || tranches.sync_22 || {};
-  const syncTranche = trancheB;
   const mergedHoldings = data?.merged_active_holdings || [];
   const n6Holdings = data?.cochamp_active_holdings || [];
   const activeSummary = data?.active_portfolio_summary || {};
@@ -291,7 +361,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     return {
       rebalDate: activeSummary?.rebal_date || `${trancheA?.rebal_date || '-'} / ${trancheB?.rebal_date || '-'}`,
       entryDate: activeSummary?.entry_date || `${trancheA?.entry_date || '-'} / ${trancheB?.entry_date || '-'}`,
-      nextLabel: activeSummary?.next_rebal_label || '雙梯調倉',
+      trancheLabel: activeSummary?.next_rebal_label || '雙梯調倉',
       nextA: activeSummary?.next_rebal_a || trancheA?.next_rebal_date || '2026-12-01',
       nextB: activeSummary?.next_rebal_b || trancheB?.next_rebal_date || '2026-12-22',
       next: nxt,
@@ -299,89 +369,253 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     };
   }, [trancheA, trancheB, activeSummary, data]);
 
-  // Follow-Trade Rebalance Suggestions Engine (V16 Shielded vs Unshielded)
-  const targetPicksForCalc = useMemo(() => {
-    const src = rebalMode === 'sync22_n6' && n6Holdings.length > 0 ? n6Holdings : mergedHoldings;
-    return src.map((m) => ({
-      ...m,
-      calcWeightPct: m.actual_mtm_weight_pct ?? m.total_weight_pct,
-    }));
-  }, [rebalMode, mergedHoldings, n6Holdings]);
+  const effectiveRebalMode = rebalMode === 'unshielded' || rebalMode === 'sync22_n6' ? 'unshielded' : 'shielded';
 
-  const rebalanceSuggestions = useMemo(() => {
-    if (totalNetAssetsTwd <= 0) return [];
-    const capitalBaseTwd = totalNetAssetsTwd;
-    const heldByTk = {};
-    userPositions.forEach((p) => {
-      heldByTk[p.ticker] = p;
+  // Global-Titan-Style A隊 vs B隊 Separated Follow-Trade Suggestions Engine
+  const separatedTrancheSuggestions = useMemo(() => {
+    const baseCapitalTwd = totalNetAssetsTwd > 0 ? totalNetAssetsTwd : 1000000;
+    const isShielded = effectiveRebalMode === 'shielded';
+
+    const expAPct = isShielded
+      ? Number(trancheA?.exposure_pct ?? 8.36)
+      : Number(trancheA?.unshielded_exposure_pct ?? trancheA?.capital_share_pct ?? 33.48);
+    const expBPct = isShielded
+      ? Number(trancheB?.exposure_pct ?? 16.59)
+      : Number(trancheB?.unshielded_exposure_pct ?? trancheB?.capital_share_pct ?? 66.35);
+    const bilReservePct = isShielded
+      ? Number(shieldStatus?.cash_bil_pct ?? Math.max(0, 100 - expAPct - expBPct))
+      : 0;
+
+    const budgetTwdA = baseCapitalTwd * (expAPct / 100.0);
+    const budgetTwdB = baseCapitalTwd * (expBPct / 100.0);
+    const bilReserveTwd = baseCapitalTwd * (bilReservePct / 100.0);
+
+    const picksA = trancheA?.picks || [];
+    const picksB = trancheB?.picks || [];
+
+    const targetMapA = {};
+    picksA.forEach((p) => {
+      const isUsd = p.market === 'US';
+      const fx = isUsd ? usdFx : 1.0;
+      const px = Number(p.current_price || data?.live_prices?.[p.ticker]?.price || p.entry_price || 1);
+      const tgtTwd = budgetTwdA * ((Number(p.tranche_weight_pct) || 0) / 100.0);
+      targetMapA[p.ticker] = px > 0 ? Math.floor((tgtTwd / fx) / px) : 0;
     });
 
-    const list = [];
-    const targetTickers = new Set();
-    for (const pk of targetPicksForCalc) {
-      targetTickers.add(pk.ticker);
-      const isTw = pk.ticker.endsWith('.TW');
-      const currency = isTw ? 'TWD' : 'USD';
-      const fx = isTw ? 1 : usdFx;
-      const px = Number(pk.current_price || data?.live_prices?.[pk.ticker]?.price || pk.entry_price || 0);
-      if (px <= 0) continue;
+    const targetMapB = {};
+    picksB.forEach((p) => {
+      const isUsd = p.market === 'US';
+      const fx = isUsd ? usdFx : 1.0;
+      const px = Number(p.current_price || data?.live_prices?.[p.ticker]?.price || p.entry_price || 1);
+      const tgtTwd = budgetTwdB * ((Number(p.tranche_weight_pct) || 0) / 100.0);
+      targetMapB[p.ticker] = px > 0 ? Math.floor((tgtTwd / fx) / px) : 0;
+    });
 
-      const tgtValTwd = capitalBaseTwd * (Number(pk.calcWeightPct) / 100.0);
-      const curHeld = heldByTk[pk.ticker];
-      const curValTwd = curHeld ? curHeld.shares * px * fx : 0;
-      const diffTwd = tgtValTwd - curValTwd;
-      if (Math.abs(diffTwd) < Math.max(3000, capitalBaseTwd * 0.015)) continue;
+    const heldInA = {};
+    const heldInB = {};
+    userPositions.forEach((pos) => {
+      const tk = pos.ticker;
+      const sh = Number(pos.shares) || 0;
+      const inA = targetMapA[tk] !== undefined;
+      const inB = targetMapB[tk] !== undefined;
+      const noteStr = String(pos.lastNote || '');
+      const entryDay = pos.entry_date ? parseInt(String(pos.entry_date).split('-')[2], 10) : 1;
 
-      const rawDeltaShares = Math.abs(diffTwd) / (px * fx);
-      const shares = isTw ? Math.max(100, Math.round(rawDeltaShares / 100) * 100) : Math.max(1, Math.round(rawDeltaShares));
-      const action = !curHeld ? '買進' : diffTwd > 0 ? '加碼' : '減持';
-      const key = `${rebalMode}_${action}_${pk.ticker}`;
-      if (dismissedSuggestions.includes(key)) continue;
-
-      list.push({
-        key,
-        ticker: pk.ticker,
-        name: pk.name,
-        market: pk.market,
-        sector: pk.sector,
-        currency,
-        action,
-        targetWeightPct: Number(pk.calcWeightPct).toFixed(2),
-        price: px,
-        shares,
-        diffTwd,
-        heldPos: curHeld,
-      });
-    }
-
-    for (const hp of userPositions) {
-      if (!targetTickers.has(hp.ticker) && hp.shares > 0) {
-        const key = `${rebalMode}_exit_${hp.ticker}`;
-        if (dismissedSuggestions.includes(key)) continue;
-        const px = Number(hp.current_price || hp.entry_price || 0);
-        list.push({
-          key,
-          ticker: hp.ticker,
-          name: hp.name,
-          market: hp.ticker.endsWith('.TW') ? 'TW' : 'US',
-          sector: '-',
-          currency: hp.currency,
-          action: '賣出',
-          targetWeightPct: '0.00',
-          price: px,
-          shares: hp.shares,
-          diffTwd: -hp.market_value_twd,
-          heldPos: hp,
-        });
+      if (inA && !inB) {
+        heldInA[tk] = (heldInA[tk] || 0) + sh;
+      } else if (!inA && inB) {
+        heldInB[tk] = (heldInB[tk] || 0) + sh;
+      } else if (inA && inB) {
+        if (noteStr.includes('B隊') || noteStr.includes('22號') || entryDay >= 18) {
+          const allocB = Math.min(sh, targetMapB[tk]);
+          heldInB[tk] = (heldInB[tk] || 0) + allocB;
+          heldInA[tk] = (heldInA[tk] || 0) + Math.max(0, sh - allocB);
+        } else {
+          const allocA = Math.min(sh, targetMapA[tk]);
+          heldInA[tk] = (heldInA[tk] || 0) + allocA;
+          heldInB[tk] = (heldInB[tk] || 0) + Math.max(0, sh - allocA);
+        }
       }
-    }
-    return list;
-  }, [targetPicksForCalc, userPositions, totalNetAssetsTwd, rebalMode, usdFx, dismissedSuggestions, data]);
+    });
+
+    const buildTeamList = (teamId, teamPicks, budgetTwd, teamExpPct, heldMap) => {
+      const list = [];
+      teamPicks.forEach((p, idx) => {
+        const rank = p.rank || idx + 1;
+        const isUsd = p.market === 'US';
+        const currency = isUsd ? 'USD' : 'TWD';
+        const fx = isUsd ? usdFx : 1.0;
+        const price = Number(p.current_price || data?.live_prices?.[p.ticker]?.price || p.entry_price || 1);
+        const trancheWeightPct = Number(p.tranche_weight_pct || 20);
+        const totalWeightPct = Number((teamExpPct * (trancheWeightPct / 100.0)).toFixed(2));
+        const targetTwd = budgetTwd * (trancheWeightPct / 100.0);
+        const targetOrig = targetTwd / fx;
+        const targetShares = price > 0 ? Math.floor(targetOrig / price) : 0;
+        const curShares = heldMap[p.ticker] || 0;
+        const diffShares = targetShares - curShares;
+        const diffValTwd = Math.abs(diffShares) * price * fx;
+
+        const suggKey = `sep_${effectiveRebalMode}_${teamId}_${p.ticker}`;
+        const isExecuted = dismissedSuggestions.includes(suggKey);
+        const heldPos = userPositions.find((up) => up.ticker === p.ticker);
+
+        let action = '續抱';
+        let actionColor = '#10B981';
+        let recShares = 0;
+        let isBalanced = true;
+
+        if (diffShares > 0) {
+          action = curShares > 0 ? '加碼' : '買入';
+          actionColor = curShares > 0 ? '#38BDF8' : '#10B981';
+          recShares = diffShares;
+          isBalanced = false;
+        } else if (diffShares < 0 && diffValTwd > Math.max(2500, baseCapitalTwd * 0.015)) {
+          action = '減持';
+          actionColor = '#F59E0B';
+          recShares = Math.abs(diffShares);
+          isBalanced = false;
+        }
+
+        const estFee = recShares > 0 ? calcFee(p.ticker, action, recShares, price) : 0;
+        list.push({
+          key: suggKey,
+          teamId,
+          rank,
+          action,
+          actionColor,
+          ticker: p.ticker,
+          name: resolveDisplayName(p.ticker, p.name),
+          sector: p.sector || '',
+          market: isUsd ? '美股' : '台股',
+          currency,
+          trancheWeightPct,
+          totalWeightPct,
+          targetTwd,
+          targetOrig,
+          currentShares: curShares,
+          targetShares,
+          recShares,
+          recAmountOrig: recShares * price,
+          recAmountTwd: recShares * price * fx,
+          defaultPrice: price,
+          officialEntryPrice: Number(p.entry_price || price),
+          officialEntryDate: p.entry_date || '',
+          defaultTaxFee: estFee,
+          role: `${teamId === 'A' ? '🅰️ A隊' : '🅱️ B隊'} Rank #${rank} (${trancheWeightPct}%)`,
+          heldPos,
+          isBalanced,
+          isExecuted,
+        });
+      });
+
+      userPositions.forEach((heldPos) => {
+        if (isShielded && heldPos.ticker === 'BIL') return;
+        const inA = targetMapA[heldPos.ticker] !== undefined;
+        const inB = targetMapB[heldPos.ticker] !== undefined;
+        if (!inA && !inB) {
+          const isUsd = heldPos.currency === 'USD';
+          const fx = isUsd ? usdFx : 1.0;
+          const curPrice = Number(heldPos.current_price || heldPos.entry_price || 1);
+          const valTwd = heldPos.shares * curPrice * fx;
+          const allocPct = baseCapitalTwd > 0 ? (valTwd / baseCapitalTwd) * 100 : 0;
+          const noteStr = String(heldPos.lastNote || '');
+          const entryDay = heldPos.entry_date ? parseInt(String(heldPos.entry_date).split('-')[2], 10) : 1;
+
+          let exitSharesForTeam = 0;
+          if (allocPct >= 14 && heldPos.shares >= 2) {
+            exitSharesForTeam = teamId === 'A' ? Math.floor(heldPos.shares / 2) : heldPos.shares - Math.floor(heldPos.shares / 2);
+          } else if (noteStr.includes('B隊') || noteStr.includes('22號') || entryDay >= 18) {
+            exitSharesForTeam = teamId === 'B' ? heldPos.shares : 0;
+          } else {
+            exitSharesForTeam = teamId === 'A' ? heldPos.shares : 0;
+          }
+
+          if (exitSharesForTeam > 0) {
+            const suggKey = `sep_exit_${effectiveRebalMode}_${teamId}_${heldPos.ticker}`;
+            const isExecuted = dismissedSuggestions.includes(suggKey);
+            const act = exitSharesForTeam < heldPos.shares ? '減持' : '賣出';
+            list.push({
+              key: suggKey,
+              teamId,
+              rank: 99,
+              action: act,
+              actionColor: '#EF4444',
+              ticker: heldPos.ticker,
+              name: heldPos.name,
+              sector: '舊倉換血出場',
+              market: isUsd ? '美股' : '台股',
+              currency: heldPos.currency,
+              trancheWeightPct: 0,
+              totalWeightPct: 0,
+              targetTwd: 0,
+              targetOrig: 0,
+              currentShares: exitSharesForTeam,
+              targetShares: 0,
+              recShares: exitSharesForTeam,
+              recAmountOrig: exitSharesForTeam * curPrice,
+              recAmountTwd: exitSharesForTeam * curPrice * fx,
+              defaultPrice: curPrice,
+              officialEntryPrice: heldPos.entry_price,
+              officialEntryDate: heldPos.entry_date || '',
+              defaultTaxFee: calcFee(heldPos.ticker, act, exitSharesForTeam, curPrice),
+              role: `${teamId === 'A' ? '🅰️ A隊' : '🅱️ B隊'} 舊倉換血釋出資金`,
+              heldPos,
+              isBalanced: false,
+              isExecuted,
+            });
+          }
+        }
+      });
+
+      return list;
+    };
+
+    const trancheASuggestions = buildTeamList('A', picksA, budgetTwdA, expAPct, heldInA);
+    const trancheBSuggestions = buildTeamList('B', picksB, budgetTwdB, expBPct, heldInB);
+    const pendingCount = [...trancheASuggestions, ...trancheBSuggestions].filter(
+      (s) => s.action !== '續抱' && !s.isExecuted && s.recShares > 0
+    ).length;
+
+    return {
+      baseCapitalTwd,
+      expAPct,
+      expBPct,
+      bilReservePct,
+      budgetTwdA,
+      budgetTwdB,
+      bilReserveTwd,
+      trancheASuggestions,
+      trancheBSuggestions,
+      pendingCount,
+    };
+  }, [totalNetAssetsTwd, effectiveRebalMode, trancheA, trancheB, shieldStatus, userPositions, usdFx, dismissedSuggestions, data]);
+
+  const getRowValues = (sugg) => {
+    const edits = customEdits[sugg.key] || {};
+    return {
+      shares: edits.shares !== undefined ? edits.shares : String(sugg.recShares),
+      price: edits.price !== undefined ? edits.price : String(sugg.defaultPrice),
+    };
+  };
+
+  const handleUpdateRowInput = (key, field, val) => {
+    setCustomEdits((prev) => ({
+      ...prev,
+      [key]: {
+        ...(prev[key] || {}),
+        [field]: val,
+      },
+    }));
+  };
 
   const executeSuggestion = (sugg) => {
-    const ed = customEdits[sugg.key] || {};
-    const shares = ed.shares !== undefined && ed.shares !== '' ? parseFloat(ed.shares) : sugg.shares;
-    const price = ed.price !== undefined && ed.price !== '' ? parseFloat(ed.price) : sugg.price;
+    if (sugg.action === '續抱' || sugg.isBalanced) {
+      triggerNotice(`✅「${sugg.name}」目前已對齊目標股數，請安心續抱！`);
+      return;
+    }
+    const rowVal = getRowValues(sugg);
+    const shares = parseFloat(rowVal.shares);
+    const price = parseFloat(rowVal.price);
     if (!Number.isFinite(shares) || shares <= 0 || !Number.isFinite(price) || price <= 0) {
       alert('請輸入有效股數與成交價格');
       return;
@@ -390,18 +624,22 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const fx = isUsd ? usdFx : 1;
     const fee = calcFee(sugg.ticker, sugg.action, shares, price);
     const today = data?.latest_data_date || new Date().toISOString().split('T')[0];
+    const teamTag = sugg.teamId === 'A' ? '🅰️ 1號A隊調倉' : '🅱️ 22號B隊調倉';
 
-    if (sugg.action === '買進' || sugg.action === '加碼') {
+    if (sugg.action === '買入' || sugg.action === '買進' || sugg.action === '加碼') {
       const totalCostTwd = (shares * price + fee) * fx;
-      if (totalCostTwd > idleCash + 500) {
-        alert(`閒置現金不足！需 ${fmtTwd(totalCostTwd)}，目前可用 ${fmtTwd(idleCash)}`);
-        return;
+      if (idleCash < totalCostTwd) {
+        const ok = window.confirm(
+          `提醒：當前閒置現金 (${fmtTwd(idleCash)}) 小於本次成交總額 (${fmtTwd(totalCostTwd)})。\n是否仍要照實際成交價記帳？（可隨時於上方入金調整）`
+        );
+        if (!ok) return;
       }
+      const actName = sugg.action === '加碼' ? '加碼' : '買入';
       setTxHistory((prev) => [
         {
           id: `tx_${Date.now()}_${sugg.ticker}`,
           date: today,
-          action: sugg.action,
+          action: actName,
           ticker: sugg.ticker,
           name: sugg.name,
           currency: sugg.currency,
@@ -411,11 +649,11 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           cash_flow_twd: -Math.round(totalCostTwd),
           realized_pnl_twd: null,
           realized_return_pct: null,
-          note: `V16 雙梯同步 ${sugg.action} ${shares} 股 (目標 ${sugg.targetWeightPct}%)`,
+          note: `${teamTag}：${actName} ${shares} 股 @ ${price} (${sugg.role})`,
         },
         ...prev,
       ]);
-      triggerNotice(`✅ 已完成【${sugg.action}】${sugg.ticker} ${shares} 股！`);
+      triggerNotice(`✅ 已成功【${actName}】${sugg.ticker} ${shares} 股 @ ${price}！`);
     } else {
       const grossTwd = shares * price * fx;
       const netCashTwd = grossTwd - fee * fx;
@@ -437,13 +675,308 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           cash_flow_twd: Math.round(netCashTwd),
           realized_pnl_twd: netPnlTwd,
           realized_return_pct: retPct,
-          note: `V16 雙梯同步 ${sugg.action} ${shares} 股 (實現 ${fmtTwd(netPnlTwd)})`,
+          note: `${teamTag}：${sugg.action} ${shares} 股 (實現 ${fmtTwd(netPnlTwd)})`,
         },
         ...prev,
       ]);
       triggerNotice(`🚪 已完成【${sugg.action}】${sugg.ticker} ${shares} 股！`);
     }
-    setDismissedSuggestions((prev) => [...prev, sugg.key]);
+    setDismissedSuggestions((prev) => (prev.includes(sugg.key) ? prev : [...prev, sugg.key]));
+  };
+
+  const handleCopySeparatedOrders = (teamId) => {
+    const list =
+      teamId === 'A'
+        ? separatedTrancheSuggestions.trancheASuggestions
+        : teamId === 'B'
+          ? separatedTrancheSuggestions.trancheBSuggestions
+          : [...separatedTrancheSuggestions.trancheASuggestions, ...separatedTrancheSuggestions.trancheBSuggestions];
+    const activeLines = list
+      .filter((s) => s.action !== '續抱' && s.recShares > 0)
+      .map((s) => {
+        const rv = getRowValues(s);
+        const curr = s.currency === 'USD' ? 'US$ ' : 'NT$ ';
+        return `[${s.teamId}梯隊] ${s.ticker} ${s.name}: ${s.action} ${rv.shares} 股 (參考價 ${curr}${rv.price})`;
+      });
+    if (activeLines.length === 0) {
+      triggerNotice(`ℹ️ 目前 ${teamId} 梯隊持股已對齊官方持倉，無需送出委託！`);
+      return;
+    }
+    navigator.clipboard.writeText(activeLines.join('\n'));
+    triggerNotice(`📋 已複製 ${activeLines.length} 筆 ${teamId === 'ALL' ? 'A+B 雙梯隊' : `${teamId} 梯隊`}跟單委託指令！`);
+  };
+
+  const handleSyncToOfficialABTranches = () => {
+    const baseCap = totalNetAssetsTwd > 0 ? Math.round(totalNetAssetsTwd) : 1000000;
+    const isShielded = effectiveRebalMode === 'shielded';
+    const expA = separatedTrancheSuggestions.expAPct;
+    const expB = separatedTrancheSuggestions.expBPct;
+    const listA = (trancheA?.picks || []).map((p) => `${p.ticker}(${p.tranche_weight_pct}%)`).join('、');
+    const listB = (trancheB?.picks || []).map((p) => `${p.ticker}(${p.tranche_weight_pct}%)`).join('、');
+    if (
+      !window.confirm(
+        `確定要依目前總資產 ${fmtTwd(baseCap)}，一鍵將個人帳本同步為「V16 ${isShielded ? '含盾實戰' : '純股無盾 100%'} A+B 官方持倉」嗎？\n\n` +
+          `・🅰️ A 梯隊 (${trancheA?.entry_date || '1號進場'}・佔總資金 ${fmtNum(expA, 2)}%)：${listA}\n` +
+          `・🅱️ B 梯隊 (${trancheB?.entry_date || '22號進場'}・佔總資金 ${fmtNum(expB, 2)}%)：${listB}\n` +
+          (isShielded ? `・🛡️ BIL / 現金避險保留水位：${fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%\n\n` : '\n') +
+          `系統將自動生成標準建倉流水帳！`
+      )
+    ) {
+      return;
+    }
+
+    const newTxList = [];
+    const buildOfficialBuys = (teamLabel, teamPicks, budgetTwd) => {
+      teamPicks.forEach((p, idx) => {
+        const isUsd = p.market === 'US';
+        const fx = isUsd ? usdFx : 1.0;
+        const entryPx = Number(p.entry_price || p.current_price || 1);
+        const wPct = Number(p.tranche_weight_pct || 20);
+        const allocTwd = budgetTwd * (wPct / 100.0);
+        const sh = Math.max(1, Math.floor((allocTwd / fx) / entryPx));
+        const fee = calcFee(p.ticker, '買入', sh, entryPx);
+        const costTwd = Math.round((sh * entryPx + fee) * fx);
+        newTxList.push({
+          id: `tx_v16_${teamLabel}_${p.ticker}_${Date.now()}_${idx}`,
+          date: p.entry_date || trancheA?.entry_date || '2026-11-03',
+          action: '買入',
+          ticker: p.ticker,
+          name: resolveDisplayName(p.ticker, p.name),
+          currency: isUsd ? 'USD' : 'TWD',
+          shares: sh,
+          price: entryPx,
+          tax_fee: fee,
+          cash_flow_twd: -costTwd,
+          realized_pnl_twd: null,
+          realized_return_pct: null,
+          note: `${teamLabel === 'A' ? '🅰️ 1號A隊' : '🅱️ 22號B隊'}：V16 官方建倉 Rank #${p.rank || idx + 1} (梯內 ${wPct}%)`,
+        });
+      });
+    };
+
+    buildOfficialBuys('B', trancheB?.picks || [], separatedTrancheSuggestions.budgetTwdB);
+    buildOfficialBuys('A', trancheA?.picks || [], separatedTrancheSuggestions.budgetTwdA);
+
+    newTxList.push({
+      id: `tx_v16_init_${Date.now()}`,
+      date: trancheA?.entry_date || '2026-11-01',
+      action: '投入現金',
+      ticker: '-',
+      name: 'V16 雙梯帳戶本金',
+      currency: 'TWD',
+      shares: 0,
+      price: 0,
+      tax_fee: 0,
+      cash_flow_twd: baseCap,
+      realized_pnl_twd: null,
+      realized_return_pct: null,
+      note: `V16 標準本金 ${fmtTwd(baseCap)}（${isShielded ? '含盾實戰' : '純股 100%'}）`,
+    });
+
+    setTxHistory(newTxList);
+    setDismissedSuggestions([]);
+    setCustomEdits({});
+    triggerNotice('✅ 已成功將帳本同步為 V16 A+B 雙梯官方持倉！');
+  };
+
+  const handleManualCloudSave = async () => {
+    try {
+      await apiSaveComplementaryV3Portfolio({
+        username,
+        usd_fx: usdFx,
+        tx_history: txHistory,
+        dismissed_suggestions: dismissedSuggestions,
+      });
+      triggerNotice('💾 個人實戰帳本已同步儲存至雲端 Supabase 與本機！');
+    } catch {
+      triggerNotice('💾 已儲存至本機快取！');
+    }
+  };
+
+  const handleExportBackup = () => {
+    const blob = new Blob(
+      [JSON.stringify({ username, usd_fx: usdFx, tx_history: txHistory, dismissed_suggestions: dismissedSuggestions }, null, 2)],
+      { type: 'application/json' }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `v16_portfolio_${username}_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    triggerNotice('📤 已匯出 V16 帳本 JSON 備份檔！');
+  };
+
+  const handleImportBackup = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || '{}'));
+        if (Array.isArray(parsed.tx_history) && parsed.tx_history.length > 0) {
+          setTxHistory(parsed.tx_history);
+          if (parsed.usd_fx) setUsdFx(Number(parsed.usd_fx));
+          if (Array.isArray(parsed.dismissed_suggestions)) setDismissedSuggestions(parsed.dismissed_suggestions);
+          triggerNotice('📥 已成功匯入 V16 歷史交易帳本！');
+        } else {
+          alert('匯入檔案格式無效：找不到 tx_history');
+        }
+      } catch {
+        alert('JSON 檔案解析失敗');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleOpenAddPosition = () => {
+    const today = data?.latest_data_date || new Date().toISOString().split('T')[0];
+    setEditTxModal({
+      open: true,
+      isNew: true,
+      id: `tx_v16_${Date.now()}`,
+      date: today,
+      action: '買入',
+      ticker: '',
+      name: '',
+      currency: 'USD',
+      shares: '10',
+      price: '',
+      tax_fee: '0',
+      cash_flow_twd: '',
+      realized_pnl_twd: '',
+      realized_return_pct: '',
+      note: '🅰️ 1號A隊調倉：手動輸入實戰成交價',
+    });
+  };
+
+  const handleOpenAddTx = () => {
+    const today = data?.latest_data_date || new Date().toISOString().split('T')[0];
+    setEditTxModal({
+      open: true,
+      isNew: true,
+      id: `tx_v16_${Date.now()}`,
+      date: today,
+      action: '買入',
+      ticker: '',
+      name: '',
+      currency: 'USD',
+      shares: '',
+      price: '',
+      tax_fee: '0',
+      cash_flow_twd: '',
+      realized_pnl_twd: '',
+      realized_return_pct: '',
+      note: '',
+    });
+  };
+
+  const handleOpenEditTx = (tx) => {
+    setEditTxModal({
+      open: true,
+      isNew: false,
+      id: tx.id,
+      date: tx.date || '',
+      action: tx.action || '買入',
+      ticker: tx.ticker || '',
+      name: tx.name || '',
+      currency: tx.currency || 'USD',
+      shares: tx.shares !== undefined && tx.shares !== null ? String(tx.shares) : '',
+      price: tx.price !== undefined && tx.price !== null ? String(tx.price) : '',
+      tax_fee: tx.tax_fee !== undefined && tx.tax_fee !== null ? String(tx.tax_fee) : '0',
+      cash_flow_twd: tx.cash_flow_twd !== undefined && tx.cash_flow_twd !== null ? String(tx.cash_flow_twd) : '',
+      realized_pnl_twd: tx.realized_pnl_twd !== undefined && tx.realized_pnl_twd !== null ? String(tx.realized_pnl_twd) : '',
+      realized_return_pct: tx.realized_return_pct !== undefined && tx.realized_return_pct !== null ? String(tx.realized_return_pct) : '',
+      note: tx.note || '',
+    });
+  };
+
+  const handleOpenEditHoldingPrice = (pos) => {
+    const matchedTx =
+      txHistory.find((t) => t.id === pos.latestBuyTxId) ||
+      txHistory.find((t) => t.ticker === pos.ticker && ['買入', '買進', '加碼'].includes(t.action));
+    if (matchedTx) {
+      handleOpenEditTx(matchedTx);
+    } else {
+      handleOpenAddTx();
+    }
+  };
+
+  const handleAutoCalcTx = () => {
+    const s = parseFloat(editTxModal.shares) || 0;
+    const p = parseFloat(editTxModal.price) || 0;
+    const tf = parseFloat(editTxModal.tax_fee) || 0;
+    const act = editTxModal.action;
+    const isUsd = editTxModal.currency === 'USD';
+    const fx = isUsd ? usdFx || 32.5 : 1.0;
+
+    let cf = 0;
+    if (['買入', '買進', '加碼'].includes(act)) {
+      cf = Math.round(-(s * p * fx + (isUsd ? tf * fx : tf)));
+      setEditTxModal((prev) => ({ ...prev, cash_flow_twd: String(cf), realized_pnl_twd: '', realized_return_pct: '' }));
+    } else if (['賣出', '減持'].includes(act)) {
+      cf = Math.round(s * p * fx - (isUsd ? tf * fx : tf));
+      setEditTxModal((prev) => ({ ...prev, cash_flow_twd: String(cf) }));
+    } else if (['投入現金', '存入', '入金'].includes(act)) {
+      cf = Math.round((p > 0 ? p : s > 0 ? s : 0) * (isUsd ? fx : 1.0));
+      setEditTxModal((prev) => ({ ...prev, cash_flow_twd: String(cf), realized_pnl_twd: '', realized_return_pct: '' }));
+    } else if (['提出', '出金'].includes(act)) {
+      cf = -Math.round((p > 0 ? p : s > 0 ? s : 0) * (isUsd ? fx : 1.0));
+      setEditTxModal((prev) => ({ ...prev, cash_flow_twd: String(cf), realized_pnl_twd: '', realized_return_pct: '' }));
+    }
+  };
+
+  const handleSaveTx = (e) => {
+    e.preventDefault();
+    if (!editTxModal.date || (!editTxModal.ticker && !editTxModal.name)) {
+      alert('請填寫日期與標的代碼或名稱');
+      return;
+    }
+    const tk = String(editTxModal.ticker || '-').trim().toUpperCase();
+    const sh = parseFloat(editTxModal.shares) || 0;
+    const px = parseFloat(editTxModal.price) || 0;
+    const tf = parseFloat(editTxModal.tax_fee) || 0;
+    const isUsd = editTxModal.currency === 'USD';
+    const fx = isUsd ? usdFx || 32.5 : 1.0;
+    let cf = editTxModal.cash_flow_twd !== '' ? parseFloat(editTxModal.cash_flow_twd) : NaN;
+    if (!Number.isFinite(cf)) {
+      if (['買入', '買進', '加碼'].includes(editTxModal.action)) {
+        cf = -Math.round((sh * px + tf) * fx);
+      } else if (['賣出', '減持'].includes(editTxModal.action)) {
+        cf = Math.round((sh * px - tf) * fx);
+      } else {
+        cf = 0;
+      }
+    }
+
+    const updatedTx = {
+      id: editTxModal.id || `tx_v16_${Date.now()}`,
+      date: editTxModal.date,
+      action: editTxModal.action,
+      ticker: tk || '-',
+      name: (editTxModal.name || resolveDisplayName(tk, tk)).trim(),
+      currency: editTxModal.currency || (tk.endsWith('.TW') ? 'TWD' : 'USD'),
+      shares: sh,
+      price: px,
+      tax_fee: tf,
+      cash_flow_twd: cf,
+      realized_pnl_twd: editTxModal.realized_pnl_twd !== '' ? parseFloat(editTxModal.realized_pnl_twd) : null,
+      realized_return_pct: editTxModal.realized_return_pct !== '' ? parseFloat(editTxModal.realized_return_pct) : null,
+      note: editTxModal.note.trim(),
+    };
+
+    setTxHistory((prev) =>
+      editTxModal.isNew ? [updatedTx, ...prev] : prev.map((item) => (item.id === updatedTx.id ? updatedTx : item))
+    );
+    setEditTxModal((prev) => ({ ...prev, open: false }));
+    triggerNotice(`✅ 已${editTxModal.isNew ? '新增' : '更新'}「${updatedTx.ticker} ${updatedTx.name}」交易明細！`);
+  };
+
+  const handleDeleteTx = (txId) => {
+    if (!window.confirm('確定刪除此筆交易流水紀錄？刪除後持倉與現金將自動重算。')) return;
+    setTxHistory((prev) => prev.filter((t) => t.id !== txId));
+    triggerNotice('🗑️ 已刪除交易紀錄，部位已重算！');
   };
 
   const handleSaveCashModal = (e) => {
@@ -459,7 +992,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       {
         id: `tx_cash_${Date.now()}`,
         date: today,
-        action: '投入現金',
+        action: cashAction === 'deposit' ? '投入現金' : '調整資金',
         ticker: '-',
         name: '資金帳戶',
         currency: 'TWD',
@@ -469,7 +1002,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         cash_flow_twd: Math.round(delta),
         realized_pnl_twd: null,
         realized_return_pct: null,
-        note: cashAction === 'deposit' ? `追加投入 ${fmtTwd(amt)}` : `重設帳戶現金為 ${fmtTwd(amt)}`,
+        note: cashAction === 'deposit' ? `追加投入 ${fmtTwd(amt)}` : `重設可用現金為 ${fmtTwd(amt)}`,
       },
       ...prev,
     ]);
@@ -484,6 +1017,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const pos = exitModal.pos;
     const sh = parseFloat(exitModal.shares);
     const px = parseFloat(exitModal.price);
+    const feeInput = parseFloat(exitModal.tax_fee);
     if (!Number.isFinite(sh) || sh <= 0 || sh > pos.shares + 1e-4 || !Number.isFinite(px) || px <= 0) {
       alert('請輸入有效賣出股數與價格');
       return;
@@ -491,16 +1025,17 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const act = sh >= pos.shares - 1e-4 ? '賣出' : '減持';
     const isUsd = pos.currency === 'USD';
     const fx = isUsd ? usdFx : 1;
-    const fee = calcFee(pos.ticker, act, sh, px);
+    const fee = Number.isFinite(feeInput) && feeInput >= 0 ? feeInput : calcFee(pos.ticker, act, sh, px);
     const netCashTwd = Math.round((sh * px - fee) * fx);
-    const netPnlTwd = Math.round(((px - pos.entry_price) * sh - fee) * fx);
-    const costBasis = pos.entry_price * sh * fx;
+    const entryFeePortion = (pos.entry_fee || 0) * Math.min(1, sh / Math.max(pos.shares, 1e-6));
+    const netPnlTwd = Math.round(((px - pos.entry_price) * sh - fee - entryFeePortion) * fx);
+    const costBasis = (pos.entry_price * sh + entryFeePortion) * fx;
     const retPct = costBasis > 0 ? Math.round((netPnlTwd / costBasis) * 1000) / 10 : 0;
-    const today = data?.latest_data_date || new Date().toISOString().split('T')[0];
+    const exitDate = exitModal.date || data?.latest_data_date || new Date().toISOString().split('T')[0];
     setTxHistory((prev) => [
       {
         id: `tx_sell_${Date.now()}`,
-        date: today,
+        date: exitDate,
         action: act,
         ticker: pos.ticker,
         name: pos.name,
@@ -511,11 +1046,11 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         cash_flow_twd: netCashTwd,
         realized_pnl_twd: netPnlTwd,
         realized_return_pct: retPct,
-        note: `手動${act} ${pos.ticker} ${sh} 股`,
+        note: `${exitModal.reason || `手動${act}`} ${pos.ticker} ${sh} 股 (實現 ${fmtTwd(netPnlTwd)})`,
       },
       ...prev,
     ]);
-    setExitModal({ open: false, pos: null, shares: '', price: '' });
+    setExitModal({ open: false, pos: null, shares: '', price: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' });
     triggerNotice(`🚪 已${act} ${pos.ticker} ${sh} 股（實現 ${fmtTwd(netPnlTwd)}）`);
   };
 
@@ -1043,66 +1578,239 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       </div>
 
       {/* =================================================================
-          3. 🏛️ 當期 V16 雙梯實盤持倉 (`含盾合併` / `1號A梯` / `22號B梯` / `純股無盾100%` / `候補雷達`)
+          1. 🏛️ V16 當前官方持股（🅰️ A隊 vs 🅱️ B隊 左右並列・完全對齊全球泰坦格式）
          ================================================================= */}
       <div className="glass-card" style={{ padding: '1.1rem', borderTop: '3px solid #38BDF8' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.75rem' }}>
           <div>
-            <h4 style={{ margin: 0, color: '#F8FAFC', fontSize: '1.05rem' }}>
-              🏛️ V16_BIL_EXT 當期實盤雙梯組合（{mergedHoldings.length} 檔實股 {activeSummary.stocks_mtm_sum_pct ?? shieldStatus.exposure_pct ?? 100}% ＋ BIL {shieldStatus.cash_bil_pct ?? 0}%）
+            <h4 style={{ margin: 0, color: '#F8FAFC', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              🏛️ 1. V16 當前系統官方持股（🅰️ A隊 vs 🅱️ B隊）
             </h4>
-            <div style={{ fontSize: '0.73rem', color: '#6EE7B7', marginTop: '3px' }}>
-              ✅ 1 號 A 梯 ({trancheA?.entry_date || '2026-11-03'}) ＋ 22 號 B 梯 ({trancheB?.entry_date || '2026-11-24'}) 雙梯合併，下次換倉：{nextRebalCountdown.trancheLabel} {nextRebalCountdown.next}（倒數 {nextRebalCountdown.days} 天）。
-            </div>
+            <p style={{ margin: '0.2rem 0 0 0', color: '#CBD5E1', fontSize: '0.78rem' }}>
+              與全球泰坦同樣分為 <strong style={{ color: '#38BDF8' }}>🅰️ A隊 (每月1號調倉)</strong> 與 <strong style={{ color: '#C084FC' }}>🅱️ B隊 (每月22號調倉)</strong>，各持 5 檔、滿一個月各自換倉；下方「2. 跟單建議」可直接對照並輸入您買進的價位。
+            </p>
           </div>
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-            {[
-              { id: 'holdings', label: `🛡️ 含盾實戰 (${mergedHoldings.length} 檔 = ${activeSummary.stocks_mtm_sum_pct ?? shieldStatus.exposure_pct ?? 25}% + BIL)` },
-              { id: 'tranche_a', label: `🅰️ 1號 A 梯 (${(trancheA?.picks || []).length} 檔 = ${fmtNum(trancheA?.exposure_pct, 1)}%)` },
-              { id: 'tranche_b', label: `🅱️ 22號 B 梯 (${(trancheB?.picks || []).length} 檔 = ${fmtNum(trancheB?.exposure_pct, 1)}%)` },
-              { id: 'n6_holdings', label: `🚀 純股無盾 100% (${n6Holdings.length} 檔)` },
-              { id: 'watchlist', label: '📡 非泰坦候補雷達' },
-            ].map((tb) => (
-              <button
-                key={tb.id}
-                type="button"
-                onClick={() => {
-                  setPicksTab(tb.id);
-                  if (tb.id === 'holdings') setRebalMode('sync22_n5');
-                  if (tb.id === 'n6_holdings') setRebalMode('sync22_n6');
-                }}
-                className={picksTab === tb.id ? 'btn' : 'btn btn-secondary'}
-                style={{ fontSize: '0.75rem', padding: '0.32rem 0.7rem' }}
-              >
-                {tb.label}
-              </button>
-            ))}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <span style={{
+              fontSize: '0.74rem',
+              background: Number(shieldStatus.exposure_pct ?? 100) < 99 ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.18)',
+              border: `1px solid ${Number(shieldStatus.exposure_pct ?? 100) < 99 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(16, 185, 129, 0.5)'}`,
+              color: Number(shieldStatus.exposure_pct ?? 100) < 99 ? '#FDE047' : '#6EE7B7',
+              padding: '0.24rem 0.62rem',
+              borderRadius: '6px',
+              fontWeight: 'bold',
+            }}>
+              🛡️ 護盾實股曝險 {fmtNum(shieldStatus.exposure_pct ?? 100, 1)}% ＋ BIL {fmtNum(shieldStatus.cash_bil_pct ?? 0, 1)}%
+            </span>
+            <div style={{ display: 'inline-flex', background: 'rgba(15,23,42,0.85)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '6px', padding: '2px' }}>
+              {[
+                { id: 'ab_split', label: '🅰️🅱️ 雙隊並列 (泰坦標準格式)' },
+                { id: 'merged', label: `📊 合併總表 (${mergedHoldings.length} 檔)` },
+                { id: 'watchlist', label: '📡 非泰坦候補雷達' },
+              ].map((tb) => (
+                <button
+                  key={tb.id}
+                  type="button"
+                  onClick={() => setPicksTab(tb.id)}
+                  style={{
+                    border: 'none',
+                    borderRadius: '4px',
+                    padding: '0.26rem 0.6rem',
+                    fontSize: '0.73rem',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    background: picksTab === tb.id ? '#0EA5E9' : 'transparent',
+                    color: picksTab === tb.id ? '#FFF' : '#94A3B8',
+                  }}
+                >
+                  {tb.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {picksTab === 'holdings' && renderSingleHoldingsTable(mergedHoldings, {
-          showBilRow: true,
+        {picksTab === 'ab_split' && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(410px, 1fr))', gap: '1rem' }}>
+              {[
+                {
+                  teamId: 'A',
+                  tranche: trancheA,
+                  title: '🅰️ A隊 當前持股（1號調倉）',
+                  accentColor: '#38BDF8',
+                  bgTint: 'rgba(14, 165, 233, 0.07)',
+                  badgeBg: 'rgba(56, 189, 248, 0.2)',
+                  badgeColor: '#7DD3FC',
+                  borderColor: 'rgba(56, 189, 248, 0.45)',
+                },
+                {
+                  teamId: 'B',
+                  tranche: trancheB,
+                  title: '🅱️ B隊 當前持股（22號調倉）',
+                  accentColor: '#C084FC',
+                  bgTint: 'rgba(168, 85, 247, 0.07)',
+                  badgeBg: 'rgba(168, 85, 247, 0.2)',
+                  badgeColor: '#E9D5FF',
+                  borderColor: 'rgba(192, 132, 252, 0.45)',
+                },
+              ].map((card) => {
+                const tr = card.tranche || {};
+                const trPicks = tr.picks || [];
+                const teamExp = effectiveRebalMode === 'shielded'
+                  ? (tr.exposure_pct ?? (card.teamId === 'A' ? 8.36 : 16.59))
+                  : (tr.unshielded_exposure_pct ?? tr.capital_share_pct ?? (card.teamId === 'A' ? 33.48 : 66.35));
+                return (
+                  <div
+                    key={card.teamId}
+                    style={{
+                      background: card.bgTint,
+                      border: `1px solid ${card.borderColor}`,
+                      borderTop: `3px solid ${card.accentColor}`,
+                      borderRadius: '8px',
+                      padding: '0.9rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.45rem' }}>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 'bold', color: card.accentColor }}>
+                        {card.title}（實佔總資金 {fmtNum(teamExp, 2)}%）
+                      </div>
+                      <span style={{
+                        fontSize: '0.72rem',
+                        background: card.badgeBg,
+                        color: card.badgeColor,
+                        border: `1px solid ${card.borderColor}`,
+                        padding: '2px 7px',
+                        borderRadius: '4px',
+                        fontWeight: 'bold',
+                      }}>
+                        調倉日 {tr.rebal_date || '-'} ｜ 下次 {tr.next_rebal_date || '-'}
+                      </span>
+                    </div>
+
+                    <div style={{
+                      fontSize: '0.72rem',
+                      color: '#A7F3D0',
+                      background: 'rgba(16, 185, 129, 0.12)',
+                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                      borderRadius: '5px',
+                      padding: '0.32rem 0.6rem',
+                      marginBottom: '0.6rem',
+                      fontWeight: 'bold',
+                    }}>
+                      📌 {card.teamId}隊含盾 {fmtNum(tr.exposure_pct, 2)}% / 純股 {fmtNum(tr.unshielded_exposure_pct ?? tr.capital_share_pct, 2)}% ｜ {tr.entry_date || '-'} 開盤建倉（{trPicks.length} 檔・泰坦 0 重疊）
+                    </div>
+
+                    <table className="custom-table" style={{ width: '100%', fontSize: '0.79rem' }}>
+                      <thead>
+                        <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
+                          <th>股票</th>
+                          <th style={{ textAlign: 'right' }}>權重</th>
+                          <th style={{ textAlign: 'right' }}>系統買價</th>
+                          <th style={{ textAlign: 'right' }}>現價 (損益)</th>
+                          <th style={{ textAlign: 'center' }}>狀態</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {trPicks.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} style={{ textAlign: 'center', padding: '0.85rem 0.6rem', color: '#FDE047', fontWeight: 'bold' }}>
+                              🛡️ 本期 0% 股票曝險 — 資金 100% 停泊 BIL 避險池
+                            </td>
+                          </tr>
+                        ) : trPicks.map((p) => {
+                          const isPos = Number(p.price_ret_pct ?? p.period_ret_pct ?? 0) >= 0;
+                          const retVal = Number(p.price_ret_pct ?? p.period_ret_pct ?? 0);
+                          const curr = p.market === 'US' ? '$' : 'NT$';
+                          const totW = effectiveRebalMode === 'shielded'
+                            ? Number(p.actual_mtm_weight_pct ?? ((teamExp * Number(p.tranche_weight_pct || 0)) / 100))
+                            : Number(p.unshielded_weight_pct ?? ((teamExp * Number(p.tranche_weight_pct || 0)) / 100));
+                          return (
+                            <tr key={`off_${card.teamId}_${p.ticker}`} style={{ background: 'rgba(255,255,255,0.02)' }}>
+                              <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                  <strong style={{ color: p.market === 'TW' ? '#FDE047' : '#F8FAFC', fontSize: '0.85rem' }}>{p.ticker}</strong>
+                                  <span style={{ color: '#E2E8F0', fontWeight: 'bold' }}>{resolveDisplayName(p.ticker, p.name).split(' (')[0]}</span>
+                                  <StockChartButton ticker={p.ticker} name={p.name} trade={{ entry_date: p.entry_date, entry_price: p.entry_price, exit_date: '持有中', exit_price: p.current_price }} />
+                                </div>
+                                <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '1px' }}>
+                                  #{p.rank} {p.sector || ''} ｜ V16 合意Z <strong style={{ color: '#FDE047' }}>{fmtNum(p.composite, 2)}</strong>
+                                </div>
+                              </td>
+                              <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                                <div style={{ color: card.accentColor, fontWeight: 'bold' }}>{fmtNum(p.tranche_weight_pct, 1)}%</div>
+                                <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>總資金 {fmtNum(totW, 2)}%</div>
+                              </td>
+                              <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1' }}>
+                                <div>{curr}{fmtNum(p.entry_price, 2)}</div>
+                                <div style={{ fontSize: '0.66rem', color: '#94A3B8' }}>{String(p.entry_date || '').slice(5)}</div>
+                              </td>
+                              <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>
+                                <div style={{ color: '#F8FAFC' }}>{curr}{fmtNum(p.current_price, 2)}</div>
+                                <div style={{ fontSize: '0.71rem', color: isPos ? '#F87171' : '#34D399' }}>
+                                  {isPos ? '+' : ''}{retVal.toFixed(2)}%
+                                </div>
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span style={{
+                                  fontSize: '0.69rem',
+                                  background: String(p.action || '').includes('新進') ? 'rgba(16, 185, 129, 0.2)' : 'rgba(59, 130, 246, 0.18)',
+                                  color: String(p.action || '').includes('新進') ? '#34D399' : '#93C5FD',
+                                  border: `1px solid ${String(p.action || '').includes('新進') ? 'rgba(16, 185, 129, 0.4)' : 'rgba(59, 130, 246, 0.35)'}`,
+                                  padding: '2px 5px',
+                                  borderRadius: '4px',
+                                  fontWeight: 'bold',
+                                  whiteSpace: 'nowrap',
+                                }}>
+                                  {String(p.action || '').includes('新進') ? '🟢 新進' : '持有中'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    {tr.previous_rebal_note && (
+                      <div style={{ marginTop: '0.5rem', fontSize: '0.71rem', color: '#94A3B8', background: 'rgba(0,0,0,0.28)', padding: '0.35rem 0.6rem', borderRadius: '5px' }}>
+                        💡 {tr.previous_rebal_note}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {effectiveRebalMode === 'shielded' && separatedTrancheSuggestions.bilReservePct > 0.1 && (
+              <div style={{
+                marginTop: '0.75rem',
+                background: 'rgba(245, 158, 11, 0.1)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                borderRadius: '6px',
+                padding: '0.5rem 0.8rem',
+                fontSize: '0.76rem',
+                color: '#FDE047',
+                display: 'flex',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+              }}>
+                <span>
+                  🛡️ <strong>當期 dd252 動態護盾避險泊車 (BIL 美國短期國庫券)</strong>：佔總資金 <strong>{fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%</strong>（約 {fmtTwd(separatedTrancheSuggestions.bilReserveTwd)}）
+                </span>
+                <span style={{ color: '#CBD5E1' }}>
+                  目前建議 A隊 {fmtNum(separatedTrancheSuggestions.expAPct, 2)}% ＋ B隊 {fmtNum(separatedTrancheSuggestions.expBPct, 2)}% 股票倉位，其餘保留現金或買進 BIL 領息抗震
+                </span>
+              </div>
+            )}
+          </>
+        )}
+
+        {picksTab === 'merged' && renderSingleHoldingsTable(effectiveRebalMode === 'shielded' ? mergedHoldings : n6Holdings, {
+          showBilRow: effectiveRebalMode === 'shielded',
           weightField: 'actual_mtm_weight_pct',
-          initField: 'unshielded_weight_pct',
-          tableNote: `🛡️ 實戰含盾：股票實重合計 ${fmtNum(activeSummary.stocks_mtm_sum_pct, 2)}% ＋ BIL 短債 ${fmtNum(shieldStatus.cash_bil_pct, 2)}% = 100.00%`,
-        })}
-        {picksTab === 'tranche_a' && renderSingleHoldingsTable(trancheA?.picks || [], {
-          showBilRow: false,
-          weightField: 'actual_mtm_weight_pct',
-          initField: 'unshielded_weight_pct',
-          tableNote: `🅰️ 1號 A 梯（訊號 ${trancheA?.rebal_date} ➔ 進場 ${trancheA?.entry_date} ➔ 下次 ${trancheA?.next_rebal_date}｜佔全帳 33.48% 純股 / ${fmtNum(trancheA?.exposure_pct, 2)}% 含盾）`,
-        })}
-        {picksTab === 'tranche_b' && renderSingleHoldingsTable(trancheB?.picks || [], {
-          showBilRow: false,
-          weightField: 'actual_mtm_weight_pct',
-          initField: 'unshielded_weight_pct',
-          tableNote: `🅱️ 22號 B 梯（訊號 ${trancheB?.rebal_date} ➔ 進場 ${trancheB?.entry_date} ➔ 下次 ${trancheB?.next_rebal_date}｜佔全帳 66.52% 純股 / ${fmtNum(trancheB?.exposure_pct, 2)}% 含盾）`,
-        })}
-        {picksTab === 'n6_holdings' && renderSingleHoldingsTable(n6Holdings, {
-          showBilRow: false,
-          weightField: 'actual_mtm_weight_pct',
-          initField: 'init_target_weight_pct',
-          tableNote: '🚀 V16 純股無盾對照（假設 100% 滿倉股票・不含 BIL 避險水位，歷史 CAGR 23.61% / mMDD -15.32%）',
+          initField: effectiveRebalMode === 'shielded' ? 'unshielded_weight_pct' : 'init_target_weight_pct',
+          tableNote: effectiveRebalMode === 'shielded'
+            ? `🛡️ 實戰含盾：股票實重合計 ${fmtNum(activeSummary.stocks_mtm_sum_pct, 2)}% ＋ BIL 短債 ${fmtNum(shieldStatus.cash_bil_pct, 2)}% = 100.00%`
+            : '🚀 V16 純股無盾 100% 合併檢視（不含 BIL 避險折減）',
         })}
 
         {picksTab === 'watchlist' && (
@@ -1160,158 +1868,717 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       </div>
 
       {/* =================================================================
-          4. 🎯 V16 雙梯跟單計算機 與 💼 我的目前持股 & 交易流水帳
+          🎯 2. 您的跟單買賣建議（🅰️ A隊 vs 🅱️ B隊 同一列並列・輸入我買的價位直接記帳）
          ================================================================= */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(480px, 1fr))', gap: '1rem' }}>
-        <div className="glass-card" style={{ padding: '1rem', borderTop: '3px solid #F59E0B' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-            <h4 style={{ margin: 0, color: '#FDE047' }}>🎯 V16 雙梯跟單下單計算機 ({rebalanceSuggestions.length} 筆建議)</h4>
-            <select
-              value={rebalMode}
-              onChange={(e) => setRebalMode(e.target.value)}
-              style={{ background: 'rgba(15,23,42,0.85)', color: '#F8FAFC', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '6px', padding: '0.28rem 0.55rem', fontSize: '0.75rem' }}
-            >
-              <option value="sync22_n5">{`🛡️ V16 含盾實戰配置 (${shieldStatus.exposure_pct ?? 25}% 股票 + ${shieldStatus.cash_bil_pct ?? 75}% 現金/BIL)`}</option>
-              {n6Holdings.length > 0 && (
-                <option value="sync22_n6">{`🚀 V16 純股無盾 100% 配置`}</option>
+      <div
+        className="glass-card"
+        style={{
+          padding: '1.1rem',
+          borderTop: '4px solid #10B981',
+          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(6, 78, 59, 0.18))',
+          border: '1px solid rgba(16, 185, 129, 0.4)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.85rem' }}>
+          <div>
+            <h4 style={{ margin: 0, color: '#34D399', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              🎯 2. 您的跟單買賣建議（🅰️ A隊 vs 🅱️ B隊・輸入實際買價即可記帳）
+              <span style={{ fontSize: '0.72rem', background: 'rgba(16,185,129,0.2)', color: '#6EE7B7', padding: '2px 7px', borderRadius: '99px', border: '1px solid rgba(16,185,129,0.35)' }}>
+                {separatedTrancheSuggestions.pendingCount > 0 ? `待執行 ${separatedTrancheSuggestions.pendingCount} 筆` : '已全數對齊'}
+              </span>
+            </h4>
+            <p style={{ margin: '0.25rem 0 0 0', color: '#CBD5E1', fontSize: '0.78rem' }}>
+              總資產 <strong style={{ color: '#FDE047' }}>{fmtTwd(separatedTrancheSuggestions.baseCapitalTwd)}</strong> 拆為：
+              <strong style={{ color: '#38BDF8', marginLeft: '0.3rem' }}>
+                🅰️ A隊 ({fmtNum(separatedTrancheSuggestions.expAPct, 2)}%) ≈ {fmtTwd(separatedTrancheSuggestions.budgetTwdA)}
+              </strong>
+              <span style={{ margin: '0 0.35rem' }}>｜</span>
+              <strong style={{ color: '#C084FC' }}>
+                🅱️ B隊 ({fmtNum(separatedTrancheSuggestions.expBPct, 2)}%) ≈ {fmtTwd(separatedTrancheSuggestions.budgetTwdB)}
+              </strong>
+              {effectiveRebalMode === 'shielded' && separatedTrancheSuggestions.bilReservePct > 0.1 && (
+                <>
+                  <span style={{ margin: '0 0.35rem' }}>｜</span>
+                  <strong style={{ color: '#FBBF24' }}>
+                    🛡️ BIL/現金保留 ({fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%) ≈ {fmtTwd(separatedTrancheSuggestions.bilReserveTwd)}
+                  </strong>
+                </>
               )}
-            </select>
+            </p>
           </div>
 
-          {rebalanceSuggestions.length === 0 ? (
-            <div style={{ fontSize: '0.82rem', color: '#34D399', padding: '1.2rem', textAlign: 'center', background: 'rgba(16,185,129,0.08)', borderRadius: '6px' }}>
-              ✅ 目前持股已完全對齊本期 V16 雙梯目標權重（下次換倉：{nextRebalCountdown.trancheLabel} {nextRebalCountdown.next}）！
-            </div>
-          ) : (
-            <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
-              <table className="custom-table" style={{ width: '100%', fontSize: '0.75rem' }}>
-                <thead>
-                  <tr>
-                    <th>動作</th>
-                    <th>標的</th>
-                    <th style={{ textAlign: 'right' }}>目標%</th>
-                    <th style={{ textAlign: 'right' }}>股數</th>
-                    <th style={{ textAlign: 'right' }}>價格</th>
-                    <th style={{ textAlign: 'center' }}>執行</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rebalanceSuggestions.map((s) => {
-                    const ed = customEdits[s.key] || {};
-                    return (
-                      <tr key={s.key}>
-                        <td>
-                          <span style={{ fontWeight: 'bold', color: s.action === '賣出' || s.action === '減持' ? '#F87171' : '#34D399' }}>
-                            {s.action}
-                          </span>
-                        </td>
-                        <td>
-                          <strong>{s.ticker}</strong>
-                          <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>{s.name}</div>
-                        </td>
-                        <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{s.targetWeightPct}%</td>
-                        <td style={{ textAlign: 'right' }}>
-                          <input
-                            type="number"
-                            value={ed.shares !== undefined ? ed.shares : s.shares}
-                            onChange={(e) => setCustomEdits((p) => ({ ...p, [s.key]: { ...p[s.key], shares: e.target.value } }))}
-                            style={{ width: '62px', textAlign: 'right', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFF', borderRadius: '4px', padding: '2px 4px', fontSize: '0.74rem' }}
-                          />
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={ed.price !== undefined ? ed.price : s.price}
-                            onChange={(e) => setCustomEdits((p) => ({ ...p, [s.key]: { ...p[s.key], price: e.target.value } }))}
-                            style={{ width: '68px', textAlign: 'right', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFF', borderRadius: '4px', padding: '2px 4px', fontSize: '0.74rem' }}
-                          />
-                        </td>
-                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                          <button type="button" className="btn" onClick={() => executeSuggestion(s)} style={{ fontSize: '0.7rem', padding: '2px 7px', marginRight: '4px' }}>
-                            成交
-                          </button>
-                          <button type="button" className="btn btn-secondary" onClick={() => setDismissedSuggestions((p) => [...p, s.key])} style={{ fontSize: '0.68rem', padding: '2px 5px' }}>
-                            略
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', flexWrap: 'wrap' }}>
+            <select
+              value={effectiveRebalMode}
+              onChange={(e) => setRebalMode(e.target.value)}
+              style={{ background: 'rgba(15,23,42,0.9)', color: '#FDE047', border: '1px solid rgba(253,224,71,0.4)', borderRadius: '6px', padding: '0.3rem 0.55rem', fontSize: '0.74rem', fontWeight: 'bold' }}
+            >
+              <option value="shielded">{`🛡️ 含盾實戰 (${fmtNum(shieldStatus.exposure_pct ?? 25, 1)}%股 + ${fmtNum(shieldStatus.cash_bil_pct ?? 75, 1)}%BIL)`}</option>
+              <option value="unshielded">{`🚀 純股無盾 100%`}</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleOpenAddPosition}
+              style={{
+                background: 'linear-gradient(135deg, #3B82F6, #2563EB)',
+                border: '1px solid #60A5FA',
+                color: '#FFF',
+                padding: '0.32rem 0.72rem',
+                borderRadius: '6px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              ➕ 新增持股
+            </button>
+            <button
+              type="button"
+              onClick={handleSyncToOfficialABTranches}
+              style={{
+                background: 'linear-gradient(135deg, #10B981, #059669)',
+                border: '1px solid #34D399',
+                color: '#FFF',
+                padding: '0.32rem 0.72rem',
+                borderRadius: '6px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              ⚡ 一鍵同步為 A+B 官方持倉
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCopySeparatedOrders('A')}
+              style={{
+                background: 'rgba(56, 189, 248, 0.18)',
+                border: '1px solid #38BDF8',
+                color: '#7DD3FC',
+                padding: '0.3rem 0.58rem',
+                borderRadius: '6px',
+                fontSize: '0.73rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              📋 複製 A隊單
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCopySeparatedOrders('B')}
+              style={{
+                background: 'rgba(168, 85, 247, 0.18)',
+                border: '1px solid #C084FC',
+                color: '#E9D5FF',
+                padding: '0.3rem 0.58rem',
+                borderRadius: '6px',
+                fontSize: '0.73rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              📋 複製 B隊單
+            </button>
+            {dismissedSuggestions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDismissedSuggestions([]);
+                  triggerNotice('✓ 已重設調倉跟單標記！');
+                }}
+                style={{
+                  background: 'rgba(239, 68, 68, 0.18)',
+                  border: '1px solid #EF4444',
+                  color: '#FCA5A5',
+                  padding: '0.3rem 0.58rem',
+                  borderRadius: '6px',
+                  fontSize: '0.73rem',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                }}
+              >
+                ↺ 重設 ({dismissedSuggestions.length})
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* 我的目前持股 + 最近交易 */}
-        <div className="glass-card" style={{ padding: '1rem', borderTop: '3px solid #6366F1' }}>
-          <h4 style={{ margin: '0 0 0.75rem 0', color: '#A5B4FC' }}>💼 我的實戰帳本持股 ({userPositions.length} 檔) 與流水紀錄 ({txHistory.length} 筆)</h4>
-          {userPositions.length === 0 ? (
-            <div style={{ fontSize: '0.8rem', color: '#94A3B8', padding: '1rem', background: 'rgba(0,0,0,0.22)', borderRadius: '6px', marginBottom: '0.75rem' }}>
-              尚無實戰買進部位（目前 100% 現金 {fmtTwd(idleCash)} 待命），可於左側點擊「成交」開始建倉。
+        {/* A隊 與 B隊 跟單建議表：同一列左右並列 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(410px, 1fr))', gap: '1rem' }}>
+          {[
+            {
+              teamId: 'A',
+              title: `🅰️ A隊 跟單建議（1號調倉・預算 ${fmtNum(separatedTrancheSuggestions.expAPct, 2)}%）`,
+              subtitle: `目標：${(trancheA?.picks || []).map((p) => `${p.ticker} ${fmtNum(p.tranche_weight_pct, 1)}%`).join(' / ')}`,
+              accentColor: '#38BDF8',
+              bgTint: 'rgba(14, 165, 233, 0.06)',
+              rows: separatedTrancheSuggestions.trancheASuggestions,
+            },
+            {
+              teamId: 'B',
+              title: `🅱️ B隊 跟單建議（22號調倉・預算 ${fmtNum(separatedTrancheSuggestions.expBPct, 2)}%）`,
+              subtitle: `目標：${(trancheB?.picks || []).map((p) => `${p.ticker} ${fmtNum(p.tranche_weight_pct, 1)}%`).join(' / ')}`,
+              accentColor: '#C084FC',
+              bgTint: 'rgba(168, 85, 247, 0.06)',
+              rows: separatedTrancheSuggestions.trancheBSuggestions,
+            },
+          ].map((sec) => (
+            <div
+              key={`sep_table_${sec.teamId}`}
+              style={{
+                background: sec.bgTint,
+                border: `1px solid ${sec.accentColor}66`,
+                borderTop: `3px solid ${sec.accentColor}`,
+                borderRadius: '8px',
+                padding: '0.85rem',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.55rem' }}>
+                <div style={{ fontSize: '0.96rem', fontWeight: 'bold', color: sec.accentColor }}>{sec.title}</div>
+                <div style={{ fontSize: '0.71rem', color: '#94A3B8' }}>{sec.subtitle}</div>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table className="custom-table" style={{ width: '100%', fontSize: '0.78rem' }}>
+                  <thead>
+                    <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
+                      <th style={{ width: '56px', textAlign: 'center' }}>動作</th>
+                      <th>股票</th>
+                      <th style={{ textAlign: 'right' }}>權重 (目標額)</th>
+                      <th style={{ textAlign: 'right' }}>應有/現有</th>
+                      <th style={{ textAlign: 'right', color: '#FDE047' }}>建議買賣</th>
+                      <th style={{ textAlign: 'center', width: '158px' }}>記帳 (股數 / 我買的價位)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sec.rows.map((sugg) => {
+                      const rowVal = getRowValues(sugg);
+                      const isUsd = sugg.currency === 'USD';
+                      const isBuySide = sugg.action === '買入' || sugg.action === '加碼';
+                      return (
+                        <tr key={sugg.key} style={{ background: isBuySide ? 'rgba(16, 185, 129, 0.05)' : 'rgba(255,255,255,0.015)' }}>
+                          <td style={{ textAlign: 'center' }}>
+                            <span style={{
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              fontWeight: 'bold',
+                              fontSize: '0.71rem',
+                              background: `${sugg.actionColor}25`,
+                              color: sugg.actionColor,
+                              border: `1px solid ${sugg.actionColor}60`,
+                              whiteSpace: 'nowrap',
+                            }}>
+                              {sugg.action}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                              <strong style={{ color: sugg.currency === 'TWD' ? '#FDE047' : '#F8FAFC', fontSize: '0.84rem' }}>{sugg.ticker}</strong>
+                              <span style={{ color: '#E2E8F0', fontWeight: 'bold' }}>{sugg.name.split(' (')[0]}</span>
+                              <StockChartButton ticker={sugg.ticker} name={sugg.name} />
+                            </div>
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                            <div style={{ color: sec.accentColor, fontWeight: 'bold' }}>
+                              {sugg.trancheWeightPct > 0 ? `${fmtNum(sugg.trancheWeightPct, 1)}%` : '0%'}
+                            </div>
+                            {sugg.targetTwd > 0 && (
+                              <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>
+                                {isUsd ? `$${Math.round(sugg.targetOrig).toLocaleString()}` : `NT$${Math.round(sugg.targetTwd).toLocaleString()}`}
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                            <div style={{ color: '#F8FAFC', fontWeight: 'bold' }}>應 {sugg.targetShares}股</div>
+                            <div style={{ fontSize: '0.68rem', color: sugg.currentShares > 0 ? '#34D399' : '#94A3B8' }}>
+                              現 {sugg.currentShares}股
+                            </div>
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                            {sugg.action === '續抱' ? (
+                              <span style={{ color: '#34D399', fontWeight: 'bold', fontSize: '0.73rem' }}>0 股 (已齊)</span>
+                            ) : (
+                              <div>
+                                <div style={{ fontSize: '0.83rem', fontWeight: 'bold', color: isBuySide ? '#FDE047' : '#FCA5A5' }}>
+                                  {isBuySide ? `+${sugg.recShares} 股` : `-${sugg.recShares} 股`}
+                                </div>
+                                <div style={{ fontSize: '0.67rem', color: '#CBD5E1' }}>
+                                  {isUsd ? `≈$${Math.round(sugg.recAmountOrig).toLocaleString()}` : `≈NT$${Math.round(sugg.recAmountTwd).toLocaleString()}`}
+                                </div>
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            {sugg.isExecuted ? (
+                              <button
+                                type="button"
+                                onClick={() => setDismissedSuggestions((prev) => prev.filter((k) => k !== sugg.key))}
+                                style={{
+                                  padding: '2px 6px',
+                                  fontSize: '0.7rem',
+                                  background: 'rgba(59, 130, 246, 0.2)',
+                                  color: '#93C5FD',
+                                  border: '1px solid rgba(59, 130, 246, 0.4)',
+                                  borderRadius: '4px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                ✅已記帳(重算)
+                              </button>
+                            ) : sugg.action === '續抱' ? (
+                              <span style={{ fontSize: '0.72rem', color: '#34D399' }}>✅ 達標</span>
+                            ) : (
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
+                                <input
+                                  type="number"
+                                  value={rowVal.shares}
+                                  onChange={(e) => handleUpdateRowInput(sugg.key, 'shares', e.target.value)}
+                                  title="成交股數"
+                                  style={{
+                                    width: '48px',
+                                    padding: '2px 3px',
+                                    borderRadius: '3px',
+                                    background: 'rgba(0,0,0,0.65)',
+                                    border: `1px solid ${sec.accentColor}`,
+                                    color: '#FDE047',
+                                    fontWeight: 'bold',
+                                    textAlign: 'right',
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.75rem',
+                                  }}
+                                />
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={rowVal.price}
+                                  onChange={(e) => handleUpdateRowInput(sugg.key, 'price', e.target.value)}
+                                  title="我實際買進/成交價位"
+                                  style={{
+                                    width: '58px',
+                                    padding: '2px 3px',
+                                    borderRadius: '3px',
+                                    background: 'rgba(0,0,0,0.65)',
+                                    border: '1px solid rgba(255,255,255,0.28)',
+                                    color: '#F8FAFC',
+                                    textAlign: 'right',
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.75rem',
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => executeSuggestion(sugg)}
+                                  style={{
+                                    padding: '2px 7px',
+                                    fontSize: '0.72rem',
+                                    background: `linear-gradient(135deg, ${sugg.actionColor}, #0284C7)`,
+                                    color: '#FFF',
+                                    border: 'none',
+                                    borderRadius: '4px',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  送出
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          ) : (
-            <div style={{ maxHeight: '210px', overflowY: 'auto', marginBottom: '0.8rem' }}>
-              <table className="custom-table" style={{ width: '100%', fontSize: '0.75rem' }}>
-                <thead>
-                  <tr>
-                    <th>標的</th>
-                    <th style={{ textAlign: 'right' }}>股數</th>
-                    <th style={{ textAlign: 'right' }}>均價</th>
-                    <th style={{ textAlign: 'right' }}>現價</th>
-                    <th style={{ textAlign: 'right' }}>未實現損益</th>
-                    <th style={{ textAlign: 'center' }}>平倉</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {userPositions.map((p) => (
-                    <tr key={p.ticker}>
+          ))}
+        </div>
+      </div>
+
+      {/* =================================================================
+          💼 3. 我的目前持股 (Current Live Holdings — Full Width，完全對齊全球泰坦格式)
+         ================================================================= */}
+      <div className="glass-card" style={{ padding: '1.1rem', borderTop: '3px solid #38BDF8' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem', flexWrap: 'wrap', gap: '0.6rem' }}>
+          <div>
+            <h4 style={{ margin: 0, color: '#38BDF8', fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              💼 3. 我的目前持股 ({userPositions.length} 檔)
+            </h4>
+            <p style={{ margin: '0.2rem 0 0 0', color: '#94A3B8', fontSize: '0.75rem' }}>
+              由下方「4. 交易流水帳」即時推導，可隨時點擊「✏️ 改價」調整實際成交價或於「2. 跟單買賣建議」直接記帳。
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleSyncToOfficialABTranches}
+              style={{
+                background: 'linear-gradient(135deg, #0EA5E9, #2563EB)',
+                border: 'none',
+                color: '#FFF',
+                padding: '0.28rem 0.7rem',
+                borderRadius: '5px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              ⚡ 對齊 A+B 官方持倉
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenAddPosition}
+              style={{
+                background: 'linear-gradient(135deg, #10B981, #059669)',
+                border: 'none',
+                color: '#FFF',
+                padding: '0.28rem 0.7rem',
+                borderRadius: '5px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              ➕ 新增持股
+            </button>
+            <button
+              type="button"
+              onClick={handleManualCloudSave}
+              style={{
+                background: 'rgba(99, 102, 241, 0.2)',
+                border: '1px solid rgba(99, 102, 241, 0.5)',
+                color: '#A5B4FC',
+                padding: '0.28rem 0.7rem',
+                borderRadius: '5px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              💾 儲存帳本
+            </button>
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              style={{
+                background: 'rgba(56, 189, 248, 0.15)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                color: '#7DD3FC',
+                padding: '0.28rem 0.6rem',
+                borderRadius: '5px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              📤 匯出
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                background: 'rgba(234, 179, 8, 0.15)',
+                border: '1px solid rgba(234, 179, 8, 0.4)',
+                color: '#FDE047',
+                padding: '0.28rem 0.6rem',
+                borderRadius: '5px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              📥 匯入
+            </button>
+            <input type="file" ref={fileInputRef} onChange={handleImportBackup} accept=".json" style={{ display: 'none' }} />
+          </div>
+        </div>
+
+        {userPositions.length === 0 ? (
+          <div style={{ padding: '1.6rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.86rem', background: 'rgba(0,0,0,0.2)', borderRadius: '6px' }}>
+            目前尚無任何實戰持股（可用現金 {fmtTwd(idleCash)} 待命）。請在上方「🎯 2. 您的跟單買賣建議」輸入您的實際買價後點擊「送出」，或按「⚡ 對齊 A+B 官方持倉」一鍵建倉。
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="custom-table" style={{ width: '100%', fontSize: '0.82rem' }}>
+              <thead>
+                <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+                  <th>標的名稱與代碼</th>
+                  <th style={{ textAlign: 'center' }}>所屬梯隊</th>
+                  <th style={{ textAlign: 'center' }}>官方持倉核對狀態</th>
+                  <th style={{ textAlign: 'center' }}>建倉日期</th>
+                  <th style={{ textAlign: 'right' }}>持有股數</th>
+                  <th style={{ textAlign: 'right' }}>我的成本均價</th>
+                  <th style={{ textAlign: 'right' }}>最新現價 (報價日)</th>
+                  <th style={{ textAlign: 'right' }}>目前市值 (NT$)</th>
+                  <th style={{ textAlign: 'right' }}>未實現損益</th>
+                  <th style={{ textAlign: 'right' }}>佔總淨值</th>
+                  <th style={{ textAlign: 'center', minWidth: '125px' }}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {userPositions.map((pos) => {
+                  const isUsd = pos.currency === 'USD';
+                  const curr = isUsd ? 'US$ ' : 'NT$ ';
+                  const allocPct = totalNetAssetsTwd > 0 ? (pos.market_value_twd / totalNetAssetsTwd) * 100 : 0;
+                  const isWin = pos.unrealized_pnl_twd >= 0;
+                  const inOffA = (trancheA?.picks || []).find((p) => p.ticker === pos.ticker);
+                  const inOffB = (trancheB?.picks || []).find((p) => p.ticker === pos.ticker);
+                  const trancheTag =
+                    inOffA && inOffB
+                      ? '🔥 A+B雙梯官方持倉'
+                      : inOffA
+                        ? '🅰️ A梯隊 (1號)'
+                        : inOffB
+                          ? '🅱️ B梯隊 (22號)'
+                          : pos.ticker === 'BIL'
+                            ? '🛡️ 護盾短債避險'
+                            : String(pos.lastNote || '').includes('B隊')
+                              ? '🅱️ B梯隊 (舊倉)'
+                              : '🅰️ A梯隊 (舊倉)';
+                  return (
+                    <tr key={pos.ticker}>
                       <td>
-                        <StockChartButton ticker={p.ticker} name={p.name} /> <strong>{p.ticker}</strong>
-                      </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtNum(p.shares, p.currency === 'TWD' ? 0 : 2)}</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtNum(p.entry_price, 2)}</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtNum(p.current_price, 2)}</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: p.unrealized_pnl_twd >= 0 ? '#F87171' : '#34D399', fontWeight: 'bold' }}>
-                        {fmtTwd(p.unrealized_pnl_twd)} ({fmtPct(p.unrealized_ret_pct)})
+                        <strong style={{ color: '#F8FAFC' }}>{pos.name}</strong>
+                        <div style={{ fontSize: '0.72rem', color: '#94A3B8', fontFamily: 'monospace', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          {pos.ticker} ({pos.market})
+                          <StockChartButton ticker={pos.ticker} name={pos.name} trade={{ entry_date: pos.entry_date, entry_price: pos.entry_price, exit_date: '持有中', exit_price: pos.current_price }} />
+                        </div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
-                        <button type="button" className="btn btn-secondary" onClick={() => setExitModal({ open: true, pos: p, shares: String(p.shares), price: String(p.current_price) })} style={{ fontSize: '0.68rem', padding: '2px 6px' }}>
+                        <span style={{ fontSize: '0.71rem', color: '#A5B4FC', fontWeight: 'bold' }}>{trancheTag}</span>
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        {inOffA || inOffB ? (
+                          <span style={{
+                            fontSize: '0.71rem',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            fontWeight: 'bold',
+                            background: 'rgba(16, 185, 129, 0.2)',
+                            color: '#34D399',
+                            border: '1px solid rgba(16, 185, 129, 0.4)',
+                          }}>
+                            ✅ 官方當期正選 ({inOffA && inOffB ? `A#${inOffA.rank}+B#${inOffB.rank}` : inOffA ? `A隊第${inOffA.rank}名` : `B隊第${inOffB.rank}名`})
+                          </span>
+                        ) : pos.ticker === 'BIL' && effectiveRebalMode === 'shielded' ? (
+                          <span style={{ fontSize: '0.71rem', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', background: 'rgba(245, 158, 11, 0.2)', color: '#FDE047', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
+                            🛡️ 護盾停泊正選
+                          </span>
+                        ) : (
+                          <span style={{
+                            fontSize: '0.71rem',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            fontWeight: 'bold',
+                            background: 'rgba(239, 68, 68, 0.18)',
+                            color: '#FCA5A5',
+                            border: '1px solid rgba(239, 68, 68, 0.4)',
+                          }}>
+                            ⚠️ 非當期官方持倉 (建議換倉)
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'center', color: '#94A3B8', fontSize: '0.77rem', fontFamily: 'monospace' }}>{pos.entry_date || '-'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: '#F1F5F9' }}>
+                        {fmtNum(pos.shares, pos.currency === 'TWD' ? 0 : 2)} 股
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold' }}>
+                        {curr}{fmtNum(pos.entry_price, 2)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                        <div style={{ fontWeight: 'bold', color: '#F8FAFC' }}>{curr}{fmtNum(pos.current_price, 2)}</div>
+                        <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>{String(pos.price_date || '').slice(5)}</div>
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#67E8F9' }}>
+                        {fmtTwd(pos.market_value_twd)}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: isWin ? '#F87171' : '#34D399' }}>
+                        <div>{isWin ? '+' : ''}{fmtTwd(pos.unrealized_pnl_twd)}</div>
+                        <div style={{ fontSize: '0.71rem' }}>({fmtPct(pos.unrealized_ret_pct)})</div>
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1', fontWeight: 'bold' }}>
+                        {allocPct.toFixed(1)}%
+                      </td>
+                      <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditHoldingPrice(pos)}
+                          style={{
+                            padding: '2px 7px',
+                            fontSize: '0.71rem',
+                            background: 'rgba(56, 189, 248, 0.16)',
+                            color: '#7DD3FC',
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                            marginRight: '4px',
+                          }}
+                        >
+                          ✏️ 改價
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExitModal({
+                            open: true,
+                            pos,
+                            shares: String(pos.shares),
+                            price: String(pos.current_price),
+                            date: data?.latest_data_date || new Date().toISOString().split('T')[0],
+                            tax_fee: String(calcFee(pos.ticker, '賣出', pos.shares, pos.current_price)),
+                            reason: '手動平倉獲利了結',
+                          })}
+                          style={{
+                            padding: '2px 7px',
+                            fontSize: '0.71rem',
+                            background: 'rgba(239, 68, 68, 0.18)',
+                            color: '#FCA5A5',
+                            border: '1px solid rgba(239, 68, 68, 0.4)',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                          }}
+                        >
                           賣出
                         </button>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <div style={{ maxHeight: '140px', overflowY: 'auto', fontSize: '0.73rem' }}>
-            <table className="custom-table" style={{ width: '100%' }}>
-              <thead>
-                <tr>
-                  <th>日期</th>
-                  <th>動作</th>
-                  <th>標的</th>
-                  <th style={{ textAlign: 'right' }}>現金流(TWD)</th>
-                  <th>備註</th>
-                </tr>
-              </thead>
-              <tbody>
-                {txHistory.slice(0, 15).map((t) => (
-                  <tr key={t.id}>
-                    <td style={{ fontFamily: 'monospace' }}>{t.date}</td>
-                    <td style={{ fontWeight: 'bold' }}>{t.action}</td>
-                    <td>{t.ticker}</td>
-                    <td style={{ textAlign: 'right', fontFamily: 'monospace', color: Number(t.cash_flow_twd) >= 0 ? '#34D399' : '#FBBF24' }}>{fmtTwd(t.cash_flow_twd)}</td>
-                    <td style={{ color: '#94A3B8', fontSize: '0.69rem' }}>{t.note}</td>
-                  </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+      {/* =================================================================
+          📜 4. 我的實戰全進出交易流水帳 (Full Transaction Ledger — Full Width)
+         ================================================================= */}
+      <div className="glass-card" style={{ padding: '1.1rem', borderTop: '3px solid #6366F1' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
+            <h4 style={{ margin: 0, color: '#A5B4FC', fontSize: '1.08rem' }}>
+              📜 4. 我的實戰全進出交易流水帳 ({txHistory.length} 筆)
+            </h4>
+            <button
+              type="button"
+              onClick={handleOpenAddTx}
+              style={{
+                background: 'linear-gradient(135deg, #6366F1, #4F46E5)',
+                border: '1px solid #818CF8',
+                color: '#FFF',
+                padding: '0.26rem 0.7rem',
+                borderRadius: '6px',
+                fontSize: '0.74rem',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              ➕ 新增交易紀錄
+            </button>
+          </div>
+          <div style={{ fontSize: '0.76rem', color: '#CBD5E1', display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.22rem 0.55rem', borderRadius: '4px' }}>
+              已實現獲利: <strong style={{ color: totalRealizedPnlTwd >= 0 ? '#34D399' : '#F87171' }}>{totalRealizedPnlTwd >= 0 ? '+' : ''}{fmtTwd(totalRealizedPnlTwd)}</strong>
+            </span>
+            <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.22rem 0.55rem', borderRadius: '4px' }}>
+              累計稅費: <strong style={{ color: '#FCA5A5' }}>{fmtTwd(totalTaxesPaidTwd)}</strong>
+            </span>
+            <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.22rem 0.55rem', borderRadius: '4px' }}>
+              平倉勝率: <strong style={{ color: '#FBBF24' }}>{winRate.toFixed(1)}%</strong>
+            </span>
+          </div>
+        </div>
+
+        <div style={{ overflowX: 'auto', maxHeight: '340px', overflowY: 'auto' }}>
+          <table className="custom-table" style={{ width: '100%', fontSize: '0.8rem' }}>
+            <thead>
+              <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+                <th style={{ textAlign: 'center', width: '95px' }}>日期</th>
+                <th style={{ textAlign: 'center', width: '76px' }}>動作</th>
+                <th>標的代碼與名稱</th>
+                <th style={{ textAlign: 'right' }}>成交股數</th>
+                <th style={{ textAlign: 'right' }}>成交價格</th>
+                <th style={{ textAlign: 'right' }}>稅金/手續費</th>
+                <th style={{ textAlign: 'right' }}>現金流變動 (NT$)</th>
+                <th style={{ textAlign: 'right' }}>實現淨損益</th>
+                <th>備註原因</th>
+                <th style={{ textAlign: 'center', width: '110px' }}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {txHistory.map((tx) => {
+                const isUsd = tx.currency === 'USD';
+                const curr = isUsd ? 'US$ ' : 'NT$ ';
+                const isWin = tx.realized_pnl_twd !== null && tx.realized_pnl_twd !== undefined && Number(tx.realized_pnl_twd) >= 0;
+                const isBuy = tx.action === '買入' || tx.action === '買進';
+                return (
+                  <tr key={tx.id} style={{ background: 'rgba(255,255,255,0.015)' }}>
+                    <td style={{ textAlign: 'center', color: '#94A3B8', fontFamily: 'monospace' }}>{tx.date}</td>
+                    <td style={{ textAlign: 'center' }}>
+                      <span style={{
+                        fontSize: '0.71rem',
+                        padding: '0.15rem 0.4rem',
+                        borderRadius: '3px',
+                        fontWeight: 'bold',
+                        background: isBuy ? 'rgba(16, 185, 129, 0.2)' : tx.action === '加碼' ? 'rgba(56, 189, 248, 0.2)' : tx.action === '減持' ? 'rgba(245, 158, 11, 0.2)' : tx.action === '賣出' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(168, 85, 247, 0.2)',
+                        color: isBuy ? '#34D399' : tx.action === '加碼' ? '#38BDF8' : tx.action === '減持' ? '#FBBF24' : tx.action === '賣出' ? '#F87171' : '#C084FC',
+                      }}>
+                        {tx.action}
+                      </span>
+                    </td>
+                    <td>
+                      <strong style={{ color: '#F1F5F9' }}>{tx.name || tx.ticker}</strong>
+                      {tx.ticker && tx.ticker !== '-' && (
+                        <span style={{ fontSize: '0.71rem', color: '#94A3B8', marginLeft: '0.3rem', fontFamily: 'monospace' }}>({tx.ticker})</span>
+                      )}
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                      {Number(tx.shares) > 0 ? `${fmtNum(tx.shares, tx.currency === 'TWD' ? 0 : 2)} 股` : '-'}
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047' }}>
+                      {Number(tx.price) > 0 ? `${curr}${fmtNum(tx.price, 2)}` : '-'}
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FCA5A5' }}>
+                      {Number(tx.tax_fee) > 0 ? `${curr}${fmtNum(tx.tax_fee, 2)}` : '-'}
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: Number(tx.cash_flow_twd) >= 0 ? '#34D399' : '#F87171' }}>
+                      {Number(tx.cash_flow_twd) >= 0 ? '+' : ''}{fmtTwd(tx.cash_flow_twd)}
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: isWin ? '#34D399' : '#F87171' }}>
+                      {tx.realized_pnl_twd !== null && tx.realized_pnl_twd !== undefined ? (
+                        <span>
+                          {Number(tx.realized_pnl_twd) >= 0 ? '+' : ''}{fmtTwd(tx.realized_pnl_twd)}
+                          {tx.realized_return_pct !== null && tx.realized_return_pct !== undefined && (
+                            <span style={{ fontSize: '0.69rem', display: 'block', color: isWin ? '#6EE7B7' : '#FCA5A5' }}>
+                              ({Number(tx.realized_return_pct) >= 0 ? '+' : ''}{Number(tx.realized_return_pct).toFixed(1)}%)
+                            </span>
+                          )}
+                        </span>
+                      ) : '-'}
+                    </td>
+                    <td style={{ color: '#94A3B8', fontSize: '0.73rem' }}>{tx.note}</td>
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditTx(tx)}
+                        style={{ padding: '2px 6px', fontSize: '0.7rem', background: 'rgba(56, 189, 248, 0.16)', color: '#7DD3FC', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '4px', cursor: 'pointer', marginRight: '4px' }}
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTx(tx.id)}
+                        style={{ padding: '2px 6px', fontSize: '0.7rem', background: 'rgba(239, 68, 68, 0.16)', color: '#FCA5A5', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '4px', cursor: 'pointer' }}
+                      >
+                        🗑️
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1899,7 +3166,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       </div>
 
       {/* =================================================================
-          Modals: 資金調整 & 手動賣出
+          Modals: 資金調整 & 手動賣出 & 交易明細編輯
          ================================================================= */}
       {cashModalOpen && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
@@ -1926,28 +3193,194 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
 
       {exitModal.open && exitModal.pos && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <form className="glass-card" onSubmit={handleConfirmExitModal} style={{ maxWidth: '420px', width: '100%', padding: '1.25rem' }}>
-            <h4 style={{ margin: '0 0 0.85rem 0', color: '#F87171' }}>🚪 賣出平倉：{exitModal.pos.ticker} ({exitModal.pos.name})</h4>
-            <div style={{ fontSize: '0.78rem', color: '#94A3B8', marginBottom: '0.5rem' }}>目前持有：{exitModal.pos.shares} 股</div>
-            <label style={{ fontSize: '0.76rem', color: '#CBD5E1' }}>賣出股數</label>
+          <form className="glass-card" onSubmit={handleConfirmExitModal} style={{ maxWidth: '450px', width: '100%', padding: '1.25rem' }}>
+            <h4 style={{ margin: '0 0 0.75rem 0', color: '#F87171' }}>🚪 賣出平倉：{exitModal.pos.ticker} ({exitModal.pos.name})</h4>
+            <div style={{ fontSize: '0.78rem', color: '#94A3B8', marginBottom: '0.65rem' }}>
+              目前持有：{exitModal.pos.shares} 股 ｜ 成本均價：{exitModal.pos.currency} {fmtNum(exitModal.pos.entry_price, 2)}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
+              <div>
+                <label style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>賣出股數</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={exitModal.shares}
+                  onChange={(e) => setExitModal((p) => ({ ...p, shares: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>成交價 ({exitModal.pos.currency})</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={exitModal.price}
+                  onChange={(e) => setExitModal((p) => ({ ...p, price: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>交易日期</label>
+                <input
+                  type="date"
+                  value={exitModal.date || ''}
+                  onChange={(e) => setExitModal((p) => ({ ...p, date: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>稅費/手續費 ({exitModal.pos.currency})</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={exitModal.tax_fee ?? '0'}
+                  onChange={(e) => setExitModal((p) => ({ ...p, tax_fee: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+            </div>
+            <label style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>平倉備註</label>
             <input
-              type="number"
-              step="any"
-              value={exitModal.shares}
-              onChange={(e) => setExitModal((p) => ({ ...p, shares: e.target.value }))}
-              style={{ width: '100%', padding: '0.45rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)', marginBottom: '0.65rem' }}
-            />
-            <label style={{ fontSize: '0.76rem', color: '#CBD5E1' }}>成交價 ({exitModal.pos.currency})</label>
-            <input
-              type="number"
-              step="0.01"
-              value={exitModal.price}
-              onChange={(e) => setExitModal((p) => ({ ...p, price: e.target.value }))}
-              style={{ width: '100%', padding: '0.45rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)', marginBottom: '0.9rem' }}
+              type="text"
+              value={exitModal.reason || ''}
+              onChange={(e) => setExitModal((p) => ({ ...p, reason: e.target.value }))}
+              style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)', marginBottom: '0.9rem' }}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setExitModal({ open: false, pos: null, shares: '', price: '' })}>取消</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setExitModal({ open: false, pos: null, shares: '', price: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' })}>取消</button>
               <button type="submit" className="btn">確認賣出</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {editTxModal.open && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+          <form className="glass-card" onSubmit={handleSaveTx} style={{ maxWidth: '520px', width: '100%', padding: '1.25rem', borderTop: '3px solid #38BDF8' }}>
+            <h4 style={{ margin: '0 0 0.85rem 0', color: '#7DD3FC' }}>
+              {editTxModal.isNew ? '➕ 新增 V16 實戰交易紀錄' : '✏️ 編輯交易明細 / 修改實際買價'}
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>交易日期</label>
+                <input
+                  type="date"
+                  value={editTxModal.date}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, date: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>動作</label>
+                <select
+                  value={editTxModal.action}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, action: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                >
+                  <option value="買入">買入</option>
+                  <option value="加碼">加碼</option>
+                  <option value="減持">減持</option>
+                  <option value="賣出">賣出</option>
+                  <option value="投入現金">投入現金</option>
+                  <option value="調整資金">調整資金</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>股票代碼 (如 AMP / 2451.TW)</label>
+                <input
+                  type="text"
+                  value={editTxModal.ticker}
+                  onChange={(e) => {
+                    const v = e.target.value.toUpperCase();
+                    setEditTxModal((p) => ({
+                      ...p,
+                      ticker: v,
+                      currency: v.endsWith('.TW') || v.endsWith('.TWO') ? 'TWD' : v === '-' ? 'TWD' : 'USD',
+                    }));
+                  }}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>標的名稱</label>
+                <input
+                  type="text"
+                  value={editTxModal.name}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, name: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>幣別</label>
+                <select
+                  value={editTxModal.currency}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, currency: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                >
+                  <option value="USD">USD</option>
+                  <option value="TWD">TWD</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>股數</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={editTxModal.shares}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, shares: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#FDE047' }}>成交價格 ({editTxModal.currency})</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={editTxModal.price}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, price: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FDE047', fontWeight: 'bold', border: '1px solid rgba(253,224,71,0.45)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>稅費/手續費 ({editTxModal.currency})</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={editTxModal.tax_fee}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, tax_fee: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end', marginBottom: '0.65rem' }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>台幣現金流變動 (TWD・買入為負)</label>
+                <input
+                  type="number"
+                  value={editTxModal.cash_flow_twd}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, cash_flow_twd: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+                />
+              </div>
+              <button type="button" className="btn btn-secondary" onClick={handleAutoCalcTx} style={{ fontSize: '0.74rem', padding: '0.45rem 0.7rem', whiteSpace: 'nowrap' }}>
+                🧮 自動試算現金流
+              </button>
+            </div>
+
+            <div style={{ marginBottom: '0.85rem' }}>
+              <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>備註 (含 A隊/B隊 標記)</label>
+              <input
+                type="text"
+                value={editTxModal.note}
+                onChange={(e) => setEditTxModal((p) => ({ ...p, note: e.target.value }))}
+                style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditTxModal((p) => ({ ...p, open: false }))}>取消</button>
+              <button type="submit" className="btn">💾 確認儲存</button>
             </div>
           </form>
         </div>
