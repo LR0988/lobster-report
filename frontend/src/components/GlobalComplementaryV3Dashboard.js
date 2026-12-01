@@ -3035,7 +3035,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               📅 2005–2026 全 22 年歷年績效與 {pa?.gatekeeper_b1_b5_report?.rebalance_periods_checked ?? 526} 期雙梯 (1號A + 22號B) 完整交易歷史
             </h4>
             <div style={{ fontSize: '0.72rem', color: '#94A3B8', marginTop: '2px' }}>
-              點擊任一年份列即可展開該年全部 {histTrancheFilter === 'ALL' ? 'A+B 雙梯' : histTrancheFilter === 'A' ? '1號 A 梯' : '22號 B 梯'} 逐筆換倉買賣價、權重、護盾曝險 % 與 K 線走勢
+              點擊任一年份列即可展開該年 {histTrancheFilter === 'ALL' ? '🅰️ A隊 (1號) / 🅱️ B隊 (22號) 同月兩欄對齊' : histTrancheFilter === 'A' ? '🅰️ 1號 A 梯' : '🅱️ 22號 B 梯'} 每期損益 %、護盾曝險、換倉買賣價與 K 線走勢
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -3120,6 +3120,221 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             <tbody>
               {filteredYearly.map((yr) => {
                 const isOpen = !!expandedYears[yr.year];
+                const rebalList = yr.rebalances || [];
+
+                // 按「月份 (YYYY-MM)」分組，讓同月 🅰️ A隊 (1號) 與 🅱️ B隊 (22號) 左右兩欄對齊在同一列
+                const monthMap = {};
+                rebalList.forEach((rb) => {
+                  const ym = String(rb.rebal_date || '').slice(0, 7) || `${yr.year}-01`;
+                  if (!monthMap[ym]) {
+                    monthMap[ym] = { ym, rbA: null, rbB: null };
+                  }
+                  const isA = String(rb.tranche_code || (String(rb.pod || rb.tranche || '').includes('01') ? 'A' : 'B')) === 'A';
+                  if (isA) {
+                    monthMap[ym].rbA = rb;
+                  } else {
+                    monthMap[ym].rbB = rb;
+                  }
+                });
+                const monthlyRows = Object.values(monthMap).sort((a, b) => b.ym.localeCompare(a.ym));
+
+                const renderV16RebalanceCard = (rb, teamKey, ymStr) => {
+                  const isTeamA = teamKey === 'A';
+                  const accentColor = isTeamA ? '#38BDF8' : '#C084FC';
+                  const teamBadge = isTeamA ? '🅰️ A隊 (1號調倉)' : '🅱️ B隊 (22號調倉)';
+
+                  if (!rb) {
+                    return (
+                      <div
+                        key={`v16_empty_${teamKey}_${ymStr}`}
+                        style={{
+                          background: 'rgba(15, 23, 42, 0.5)',
+                          border: '1px dashed rgba(148, 163, 184, 0.25)',
+                          borderRadius: '8px',
+                          padding: '0.85rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'center',
+                          color: '#94A3B8',
+                          fontSize: '0.76rem',
+                        }}
+                      >
+                        <div style={{ fontWeight: 'bold', color: accentColor, marginBottom: '0.25rem' }}>
+                          {teamBadge} — {ymStr}
+                        </div>
+                        <div>
+                          {histSearch.trim()
+                            ? '🔍 本期無符合搜尋條件之紀錄'
+                            : '⏳ 本月尚未到達或無該梯調倉紀錄'}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const shExp = Number(rb.shield_exposure_pct ?? 100);
+                  const isShielded = shExp < 99.5;
+                  const trancheStockRet = (rb.picks || []).reduce(
+                    (acc, p) => acc + ((Number(p.weight) || 0) * (Number(p.period_ret) || 0) / 100.0),
+                    0
+                  );
+                  const trancheShieldRet = trancheStockRet * (shExp / 100.0);
+                  const headlineRet = isShielded ? trancheShieldRet : trancheStockRet;
+                  const isPeriodPos = headlineRet >= 0;
+
+                  return (
+                    <div
+                      key={`v16_card_${teamKey}_${rb.rebal_date}`}
+                      style={{
+                        background: rb.is_active
+                          ? 'rgba(16, 185, 129, 0.08)'
+                          : (isTeamA ? 'rgba(14, 165, 233, 0.05)' : 'rgba(168, 85, 247, 0.05)'),
+                        border: rb.is_active
+                          ? '1px solid rgba(52, 211, 153, 0.6)'
+                          : `1px solid ${accentColor}55`,
+                        borderTop: `3px solid ${rb.is_active ? '#10B981' : accentColor}`,
+                        borderRadius: '8px',
+                        padding: '0.75rem 0.85rem',
+                      }}
+                    >
+                      {/* 單期卡片頂部：梯隊 + 調倉日期 + 當期損益 % */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.45rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <span style={{
+                            fontSize: '0.75rem',
+                            fontWeight: 'bold',
+                            color: accentColor,
+                            background: isTeamA ? 'rgba(56, 189, 248, 0.16)' : 'rgba(168, 85, 247, 0.16)',
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                          }}>
+                            {isTeamA ? '🅰️ A隊 (1號)' : '🅱️ B隊 (22號)'}
+                          </span>
+                          <strong style={{ color: '#F8FAFC', fontSize: '0.82rem', fontFamily: 'monospace' }}>
+                            {rb.rebal_date}
+                          </strong>
+                          <span style={{ color: '#94A3B8', fontSize: '0.7rem', fontFamily: 'monospace' }}>
+                            ({rb.entry_date?.slice(5)} ➔ {rb.is_active ? '持有中' : rb.exit_date?.slice(5)})
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                          {rb.is_active && (
+                            <span style={{ background: 'rgba(16, 185, 129, 0.25)', color: '#34D399', fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
+                              🟢 當前持有
+                            </span>
+                          )}
+                          {rb.picks && rb.picks.length > 0 && (
+                            <span style={{
+                              background: isPeriodPos ? 'rgba(16, 185, 129, 0.18)' : 'rgba(239, 68, 68, 0.18)',
+                              color: isPeriodPos ? '#34D399' : '#FCA5A5',
+                              fontSize: '0.73rem',
+                              padding: '1px 7px',
+                              borderRadius: '4px',
+                              fontWeight: 'bold',
+                              fontFamily: 'monospace',
+                            }}>
+                              當期損益 {isPeriodPos ? '+' : ''}{headlineRet.toFixed(2)}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 🛡️ 護盾曝險比例與純股/折算說明條 */}
+                      <div style={{
+                        fontSize: '0.71rem',
+                        padding: '0.28rem 0.55rem',
+                        borderRadius: '5px',
+                        marginBottom: '0.5rem',
+                        background: isShielded ? 'rgba(245, 158, 11, 0.14)' : 'rgba(16, 185, 129, 0.1)',
+                        border: isShielded ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(16, 185, 129, 0.3)',
+                        color: isShielded ? '#FDE68A' : '#A7F3D0',
+                        lineHeight: 1.4,
+                      }}>
+                        <strong>🛡️ 股票曝險 {fmtNum(shExp, 1)}%</strong>
+                        {isShielded ? (
+                          <span>
+                            {' '}/ BIL 短債 {fmtNum(100 - shExp, 1)}%（純股加權損益 {trancheStockRet >= 0 ? '+' : ''}{trancheStockRet.toFixed(2)}%，上列已依護盾曝險折算）
+                          </span>
+                        ) : (
+                          <span>（滿倉進攻・未觸發 BIL 護盾）</span>
+                        )}
+                      </div>
+
+                      {/* 單期持股明細表 */}
+                      {(!rb.picks || rb.picks.length === 0) ? (
+                        <div style={{ color: '#FCD34D', fontSize: '0.74rem', padding: '0.35rem 0.2rem', fontWeight: 'bold' }}>
+                          💵 本期未買入股票（避險持有短債現金）
+                        </div>
+                      ) : (
+                        <table className="custom-table" style={{ width: '100%', fontSize: '0.75rem' }}>
+                          <thead>
+                            <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
+                              <th>股票</th>
+                              <th style={{ textAlign: 'right' }}>梯內%</th>
+                              <th style={{ textAlign: 'right' }}>總倉%</th>
+                              <th style={{ textAlign: 'right' }}>買價</th>
+                              <th style={{ textAlign: 'right' }}>{rb.is_active ? '現價' : '賣價'}</th>
+                              <th style={{ textAlign: 'right' }}>損益%</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rb.picks.map((pk, pIdx) => {
+                              const pRet = Number(pk.period_ret) || 0;
+                              const isPPos = pRet >= 0;
+                              const curr = pk.market === 'US' ? '$' : 'NT$';
+                              const showName = pk.name && pk.name !== pk.ticker ? pk.name : '';
+                              return (
+                                <tr key={`${pk.ticker}_${pk.entry_date}_${pIdx}`} style={{ background: 'rgba(255,255,255,0.015)' }}>
+                                  <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                                      <span style={{ fontSize: '0.66rem' }}>{pk.market === 'US' ? '🇺🇸' : '🇹🇼'}</span>
+                                      <strong style={{ color: pk.market === 'TW' ? '#6EE7B7' : '#93C5FD', fontFamily: 'monospace' }}>
+                                        {String(pk.ticker || '').replace('.TW', '')}
+                                      </strong>
+                                      {showName && (
+                                        <span style={{ color: '#F8FAFC', fontWeight: 'bold', fontSize: '0.7rem' }}>
+                                          {showName}
+                                        </span>
+                                      )}
+                                      <StockChartButton
+                                        ticker={pk.ticker}
+                                        name={pk.name}
+                                        trade={{
+                                          entry_date: pk.entry_date,
+                                          exit_date: pk.exit_date,
+                                          entry_price: pk.entry_price,
+                                          exit_price: pk.exit_price,
+                                          return_pct: pk.period_ret,
+                                          role: rb.tranche,
+                                        }}
+                                      />
+                                    </div>
+                                  </td>
+                                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: accentColor, fontWeight: 'bold' }}>
+                                    {fmtNum(pk.weight, 1)}%
+                                  </td>
+                                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1' }}>
+                                    {fmtNum(pk.effective_weight_pct ?? pk.portfolio_weight_pct ?? pk.weight, 1)}%
+                                  </td>
+                                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1' }}>
+                                    {curr}{fmtNum(pk.entry_price, 2)}
+                                  </td>
+                                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#F8FAFC', fontWeight: 'bold' }}>
+                                    {curr}{fmtNum(pk.exit_price, 2)}
+                                  </td>
+                                  <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: isPPos ? '#34D399' : '#F87171' }}>
+                                    {isPPos ? '+' : ''}{pRet.toFixed(2)}%
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  );
+                };
+
                 return (
                   <React.Fragment key={yr.year}>
                     <tr style={{ cursor: 'pointer' }} onClick={() => setExpandedYears((p) => ({ ...p, [yr.year]: !p[yr.year] }))}>
@@ -3132,47 +3347,73 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#94A3B8' }}>{fmtPct(yr.spy_ret_pct)}</td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: yr.alpha_vs_spy >= 0 ? '#34D399' : '#F87171' }}>{fmtPct(yr.alpha_vs_spy)}</td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: yr.yearly_mdd_pct >= -13 ? '#34D399' : '#FBBF24' }}>{fmtPct(yr.yearly_mdd_pct, false)}</td>
-                      <td style={{ textAlign: 'center' }}>{(yr.rebalances || []).length} 期 / {yr.unique_stocks_count} 檔</td>
+                      <td style={{ textAlign: 'center' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                          <span style={{ fontSize: '0.73rem', color: '#CBD5E1' }}>
+                            {rebalList.length} 期 / {yr.unique_stocks_count} 檔
+                          </span>
+                          <span style={{
+                            fontSize: '0.7rem',
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            border: isOpen ? '1px solid #F59E0B' : '1px solid rgba(56, 189, 248, 0.45)',
+                            background: isOpen ? 'rgba(245, 158, 11, 0.22)' : 'rgba(56, 189, 248, 0.14)',
+                            color: isOpen ? '#FDE047' : '#7DD3FC',
+                            fontWeight: 'bold',
+                            whiteSpace: 'nowrap',
+                          }}>
+                            {isOpen ? '▴ 收合明細' : '▾ 展開 A/B 隊損益'}
+                          </span>
+                        </div>
+                      </td>
                     </tr>
                     {isOpen && (
-                      <tr>
-                        <td colSpan={10} style={{ padding: '0.6rem', background: 'rgba(15,23,42,0.72)' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                            {(yr.rebalances || []).map((rb, idxRb) => {
-                              const isA = String(rb.tranche_code || (String(rb.pod || rb.tranche || '').includes('01') ? 'A' : 'B')) === 'A';
-                              const shExp = rb.shield_exposure_pct ?? 100;
-                              return (
-                                <div key={`${rb.tranche}_${rb.rebal_date}_${idxRb}`} style={{ border: `1px solid ${isA ? 'rgba(56,189,248,0.22)' : 'rgba(16,185,129,0.22)'}`, borderRadius: '6px', padding: '0.5rem 0.7rem' }}>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem', fontSize: '0.73rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
-                                    <span style={{ color: isA ? '#93C5FD' : '#6EE7B7' }}>
-                                      {rb.tranche || (isA ? '🅰️ V16 A梯 (1號)' : '🅱️ V16 B梯 (22號)')} ｜ 訊號 {rb.rebal_date} ｜ 進場 {rb.entry_date} ➔ {rb.is_active ? '持有中' : `出場 ${rb.exit_date}`}
-                                    </span>
-                                    <span style={{ fontSize: '0.7rem', color: shExp < 99 ? '#FBBF24' : '#94A3B8', fontFamily: 'monospace' }}>
-                                      🛡️ 股票曝險 {fmtNum(shExp, 1)}%{shExp < 99 ? ` / BIL ${fmtNum(100 - shExp, 1)}%` : ''}
-                                    </span>
-                                  </div>
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                                    {(rb.picks || []).map((pk) => {
-                                      const pos = Number(pk.period_ret) >= 0;
-                                      const showName = pk.name && pk.name !== pk.ticker ? ` ${pk.name}` : '';
-                                      return (
-                                        <div key={`${pk.ticker}_${pk.entry_date}_${idxRb}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.71rem', background: 'rgba(255,255,255,0.04)', padding: '3px 7px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                                          <StockChartButton ticker={pk.ticker} name={pk.name} trade={{ entry_date: pk.entry_date, entry_price: pk.entry_price, exit_date: pk.exit_date, exit_price: pk.exit_price }} />
-                                          <strong style={{ color: pk.market === 'TW' ? '#FDE047' : '#CBD5E1' }}>{pk.ticker}</strong>
-                                          {showName && <span style={{ color: '#94A3B8', fontSize: '0.67rem' }}>{showName}</span>}
-                                          <span style={{ color: '#38BDF8', fontFamily: 'monospace' }}>{fmtNum(pk.effective_weight_pct ?? pk.weight, 1)}%</span>
-                                          <span style={{ color: '#64748B', fontFamily: 'monospace', fontSize: '0.67rem' }}>
-                                            {fmtNum(pk.entry_price, 2)}➔{fmtNum(pk.exit_price, 2)}
-                                          </span>
-                                          <span style={{ fontFamily: 'monospace', fontWeight: 'bold', color: pos ? '#F87171' : '#34D399' }}>{fmtPct(pk.period_ret)}</span>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              );
-                            })}
+                      <tr style={{ background: 'rgba(15, 23, 42, 0.98)' }}>
+                        <td colSpan={10} style={{ padding: '0.9rem 1rem', borderBottom: '2px solid rgba(59, 130, 246, 0.45)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              <span style={{ color: '#FDE047', fontWeight: 'bold', fontSize: '0.92rem' }}>
+                                📂 {yr.year} 年 A隊 / B隊 買賣損益明細
+                              </span>
+                              <span style={{ fontSize: '0.72rem', background: 'rgba(16, 185, 129, 0.16)', color: '#6EE7B7', border: '1px solid rgba(16, 185, 129, 0.4)', padding: '2px 8px', borderRadius: '4px', fontWeight: 'bold' }}>
+                                年度報酬 {fmtPct(yr.return_pct)} ｜ 純股 {fmtPct(yr.cochamp_ret_pct)} ｜ 年內 MDD {fmtPct(yr.yearly_mdd_pct, false)}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
+                              同月同一列對齊：左 <strong style={{ color: '#38BDF8' }}>🅰️ A隊 (1號調倉)</strong> ｜ 右 <strong style={{ color: '#C084FC' }}>🅱️ B隊 (22號調倉)</strong>
+                            </span>
                           </div>
+
+                          {monthlyRows.length === 0 ? (
+                            <div style={{ color: '#94A3B8', fontSize: '0.78rem', padding: '0.5rem' }}>
+                              暫無逐期明細紀錄。
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                              {monthlyRows.map((mRow) => {
+                                if (histTrancheFilter === 'A') {
+                                  return mRow.rbA ? renderV16RebalanceCard(mRow.rbA, 'A', mRow.ym) : null;
+                                }
+                                if (histTrancheFilter === 'B') {
+                                  return mRow.rbB ? renderV16RebalanceCard(mRow.rbB, 'B', mRow.ym) : null;
+                                }
+                                return (
+                                  <div
+                                    key={`v16_month_row_${mRow.ym}`}
+                                    style={{
+                                      display: 'grid',
+                                      gridTemplateColumns: 'repeat(auto-fit, minmax(410px, 1fr))',
+                                      gap: '0.9rem',
+                                      alignItems: 'stretch',
+                                    }}
+                                  >
+                                    {renderV16RebalanceCard(mRow.rbA, 'A', mRow.ym)}
+                                    {renderV16RebalanceCard(mRow.rbB, 'B', mRow.ym)}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )}
