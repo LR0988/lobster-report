@@ -3671,7 +3671,8 @@ class StockScheduler:
     def __init__(self):
         self.thread = None
         self.running = False
-        self.last_run_date = None  # 防止同一天重複執行
+        self.last_run_date = None          # 防止同一天重複執行盤後排程 (預設 18:00)
+        self.last_us_morning_run_date = None  # 防止同一天重複執行美股收盤清晨排程 (06:15)
         
     def start(self):
         if not self.running:
@@ -3713,6 +3714,18 @@ class StockScheduler:
                         sched_min = 6 * 60
                     now_min = now.hour * 60 + now.minute
 
+                    # 1) 美股收盤後清晨自動掃描 (台北時間週二~週六 06:15~06:45，搶在台股 09:00 開盤前產出 T+1 換倉訊號)
+                    us_morning_min = 6 * 60 + 15
+                    if (
+                        now.weekday() in (1, 2, 3, 4, 5)
+                        and 0 <= (now_min - us_morning_min) <= 30
+                        and self.last_us_morning_run_date != current_date_str
+                    ):
+                        self.last_us_morning_run_date = current_date_str
+                        print(f"[{now}] 清晨美股收盤自動排程觸發 (06:15)，啟動美台資料庫與雙策略 T+1 換倉訊號同步...")
+                        threading.Thread(target=run_scheduled_pipeline, daemon=True).start()
+
+                    # 2) 使用者自訂時段排程 (預設 18:00 台股收盤後)
                     if 0 <= (now_min - sched_min) <= 30 and self.last_run_date != current_date_str:
                         self.last_run_date = current_date_str
                         
@@ -4989,10 +5002,24 @@ def _sync_global_titan_and_v12_tranches_if_stale(log_fn=None, force_v12_rebuild:
                     v12_obj = json.load(f_v)
                 v12_upd = str(v12_obj.get("latest_data_date") or "")[:10]
                 v12_fp = str(v12_obj.get("source_db_fingerprint") or "")
-                s22 = (v12_obj.get("official_active_tranches") or {}).get("sync_22") or {}
-                next_rebal = str(s22.get("next_rebal_date") or "")[:10]
-                pending_t1 = bool(s22.get("pending_t1_execution", False))
-                pending_entry = str(s22.get("entry_date") or "")[:10]
+                oat_v12 = v12_obj.get("official_active_tranches") or {}
+                aps_v12 = v12_obj.get("active_portfolio_summary") or {}
+                tr_list_v12 = [
+                    oat_v12.get("tranche_a") or oat_v12.get("sync_01") or {},
+                    oat_v12.get("tranche_b") or oat_v12.get("sync_22") or {},
+                ]
+                cand_rebal = [
+                    str(d).strip()[:10]
+                    for d in ([aps_v12.get("next_rebal_date")] + [t.get("next_rebal_date") for t in tr_list_v12])
+                    if len(str(d or "").strip()) >= 10
+                ]
+                next_rebal = min(cand_rebal) if cand_rebal else ""
+                for tr_item in tr_list_v12:
+                    if bool(tr_item.get("pending_t1_execution", False)):
+                        e_str = str(tr_item.get("entry_date") or "")[:10]
+                        if len(e_str) == 10 and (not pending_entry or e_str < pending_entry):
+                            pending_t1 = True
+                            pending_entry = e_str
             except Exception:
                 v12_obj = None
 

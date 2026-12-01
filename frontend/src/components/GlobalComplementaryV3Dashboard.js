@@ -1746,6 +1746,40 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         </div>
       </div>
 
+      {(trancheA?.pending_t1_execution || trancheB?.pending_t1_execution) && (
+        <div
+          className="glass-card"
+          style={{
+            padding: '0.95rem 1.2rem',
+            border: '2px solid rgba(251, 191, 36, 0.7)',
+            background: 'linear-gradient(135deg, rgba(245,158,11,0.14), rgba(15,23,42,0.92))',
+          }}
+        >
+          <div style={{ fontSize: '0.98rem', fontWeight: 'bold', color: '#FDE047', marginBottom: '0.45rem' }}>
+            🔔 V16 最新調倉訊號已出爐（待 T+1 次一交易日開盤執行）
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.8rem', color: '#F8FAFC' }}>
+            {[trancheA, trancheB].filter((t) => t?.pending_t1_execution).map((t) => {
+              const exList = t.exit_picks || [];
+              const newList = (t.picks || []).filter((p) => String(p.action || '').includes('新進'));
+              return (
+                <div key={`pend_banner_${t.tranche_code}`} style={{ background: 'rgba(0,0,0,0.32)', padding: '0.55rem 0.75rem', borderRadius: '6px', borderLeft: `3px solid ${t.tranche_code === 'A' ? '#38BDF8' : '#10B981'}` }}>
+                  <div>
+                    <strong style={{ color: '#FDE047' }}>{t.short_label}</strong> ｜ 訊號收盤日 <code>{t.rebal_date}</code> ➔ 預計 <strong style={{ color: '#34D399' }}>{t.entry_date} 開盤執行</strong>（本梯含盾目標 {fmtNum(t.exposure_pct, 2)}% / 純股 {fmtNum(t.unshielded_exposure_pct, 2)}%）
+                  </div>
+                  <div style={{ marginTop: '0.25rem', color: '#FCA5A5' }}>
+                    🔴 <strong>開盤賣出退出</strong>：{exList.length > 0 ? exList.map((e) => `${e.ticker} (${resolveDisplayName(e.ticker, e.name).split(' (')[0]})`).join('、') : '無（全數續抱）'}
+                  </div>
+                  <div style={{ marginTop: '0.2rem', color: '#6EE7B7' }}>
+                    🟢 <strong>開盤新進買入</strong>：{newList.length > 0 ? newList.map((n) => `${n.ticker} ${resolveDisplayName(n.ticker, n.name).split(' (')[0]} (${fmtNum(n.actual_mtm_weight_pct, 2)}%)`).join('、') : '無新進（僅調整現有續抱權重）'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* =================================================================
           1. 🏛️ V16 當前官方持股（🅰️ A隊 vs 🅱️ B隊 左右並列・完全對齊全球泰坦格式）
          ================================================================= */}
@@ -1844,31 +1878,59 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                       <div style={{ fontSize: '0.98rem', fontWeight: 'bold', color: card.accentColor }}>
                         {card.title}（實佔總資金 {fmtNum(teamExp, 2)}%）
                       </div>
-                      <span style={{
-                        fontSize: '0.72rem',
-                        background: card.badgeBg,
-                        color: card.badgeColor,
-                        border: `1px solid ${card.borderColor}`,
-                        padding: '2px 7px',
-                        borderRadius: '4px',
-                        fontWeight: 'bold',
-                      }}>
-                        調倉日 {tr.rebal_date || '-'} ｜ 下次 {tr.next_rebal_date || '-'}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {tr.pending_t1_execution && (
+                          <span style={{
+                            fontSize: '0.71rem',
+                            background: 'rgba(245, 158, 11, 0.25)',
+                            color: '#FDE047',
+                            border: '1px solid rgba(251, 191, 36, 0.65)',
+                            padding: '2px 7px',
+                            borderRadius: '4px',
+                            fontWeight: 'bold',
+                          }}>
+                            ⏳ 待 {tr.entry_date} 開盤執行
+                          </span>
+                        )}
+                        <span style={{
+                          fontSize: '0.72rem',
+                          background: card.badgeBg,
+                          color: card.badgeColor,
+                          border: `1px solid ${card.borderColor}`,
+                          padding: '2px 7px',
+                          borderRadius: '4px',
+                          fontWeight: 'bold',
+                        }}>
+                          調倉日 {tr.rebal_date || '-'} ｜ 下次 {tr.next_rebal_date || '-'}
+                        </span>
+                      </div>
                     </div>
 
                     <div style={{
                       fontSize: '0.72rem',
-                      color: '#A7F3D0',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                      color: tr.pending_t1_execution ? '#FDE047' : '#A7F3D0',
+                      background: tr.pending_t1_execution ? 'rgba(245, 158, 11, 0.14)' : 'rgba(16, 185, 129, 0.12)',
+                      border: `1px solid ${tr.pending_t1_execution ? 'rgba(251, 191, 36, 0.45)' : 'rgba(16, 185, 129, 0.35)'}`,
                       borderRadius: '5px',
                       padding: '0.32rem 0.6rem',
-                      marginBottom: '0.6rem',
+                      marginBottom: '0.5rem',
                       fontWeight: 'bold',
                     }}>
-                      📌 {card.teamId}隊含盾 {fmtNum(tr.exposure_pct, 2)}% / 純股 {fmtNum(tr.unshielded_exposure_pct ?? tr.capital_share_pct, 2)}% ｜ {tr.entry_date || '-'} 開盤建倉（{trPicks.length} 檔・泰坦 0 重疊）
+                      📌 {card.teamId}隊含盾 {fmtNum(tr.exposure_pct, 2)}% / 純股 {fmtNum(tr.unshielded_exposure_pct ?? tr.capital_share_pct, 2)}% ｜ {tr.pending_t1_execution ? `⏳ 預計 ${tr.entry_date || '-'} 開盤執行` : `${tr.entry_date || '-'} 開盤建倉`}（{trPicks.length} 檔・泰坦 0 重疊）
                     </div>
+                    {tr.pending_t1_execution && (tr.exit_picks || []).length > 0 && (
+                      <div style={{
+                        fontSize: '0.72rem',
+                        color: '#FCA5A5',
+                        background: 'rgba(239, 68, 68, 0.14)',
+                        border: '1px solid rgba(239, 68, 68, 0.4)',
+                        borderRadius: '5px',
+                        padding: '0.32rem 0.6rem',
+                        marginBottom: '0.55rem',
+                      }}>
+                        🔴 <strong>明日開盤退出賣出：</strong>{(tr.exit_picks || []).map((ep) => `${ep.ticker} (${resolveDisplayName(ep.ticker, ep.name).split(' (')[0]})`).join('、')}
+                      </div>
+                    )}
 
                     <table className="custom-table" style={{ width: '100%', fontSize: '0.79rem' }}>
                       <thead>
@@ -1931,7 +1993,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                                   fontWeight: 'bold',
                                   whiteSpace: 'nowrap',
                                 }}>
-                                  {String(p.action || '').includes('新進') ? '🟢 新進' : '持有中'}
+                                  {p.pending_t1 ? (String(p.action || '').includes('新進') ? '🟢 明日新進' : '⏳ 續抱') : (String(p.action || '').includes('新進') ? '🟢 新進' : '持有中')}
                                 </span>
                               </td>
                             </tr>
