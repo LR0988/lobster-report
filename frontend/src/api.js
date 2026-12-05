@@ -640,50 +640,44 @@ export async function apiGetOversoldSniperDashboard(cachedServerData = null) {
       const gainPct = parseFloat((((liveP - ePrice) / ePrice) * 100.0).toFixed(2));
       const gainAmt = parseFloat(((liveP - ePrice) * (pos.shares || 1000)).toFixed(2));
 
-      const tier = pos.tier || rItem.tier || 'B';
-      const natrPct = pos.natr_pct || rItem.natr_pct || (tier === 'S' ? 3.8 : 2.6);
+      const tier = pos.tier || rItem.tier || 'A';
+      const natrPct = pos.natr_pct || rItem.natr_pct || 2.8;
       const daysHeld = pos.days_held || pos.holding_days || 1;
-      const curMa10 = rItem.ma10 || pos.target_ma10 || (ePrice * (tier === 'S' ? 1.065 : 1.035));
-
-      const rawFirstTp = tier === 'S'
-        ? (daysHeld <= 4 ? Math.max(curMa10, ePrice * 1.065) : Math.max(curMa10, ePrice * 1.015))
-        : (daysHeld <= 2 ? Math.max(curMa10, ePrice * 1.035) : Math.max(curMa10, ePrice * 1.012));
-      const rawMaxTp = tier === 'S' ? ePrice * 1.12 : ePrice * 1.085;
-      const todayLimitSell = pos.today_limit_sell_price || roundTwTickJs(Math.min(rawMaxTp, rawFirstTp), isTw, 'round');
-      const maxTpPrice = pos.target_stage2 || roundTwTickJs(rawMaxTp, isTw, 'round');
+      const curMa5 = rItem.ma5 || pos.target_ma5 || pos.target_ma10 || roundTwTickJs(ePrice * 1.03, isTw, 'round');
+      const curMa10 = rItem.ma10 || pos.target_ma10 || roundTwTickJs(ePrice * 1.05, isTw, 'round');
+      const todayLimitSell = pos.today_limit_sell_price || curMa5;
       const stopLossP = pos.stop_loss_price || roundTwTickJs(ePrice * 0.92, isTw, 'floor');
       const todayLimitGainPct = parseFloat((((todayLimitSell - ePrice) / ePrice) * 100.0).toFixed(2));
 
-      let canSell = Boolean(pos.can_sell);
-      let sellBadge = pos.sell_badge || `📋 08:50 預掛賣單 ${cSign}${todayLimitSell} (+${todayLimitGainPct}%)`;
-      let sellBadgeColor = pos.sell_badge_color || (tier === 'S' ? '#F43F5E' : '#38BDF8');
-      let sellInstruction = pos.sell_instruction || `請於 08:50 盤前預掛【${tier}級限價賣單 ${cSign}${todayLimitSell} (+${todayLimitGainPct}%)】（上限 ${cSign}${maxTpPrice}，硬停損 ${cSign}${stopLossP}）`;
+      const hitMa5 = liveP >= curMa5;
+      const hitTime = daysHeld >= 8;
+      let canSell = Boolean(pos.can_sell || hitMa5 || hitTime);
+      let sellBadge = pos.sell_badge || `🛡️ 續抱觀察 5MA (${cSign}${curMa5})｜第 ${daysHeld}/8 天`;
+      let sellBadgeColor = pos.sell_badge_color || '#38BDF8';
+      let sellInstruction = pos.sell_instruction || `尚未站上 5MA (${cSign}${curMa5}) 且未滿 8 交易日，收盤若站上 5MA 或期滿於明日 09:00 開盤平倉。`;
 
-      if (liveP >= todayLimitSell) {
+      if (hitTime) {
         canSell = true;
-        sellBadge = `🚀 已達 ${tier} 級獲利門檻 (${cSign}${todayLimitSell})！立即平倉`;
+        sellBadge = '⏱️ 已滿 8 交易日！明日開盤強制平倉';
+        sellBadgeColor = '#DC2626';
+        sellInstruction = `已持倉 ${daysHeld}/8 個交易日，依 4.0 策略紀律於明日 09:00 開盤無條件出場回收資金。`;
+      } else if (hitMa5) {
+        canSell = true;
+        sellBadge = `🎯 收盤已站上 5MA (${cSign}${curMa5})！明日開盤停利`;
         sellBadgeColor = '#10B981';
-      } else if (daysHeld === 1 && gainPct <= -1.4) {
-        canSell = true;
-        sellBadge = `🛡️ 觸發買進日收破 -1.4% 保護鎖 (${gainPct}%)！隔日開盤撤退`;
-        sellBadgeColor = '#F59E0B';
-      } else if (liveP <= stopLossP || gainPct <= -8.0) {
-        canSell = true;
-        sellBadge = `🛑 觸發 -8% 硬停損 (${cSign}${stopLossP})`;
-        sellBadgeColor = '#EF4444';
+        sellInstruction = `現價 ${cSign}${liveP} 已站上 5MA (${cSign}${curMa5})，達成均值回歸停利條件，於明日 09:00 開盤平倉落袋。`;
       }
 
       return {
         ...pos,
         tier,
-        tier_badge: pos.tier_badge || (tier === 'S' ? `🔥 S級暴衝大魚股 (NATR ${natrPct}%)` : `⚡ B級標準中堅股 (NATR ${natrPct}%)`),
         natr_pct: natrPct,
         current_price: liveP,
+        target_ma5: curMa5,
+        target_ma10: curMa10,
         days_held: daysHeld,
         today_limit_sell_price: todayLimitSell,
         today_limit_gain_pct: todayLimitGainPct,
-        target_stage1: todayLimitSell,
-        target_stage2: maxTpPrice,
         stop_loss_price: stopLossP,
         unrealized_pnl_pct: gainPct,
         unrealized_pnl_amount: gainAmt,
