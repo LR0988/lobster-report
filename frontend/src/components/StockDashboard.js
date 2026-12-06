@@ -4371,7 +4371,7 @@ function StockDashboard() {
             { id: 'global_sovereign', label: '👑 全球主權泰坦 (無上限)' },
             { id: 'complementary_v3', label: '🛡️ 全球泰坦互補 V18_SV90 (雙梯無過擬合)' },
             { id: 'commodity_cta', label: '🛢️ 全球原物料期貨 CTA (無上限)' },
-            { id: 'oversold_sniper', label: '🎯 台股恐慌快打 4.0 PIT (上限500萬)' },
+            { id: 'oversold_sniper', label: '🎯 台股恐慌快打 4.1 實戰版 (≥3億・20MA)' },
             { id: 'asymmetric_alpha', label: '⚡ 可轉債暴擊 (CB:5000萬/CBAS:300萬)' },
             { id: 'podcast', label: '🎧 Podcast 觀點', badge: podcastProgress?.is_active ? `⏳ 分析中 (${podcastProgress.current_job_index || 1}/${podcastProgress.total_jobs || 1})` : null },
             { id: 'database', label: '🗄️ 資料庫與爬蟲控制', badge: activeTasks.some(t => t.type === 'data_backfill') ? '🗄️ 回補中' : null },

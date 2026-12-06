@@ -643,29 +643,31 @@ export async function apiGetOversoldSniperDashboard(cachedServerData = null) {
       const tier = pos.tier || rItem.tier || 'A';
       const natrPct = pos.natr_pct || rItem.natr_pct || 2.8;
       const daysHeld = pos.days_held || pos.holding_days || 1;
-      const curMa5 = rItem.ma5 || pos.target_ma5 || pos.target_ma10 || roundTwTickJs(ePrice * 1.03, isTw, 'round');
-      const curMa10 = rItem.ma10 || pos.target_ma10 || roundTwTickJs(ePrice * 1.05, isTw, 'round');
-      const todayLimitSell = pos.today_limit_sell_price || curMa5;
+      const curMa5 = rItem.ma5 || pos.target_ma5 || roundTwTickJs(ePrice * 1.02, isTw, 'round');
+      const curMa10 = rItem.ma10 || pos.target_ma10 || roundTwTickJs(ePrice * 1.03, isTw, 'round');
+      const curMa20 = rItem.ma20 || pos.target_ma20 || pos.target_ma10 || roundTwTickJs(ePrice * 1.05, isTw, 'round');
+      const rodSellPx = pos.rod_sell_limit_price || roundTwTickJs(liveP * 0.95, isTw, 'floor');
+      const todayLimitSell = pos.today_limit_sell_price || curMa20;
       const stopLossP = pos.stop_loss_price || roundTwTickJs(ePrice * 0.92, isTw, 'floor');
       const todayLimitGainPct = parseFloat((((todayLimitSell - ePrice) / ePrice) * 100.0).toFixed(2));
 
-      const hitMa5 = liveP >= curMa5;
-      const hitTime = daysHeld >= 8;
-      let canSell = Boolean(pos.can_sell || hitMa5 || hitTime);
-      let sellBadge = pos.sell_badge || `🛡️ 續抱觀察 5MA (${cSign}${curMa5})｜第 ${daysHeld}/8 天`;
+      const hitMa20 = liveP >= curMa20;
+      const hitTime = daysHeld >= 20;
+      let canSell = Boolean(pos.can_sell || hitMa20 || hitTime);
+      let sellBadge = pos.sell_badge || `🛡️ 續抱觀察 20MA (${cSign}${curMa20})｜第 ${daysHeld}/20 天`;
       let sellBadgeColor = pos.sell_badge_color || '#38BDF8';
-      let sellInstruction = pos.sell_instruction || `尚未站上 5MA (${cSign}${curMa5}) 且未滿 8 交易日，收盤若站上 5MA 或期滿於明日 09:00 開盤平倉。`;
+      let sellInstruction = pos.sell_instruction || `尚未站上 20MA (${cSign}${curMa20}) 且未滿 20 交易日，收盤若站上月線或期滿於隔日 09:00 開盤平倉。`;
 
       if (hitTime) {
         canSell = true;
-        sellBadge = '⏱️ 已滿 8 交易日！明日開盤強制平倉';
+        sellBadge = `⏱️ 已滿 20 交易日！今晚掛 ${cSign}${rodSellPx} 預約賣出`;
         sellBadgeColor = '#DC2626';
-        sellInstruction = `已持倉 ${daysHeld}/8 個交易日，依 4.0 策略紀律於明日 09:00 開盤無條件出場回收資金。`;
-      } else if (hitMa5) {
+        sellInstruction = `已持倉 ${daysHeld}/20 個交易日，依 4.1 實戰紀律今晚 20:00 掛限價賣單 ${cSign}${rodSellPx} (昨收×0.95) 於明日 09:00 集合競價無條件出場。`;
+      } else if (hitMa20) {
         canSell = true;
-        sellBadge = `🎯 收盤已站上 5MA (${cSign}${curMa5})！明日開盤停利`;
+        sellBadge = `🎯 收盤站上 20MA (${cSign}${curMa20})！今晚掛 ${cSign}${rodSellPx} 停利`;
         sellBadgeColor = '#10B981';
-        sellInstruction = `現價 ${cSign}${liveP} 已站上 5MA (${cSign}${curMa5})，達成均值回歸停利條件，於明日 09:00 開盤平倉落袋。`;
+        sellInstruction = `現價 ${cSign}${liveP} 已站上 20MA (${cSign}${curMa20})，今晚 20:00 掛限價賣單 ${cSign}${rodSellPx} (昨收×0.95) 於明日 09:00 集合競價單一價停利。`;
       }
 
       return {
@@ -675,7 +677,10 @@ export async function apiGetOversoldSniperDashboard(cachedServerData = null) {
         current_price: liveP,
         target_ma5: curMa5,
         target_ma10: curMa10,
+        target_ma20: curMa20,
+        rod_sell_limit_price: rodSellPx,
         days_held: daysHeld,
+        max_holding_days: 20,
         today_limit_sell_price: todayLimitSell,
         today_limit_gain_pct: todayLimitGainPct,
         stop_loss_price: stopLossP,
