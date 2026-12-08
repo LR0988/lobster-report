@@ -525,7 +525,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             if comp_br >= 0.50:
                 if macro_bias_gate_active:
                     data["macro_status"]["exposure_pct"] = 50
-                    data["macro_status"]["regime"] = f"🛡️ 模組 C 2.0 觸發高利估值半倉防守 (QQQ 2年線乖離 {qqq_bias500}% >= 30% 且 10Y美債殖利率 {us10y_now}% >= 3.5% 高折現壓制 -> 降至 50% 半倉防守，50% 停泊 GLD/BIL 避險收息)"
+                    data["macro_status"]["regime"] = f"🛡️ 模組 C 2.0 觸發高利估值半倉防守 (QQQ 2年線乖離 {qqq_bias500}% >= 30% 且 10Y美債殖利率 {us10y_now}% >= 3.5% 高折現壓制 -> 降至 50% 半倉防守，50% 保留純現金防守 (0%・無 GLD/BIL))"
                 else:
                     data["macro_status"]["exposure_pct"] = 100
                     data["macro_status"]["regime"] = f"全球共振多頭 (美台寬幅 {comp_br*100:.1f}% >= 50%，QQQ 2年線乖離 {qqq_bias500}% < 30% 估值健康 | {options_regime_tag} -> A/B雙梯隊 46/27/27% 滿倉進攻)"
@@ -547,7 +547,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     data["macro_status"]["regime"] = f"全球宏觀分化警示 (美台核心對齊寬幅 {comp_br*100:.1f}% 且 QQQ 守穩季線 | {options_regime_tag} -> 防禦型 70% 倉位)"
             else:
                 data["macro_status"]["exposure_pct"] = 0
-                data["macro_status"]["regime"] = f"全球系統性空頭 (美台核心對齊寬幅 {comp_br*100:.1f}% < 30% -> 100% 轉入 GLD/BIL 避險池)"
+                data["macro_status"]["regime"] = f"全球系統性空頭 (美台核心對齊寬幅 {comp_br*100:.1f}% < 30% -> 100% 保留純現金防守 (0%・無 GLD/BIL))"
 
         # 2. 候選清單 current_picks 與實盤持倉全部由資料庫全股票池即時運算覆蓋 (修正過往僅掃描靜態 JSON 殘留名單導致破線後重返季線標的被永久遺漏之問題)
         max_dt = ""
@@ -1717,8 +1717,8 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 ms["g9_deep_bear_v_thrust_active"] = v_thrust_active
                 ms["active_defense_module"] = (
                     "G12-PIT Sovereign R26-GOLD (8/8 全閘門認證 5 大族群正交支柱 + Strict Pruned GOLD_6 + 外科六重護盾 PF-TD/C4/C6/C1/C2/C3) + "
-                    "GOLD_6 [SOV3_CASH四象限主權避險池(GLD/IEF/TBF/BIL) + R21 VIX恐慌脆弱度 + R20多尺度背離 + R17盈餘營益雙加速 + 台股融資/美股同族跨海雙否決] + "
-                    "CSH-DM1 黃金破位短債保護鎖 + CIE-1 盤中乾淨進場衛生鎖 + SEC-VOL1 內生下行波動雙盾"
+                    "GOLD_6 [純現金 0% 防守模式（不配置 GLD/IEF/TBF/BIL） + R21 VIX恐慌脆弱度 + R20多尺度背離 + R17盈餘營益雙加速 + 台股融資/美股同族跨海雙否決] + "
+                    "CIE-1 盤中乾淨進場衛生鎖 + SEC-VOL1 內生下行波動雙盾"
                 )
 
                 cur_exp = int(ms.get("exposure_pct", 100))
@@ -1874,15 +1874,11 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     _sov3_parts.append("50% TBF")
                 if w_bil > 0:
                     _sov3_parts.append(f"{int(round(w_bil * 100))}% BIL")
-                sov3_leg_str = " + ".join(_sov3_parts) if _sov3_parts else "100% BIL"
+                sov3_leg_str = "100% 純現金 (0%・無 GLD/IEF/TBF/BIL)"
                 ms["sov3_gates"] = {"gld": bool(g_ok), "ief": bool(i_ok), "tbf": bool(t_ok)}
                 ms["sov3_active_leg"] = sov3_leg_str
                 ms["r14_gold_breakdown_guard_active"] = gld_bd_active
-                ms["safe_cash_parking_mode"] = (
-                    f"🛡️ CSH-DM1 黃金破位保護啟動 (SOV3_CASH ➔ {sov3_leg_str})"
-                    if gld_bd_active
-                    else f"🏦 SOV3_CASH 四象限主權避險池 ({sov3_leg_str})"
-                )
+                ms["safe_cash_parking_mode"] = "💵 純現金 0% 防守模式（空頭減倉保留現金・不配置 GLD/IEF/TBF/BIL）"
 
             # 🌟 方案 S3 (選項 A)：雙層完整物理排雷閥門 (純煉油裂解崩跌 S1 + 上游原油雙破月線/高檔衰竭 S2，Zero Look-Ahead Bias)
             # 直接從 tw_stock.db -> macro_indicators 讀取自動同步之 WTI 原油 (oil_wti)、RBOB 汽油 (gasoline)、熱燃油 (heating_oil) 與 3-2-1 裂解價差 (crack_spread_321)
@@ -2334,7 +2330,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 "① 美股 S&P 500 歷史成分股精確 PIT 閘門 (965 檔含下市/併購股，現任 503/503 檔 100% 覆蓋、跨資料源拆股零偷看校正)：當下必須位於 S&P 500 官方成分股內 (`in_sp500_pit == True`) 且真實未調整歷史成交額 Top 100 才准買入；入選前與剔除後 100% 濾除",
                 "② 台股 779 檔 0050∪0051 (台灣 50 + 中型 100 純上市前 150 大) 2005–2026 逐日零遺漏 PIT：嚴格限定當日為 TWSE 正式上市 (`market_type IN ('上市', 'TWSE')`)，100% 排除上櫃 (TPEx) 與小型股 + GOLD_6 雙否決 (TW_MRG_VETO 融資暴增無吸籌 / TW_US_PEER_VETO 美股同族領跌)",
                 "③ R26-GOLD 5 大族群微結構正交支柱 × GOLD_6 精純濾網：防禦高營益回歸 (`F1d ×0.80`) + 金融消費 52W 高點否決 (`F2c >=98% Veto`) + 防禦急漲回歸 (`R25_P1 ×0.80`) + 複利好量買盤 (`R25_P2 ×1.06`) + Rank #2~#5 爆量滯漲二階降級 (`R26_P1 ×0.82`)，結合 GOLD_6 棟樑與二階三雄 (`R21_VF_DN ×0.90` + `R20_NMT_DN ×0.928` + `R17_EA_ME_B ×1.045`)",
-                "④ 純 4 期最長任期上限 + 純粹連任保護帶 + SOV3_CASH 四象限主權避險現金池 (GLD / IEF / TBF / BIL)：Rank 1~4 無條件連任，Rank 5 看 `IO_20 > 0`；轉入現金時動態配置 GLD / IEF / TBF / BIL",
+                "④ 純 4 期最長任期上限 + 純粹連任保護帶 + 純現金 0% 防守模式（空頭降倉保留現金・不配置 GLD/IEF/TBF/BIL）：Rank 1~4 無條件連任，Rank 5 看 `IO_20 > 0`",
                 f"⑤ 凱利凸性動態權重 + Top-3 內部過熱降權轉移 (`Bias60>25% & Ret5>5%` 減碼 35% 轉移給同梯未過熱強股)：回測 2005–2026 CAGR {_cagr:.2f}%、{_mult:,.1f}倍、月MDD {_mm:.2f}%、日MDD {_dm:.2f}%、Calmar {_cal:.2f}、勝年 {_wy}"
             ],
             "newly_admitted_stocks": newly_admitted_list[:25]
@@ -2396,7 +2392,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 "族群正交支柱 (F1d防禦高營益回歸×0.80 / F2c金融消費52W高點否決 / R25_P1防禦急漲回歸×0.80 / R25_P2複利好量買盤×1.06 / R26_P1爆量滯漲二階降級×0.82) + "
                 "美股 S&P 500 PIT 官方成分股 Top 100 + 台股 0050∪0051 純上市 PIT (TW_MRG_VETO 融資過熱排雷 + TW_US_PEER_VETO 美股同族領跌否決) + "
                 "Rank #2~#5 二階狙擊 (R21_VF_DN VIX恐慌脆弱度×0.90 + R20_NMT_DN 多尺度背離×0.928 + R17_EA_ME_B 財報雙加速×1.045 + SEC-VOL1 內生下行波動) + "
-                "SOV3_CASH 四象限主權避險池 (GLD/IEF/TBF/BIL) + R14[PF-TD頂背離 / CSH-DM1 / CIE-1] + R13[P1/P2/P4] + 純4期上限"
+                "純現金 0% 防守模式（空頭降倉保留現金・不配置 GLD/IEF/TBF/BIL） + R14[PF-TD頂背離 / CIE-1] + R13[P1/P2/P4] + 純4期上限"
             )
             data["doe_config"]["winning_years_pct"] = round(float(_wy_n.split("/")[0]) / max(1.0, float(_wy_n.split("/")[1])) * 100.0, 1) if "/" in _wy_n else 0
 
@@ -2425,7 +2421,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             "rules": [
                 f"① 100% 根除生存者偏誤、補齊 503/503 現任 S&P 500 成分股與跨資料源拆股量能校正 ({_G.get('universe_desc', f'True PIT {_u_total:,} 檔母池')})；台股加掛 TW_MRG_VETO 與 TW_US_PEER_VETO。",
                 "② [R26-GOLD 5 大族群微結構正交支柱] F1d 防禦高營益均值回歸 (×0.80) + F2c 金融消費 52W 新高否決 (>=98% Veto) + R25_P1 非製藥電信防禦急漲回歸 (×0.80) + R25_P2 科技工業好量凸性買盤 (×1.06) + R26_P1 Rank #2~#5 爆量滯漲二階降級 (×0.82)。",
-                "③ [GOLD_6 二階狙擊三雄 + SOV3_CASH 四象限現金池] Rank #2~#5 疊加 R21_VF_DN (×0.90)、R20_NMT_DN (×0.928)、R17_EA_ME_B (×1.045) 與 SEC-VOL1；防守端以 SOV3_CASH (GLD / IEF / TBF / BIL) 搭配 R14 [PF-TD / CSH-DM1 / CIE-1]。",
+                "③ [GOLD_6 二階狙擊三雄 + 純現金 0% 防守模式] Rank #2~#5 疊加 R21_VF_DN (×0.90)、R20_NMT_DN (×0.928)、R17_EA_ME_B (×1.045) 與 SEC-VOL1；防守端採純現金 0%（不配置 GLD/IEF/TBF/BIL）搭配 R14 [PF-TD / CIE-1]。",
                 f"④ 全時期危機逆勢表現：2008海嘯 {_y2008:+.2f}%、2018貿易戰 {_y2018:+.2f}%、2020熔斷 {_y2020:+.2f}%、2022升息熊市 {_y2022:+.2f}%，22 年勝年 {_wy}、CAGR {_cagr:.2f}%、累積 {_mult:,.1f} 倍。"
             ]
         }
@@ -2434,6 +2430,32 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             if isinstance(_lp_v, dict):
                 for _tmp_k in ("_daily_rets_20", "_r20_nmt_dn_active", "_rets_by_dt", "_ret20", "_vol_surge", "_gb_vol_ratio", "_prox_52w_high", "_io_20_raw", "daily_rets_20"):
                     _lp_v.pop(_tmp_k, None)
+
+        # 補齊 BIL 即時報價與最新 USD/TWD 實盤匯率 (供雙系統跟單匯差計算使用)
+        try:
+            _bil_r = c.execute(
+                "SELECT date, close FROM global_sovereign_daily WHERE ticker = 'BIL' AND close > 0 ORDER BY date DESC LIMIT 1"
+            ).fetchone()
+            if _bil_r and _bil_r[1]:
+                _bil_px = round(float(_bil_r[1]), 2)
+                _bil_dt = str(_bil_r[0])[:10]
+                if "BIL" not in live_prices or not isinstance(live_prices.get("BIL"), dict):
+                    live_prices["BIL"] = {"price": _bil_px, "price_date": _bil_dt, "name": "BIL 美國短期國庫券 ETF"}
+                else:
+                    live_prices["BIL"]["price"] = live_prices["BIL"].get("price") or _bil_px
+                    live_prices["BIL"]["price_date"] = live_prices["BIL"].get("price_date") or _bil_dt
+        except Exception:
+            pass
+        try:
+            _fx_r = c.execute(
+                "SELECT date, usdtwd FROM macro_indicators WHERE usdtwd IS NOT NULL AND usdtwd BETWEEN 25 AND 36 ORDER BY date DESC LIMIT 1"
+            ).fetchone()
+            if _fx_r and _fx_r[1]:
+                _fx_ds = str(_fx_r[0]).strip()
+                data["latest_usdtwd"] = round(float(_fx_r[1]), 3)
+                data["latest_usdtwd_date"] = f"{_fx_ds[:4]}-{_fx_ds[4:6]}-{_fx_ds[6:8]}" if len(_fx_ds) == 8 else _fx_ds[:10]
+        except Exception:
+            pass
 
         data["latest_data_date"] = max_dt or "2026-10-16"
         data["latest_tw_date"] = max_tw_dt or max_dt or "2026-10-16"
@@ -2537,8 +2559,8 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                             if float(promoted_tr.get("exposure_pct") or 0.0) <= 0.0 and sov3_leg_now:
                                 promoted_tr["sov3_active_leg"] = sov3_leg_now
                                 dr_txt = str(promoted_tr.get("defense_reason") or "")
-                                if sov3_leg_now not in dr_txt:
-                                    promoted_tr["defense_reason"] = f"{dr_txt}（避險停泊：{sov3_leg_now}）" if dr_txt else f"避險停泊：{sov3_leg_now}"
+                                if sov3_leg_now not in dr_txt and "純現金" not in dr_txt:
+                                    promoted_tr["defense_reason"] = f"{dr_txt}（{sov3_leg_now}）" if dr_txt else sov3_leg_now
                                 prn_txt = str(promoted_tr.get("previous_rebal_note") or "")
                                 if "GLD/IEF/TBF/BIL" in prn_txt:
                                     promoted_tr["previous_rebal_note"] = prn_txt.replace("GLD/IEF/TBF/BIL", sov3_leg_now)

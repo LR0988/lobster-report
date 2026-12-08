@@ -1084,15 +1084,8 @@ def main():
     el_2veto_df[pit_tw] = tw_el_2veto
     elig_arr = el_2veto_df.values.copy()
 
-    # 4. SOV3_CASH: 四象限主權避險現金池 (GLD / IEF / TBF / BIL，t-1 訊號 ➔ Open[t] + 5bps 執行)
-    etf_close_sov3, etf_open_sov3 = _load_or_build_sov3_ohlc(dates_idx, conn_twse)
-    _u10_chg20_s = data4["us10y_chg20"].reindex(dates_idx).fillna(0.0)
-    _u10_s = us10y_series.reindex(dates_idx).ffill()
-    _br_s = global_breadth.reindex(dates_idx).fillna(0.5)
-    _qqq_p_s = qqq_p.reindex(dates_idx).ffill()
-    safe_cash_ret, _, _, _, _ = _build_sov3_cash_series(
-        dates_idx, _gld_p_s, _bil_r1d_s, _u10_chg20_s, _u10_s, _br_s, _qqq_p_s, etf_close_sov3, etf_open_sov3, 1.0
-    )
+    # 4. 純現金 0% 防守模式 (空頭減倉與閒置現金維持 0.0% 利率，不配置 GLD / IEF / TBF / BIL)
+    safe_cash_ret = pd.Series(0.0, index=dates_idx, dtype=np.float64)
 
     # 5 & 6. R20_NMT_DN (雙層波動均等化與非線性多尺度背離 ×0.928) × R21_VF_DN (VIX 恐慌脆弱度排雷 ×0.90)
     bilevel_io_eq, nmt_scales_pos = _build_r20_nmt_features(stk_adj, stk_open, io5_arr)
@@ -2343,7 +2336,7 @@ def main():
             else:
                 prev_note = (
                     f"上一期 ({prev_rebal_dt_str}) 持倉 {prev_syms} 將於 {cand_entry.strftime('%Y-%m-%d')} (T+1開盤) 期滿出清；"
-                    f"本期 ({str(t_date)[:10]} 收盤訊號) 轉入 100% 主權避險現金池 (GLD/IEF/TBF/BIL)"
+                    f"本期 ({str(t_date)[:10]} 收盤訊號) 轉入 100% 純現金防守 (0% 利率・不配置 GLD/IEF/TBF/BIL)"
                 )
 
             pending_next_open_rebalances[tr_key] = {
@@ -2582,7 +2575,7 @@ def main():
                 "action": p.get("action", "持有中 (續抱)")
             })
         prev_syms = " / ".join([x["ticker"] for x in prev_lg.get("picks", [])]) if prev_lg else "無"
-        cur_syms = " / ".join([f"{x['ticker']} ({x['tranche_weight_pct']}%)" for x in out_picks]) if out_picks else "100% 主權避險現金池 (GLD/IEF/TBF/BIL)"
+        cur_syms = " / ".join([f"{x['ticker']} ({x['tranche_weight_pct']}%)" for x in out_picks]) if out_picks else "100% 純現金防守 (0% 利率・不配置 GLD/IEF/TBF/BIL)"
         if exited_mid_picks:
             ex_str = "、".join([f"{x['ticker']} ({x['action']})" for x in exited_mid_picks])
             prev_note = f"本期 ({act_lg['rebal_date']}) 動態模擬持倉，盤中已執行戰術換馬：{ex_str} ➔ 現持有 {cur_syms}"
@@ -2625,7 +2618,7 @@ def main():
 
     out_path = "frontend/src/data/g11_pit_yearly_history.json"
     output_data = {
-        "strategy_version": "G12-PIT Sovereign R26-GOLD (8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1爆量滯漲二階降級×0.82 + R25_P1防禦股急漲回歸×0.80 + R25_P2複利成長股波動凸性×1.06 + F1d防禦股峰值利潤率回歸×0.80 + F2c金融消費52W高點否決] × Strict Pruned GOLD_6[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決/SOV3_CASH四象限現金池] + R14[PF-TD/CSH-DM1/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
+        "strategy_version": "G12-PIT Sovereign R26-GOLD (8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1爆量滯漲二階降級×0.82 + R25_P1防禦股急漲回歸×0.80 + R25_P2複利成長股波動凸性×1.06 + F1d防禦股峰值利潤率回歸×0.80 + F2c金融消費52W高點否決] × Strict Pruned GOLD_6[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決/純現金0%防守(無GLD/IEF/TBF/BIL)] + R14[PF-TD/CSH-DM1/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
         "universe_total_count": int(len(us_tickers) + tw_zero["adj_close"].shape[1]),
         "universe_desc": f"{len(us_tickers) + tw_zero['adj_close'].shape[1]:,} 檔真實無生存者偏誤池 ({len(us_tickers)} 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + {tw_zero['adj_close'].shape[1]} 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池)",
         "cagr": round(_cagr * 100.0, 2),
