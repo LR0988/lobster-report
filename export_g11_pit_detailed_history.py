@@ -2618,7 +2618,7 @@ def main():
 
     out_path = "frontend/src/data/g11_pit_yearly_history.json"
     output_data = {
-        "strategy_version": "G12-PIT Sovereign R26-GOLD (8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1爆量滯漲二階降級×0.82 + R25_P1防禦股急漲回歸×0.80 + R25_P2複利成長股波動凸性×1.06 + F1d防禦股峰值利潤率回歸×0.80 + F2c金融消費52W高點否決] × Strict Pruned GOLD_6[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決/純現金0%防守(無GLD/IEF/TBF/BIL)] + R14[PF-TD/CSH-DM1/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
+        "strategy_version": "G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1×0.82 + R25_P1×0.80 + R25_P2×1.06 + F1d×0.80 + F2c否決] × Strict Pruned 5大精選正交因子[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決] + R14[PF-TD/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
         "universe_total_count": int(len(us_tickers) + tw_zero["adj_close"].shape[1]),
         "universe_desc": f"{len(us_tickers) + tw_zero['adj_close'].shape[1]:,} 檔真實無生存者偏誤池 ({len(us_tickers)} 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + {tw_zero['adj_close'].shape[1]} 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池)",
         "cagr": round(_cagr * 100.0, 2),

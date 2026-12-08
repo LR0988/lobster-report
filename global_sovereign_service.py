@@ -1716,32 +1716,32 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 ms["g11_c6_dual_breakdown_shield_active"] = c6_active
                 ms["g9_deep_bear_v_thrust_active"] = v_thrust_active
                 ms["active_defense_module"] = (
-                    "G12-PIT Sovereign R26-GOLD (8/8 全閘門認證 5 大族群正交支柱 + Strict Pruned GOLD_6 + 外科六重護盾 PF-TD/C4/C6/C1/C2/C3) + "
-                    "GOLD_6 [純現金 0% 防守模式（不配置 GLD/IEF/TBF/BIL） + R21 VIX恐慌脆弱度 + R20多尺度背離 + R17盈餘營益雙加速 + 台股融資/美股同族跨海雙否決] + "
+                    "G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜8/8 全閘門認證 5 大族群正交支柱 + Strict Pruned 5大嚴選正交因子 + 外科六重護盾 PF-TD/C4/C6/C1/C2/C3) + "
+                    "5大嚴選正交因子 (原GOLD_6去避險資產) [純現金 0% 防守模式（不配置 GLD/IEF/TBF/BIL） + R21 VIX恐慌脆弱度 + R20多尺度背離 + R17盈餘營益雙加速 + 台股融資/美股同族跨海雙否決] + "
                     "CIE-1 盤中乾淨進場衛生鎖 + SEC-VOL1 內生下行波動雙盾"
                 )
 
                 cur_exp = int(ms.get("exposure_pct", 100))
                 if c6_active and cur_exp > 20:
                     ms["exposure_pct"] = 20
-                    ms["regime"] = f"🛡️ G12-PIT R26-GOLD 外科護盾 C6 觸發雙指數破線共振減震 (寬幅警戒區且 QQQ<60MA、SPY<20MA、科技落後 {rs_q_s*100:+.1f}% -> 曝險降至 20% 極度防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C6 觸發雙指數破線共振減震 (寬幅警戒區且 QQQ<60MA、SPY<20MA、科技落後 {rs_q_s*100:+.1f}% -> 曝險降至 20% 極度防守)"
                 elif c4_active and cur_exp > 45:
                     ms["exposure_pct"] = 45
-                    ms["regime"] = f"🛡️ G12-PIT R26-GOLD 外科護盾 C4 觸發利率急升×科技轉弱護盾 (US10Y 20D+{u10_c20:.2f}%、殖利率 {u10_now}%、QQQ年線乖離 {q_b500}% -> 曝險降至 45% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C4 觸發利率急升×科技轉弱護盾 (US10Y 20D+{u10_c20:.2f}%、殖利率 {u10_now}%、QQQ年線乖離 {q_b500}% -> 曝險降至 45% 防守)"
                 elif c3_active and cur_exp > 60:
                     ms["exposure_pct"] = 60
-                    ms["regime"] = f"🛡️ G12-PIT R26-GOLD 外科護盾 C3 觸發領頭羊全面倒貨減震 (Top5 負IO_20={top5_neg_io20}/5、負IO_5={top5_neg_io5}/5、均值 {top5_avg_io20:+.3f}<=-0.08 -> 曝險降至 60% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C3 觸發領頭羊全面倒貨減震 (Top5 負IO_20={top5_neg_io20}/5、負IO_5={top5_neg_io5}/5、均值 {top5_avg_io20:+.3f}<=-0.08 -> 曝險降至 60% 防守)"
                 elif c2_active and cur_exp > 65:
                     ms["exposure_pct"] = 65
-                    ms["regime"] = f"🛡️ G12-PIT R26-GOLD 外科護盾 C2 觸發科技破線落後減震 (QQQ<60MA 且落後 SPY {rs_q_s*100:+.1f}%、Top5 IO_20={top5_avg_io20:+.3f} -> 曝險降至 65% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C2 觸發科技破線落後減震 (QQQ<60MA 且落後 SPY {rs_q_s*100:+.1f}%、Top5 IO_20={top5_avg_io20:+.3f} -> 曝險降至 65% 防守)"
                 elif c1_active and cur_exp > 72:
                     ms["exposure_pct"] = 72
-                    ms["regime"] = f"🛡️ G12-PIT R26-GOLD 外科護盾 C1 觸發美債急升×期權莊家退場減震 (US10Y 20D+{u10_c20:.2f}%、Put/Call OI Z={p_z60:+.2f} -> 曝險降至 72% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C1 觸發美債急升×期權莊家退場減震 (US10Y 20D+{u10_c20:.2f}%、Put/Call OI Z={p_z60:+.2f} -> 曝險降至 72% 防守)"
                 elif v_thrust_active:
                     ms["exposure_pct"] = 82
-                    ms["regime"] = f"🚀 G12-PIT R26-GOLD 深熊極底部 V 轉先遣部隊點火 (寬幅 {c_br*100:.1f}%<30% 但 10D 寬幅強彈 +{br_d10*100:.1f}%、QQQ 站上 20MA 且 Top5 吸籌 {top5_avg_io20:+.3f} -> 先遣 82% 倉位精準抄底)"
+                    ms["regime"] = f"🚀 G12-PIT R26-CASH0 深熊極底部 V 轉先遣部隊點火 (寬幅 {c_br*100:.1f}%<30% 但 10D 寬幅強彈 +{br_d10*100:.1f}%、QQQ 站上 20MA 且 Top5 吸籌 {top5_avg_io20:+.3f} -> 先遣 82% 倉位精準抄底)"
                 elif c_br >= 0.50 and cur_exp == 100:
-                    ms["regime"] = f"全球共振多頭 (美台寬幅 {c_br*100:.1f}% >= 50%，QQQ 2年線乖離 {q_b500}% < 30% 估值健康 | {ms.get('options_regime_tag', '')} -> G12-PIT Sovereign R26-GOLD A/B雙梯隊霸主進攻)"
+                    ms["regime"] = f"全球共振多頭 (美台寬幅 {c_br*100:.1f}% >= 50%，QQQ 2年線乖離 {q_b500}% < 30% 估值健康 | {ms.get('options_regime_tag', '')} -> G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版) A/B雙梯隊霸主進攻)"
 
                 # 🌟 R14-P4 (PF-TD): 未破月線之高檔宏觀頂背離預警護盾 (40% < Exposure <= 65% 且 QQQ >= 20MA 尚未宣洩)
                 post_shield_exp = int(ms.get("exposure_pct", 100))
@@ -2328,8 +2328,8 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             },
             "gatekeeper_rules": [
                 "① 美股 S&P 500 歷史成分股精確 PIT 閘門 (965 檔含下市/併購股，現任 503/503 檔 100% 覆蓋、跨資料源拆股零偷看校正)：當下必須位於 S&P 500 官方成分股內 (`in_sp500_pit == True`) 且真實未調整歷史成交額 Top 100 才准買入；入選前與剔除後 100% 濾除",
-                "② 台股 779 檔 0050∪0051 (台灣 50 + 中型 100 純上市前 150 大) 2005–2026 逐日零遺漏 PIT：嚴格限定當日為 TWSE 正式上市 (`market_type IN ('上市', 'TWSE')`)，100% 排除上櫃 (TPEx) 與小型股 + GOLD_6 雙否決 (TW_MRG_VETO 融資暴增無吸籌 / TW_US_PEER_VETO 美股同族領跌)",
-                "③ R26-GOLD 5 大族群微結構正交支柱 × GOLD_6 精純濾網：防禦高營益回歸 (`F1d ×0.80`) + 金融消費 52W 高點否決 (`F2c >=98% Veto`) + 防禦急漲回歸 (`R25_P1 ×0.80`) + 複利好量買盤 (`R25_P2 ×1.06`) + Rank #2~#5 爆量滯漲二階降級 (`R26_P1 ×0.82`)，結合 GOLD_6 棟樑與二階三雄 (`R21_VF_DN ×0.90` + `R20_NMT_DN ×0.928` + `R17_EA_ME_B ×1.045`)",
+                "② 台股 779 檔 0050∪0051 (台灣 50 + 中型 100 純上市前 150 大) 2005–2026 逐日零遺漏 PIT：嚴格限定當日為 TWSE 正式上市 (`market_type IN ('上市', 'TWSE')`)，100% 排除上櫃 (TPEx) 與小型股 + 台股跨海雙否決 (TW_MRG_VETO 融資暴增無吸籌 / TW_US_PEER_VETO 美股同族領跌)",
+                "③ R26-CASH0 (純現金 0% 防守版) 5 大族群微結構正交支柱 × 5大嚴選正交因子 (原GOLD_6去避險資產)：防禦高營益回歸 (`F1d ×0.80`) + 金融消費 52W 高點否決 (`F2c >=98% Veto`) + 防禦急漲回歸 (`R25_P1 ×0.80`) + 複利好量買盤 (`R25_P2 ×1.06`) + Rank #2~#5 爆量滯漲二階降級 (`R26_P1 ×0.82`)，結合二階三雄 (`R21_VF_DN ×0.90` + `R20_NMT_DN ×0.928` + `R17_EA_ME_B ×1.045`)",
                 "④ 純 4 期最長任期上限 + 純粹連任保護帶 + 純現金 0% 防守模式（空頭降倉保留現金・不配置 GLD/IEF/TBF/BIL）：Rank 1~4 無條件連任，Rank 5 看 `IO_20 > 0`",
                 f"⑤ 凱利凸性動態權重 + Top-3 內部過熱降權轉移 (`Bias60>25% & Ret5>5%` 減碼 35% 轉移給同梯未過熱強股)：回測 2005–2026 CAGR {_cagr:.2f}%、{_mult:,.1f}倍、月MDD {_mm:.2f}%、日MDD {_dm:.2f}%、Calmar {_cal:.2f}、勝年 {_wy}"
             ],
@@ -2366,7 +2366,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
         _y2018 = scheme_a_yearly.get(2018, 0.0)
         _y2020 = scheme_a_yearly.get(2020, 0.0)
         _y2022 = scheme_a_yearly.get(2022, 0.0)
-        data["strategy_name"] = f"👑 全球高流動性主權泰坦 2.0 (G12-PIT Sovereign R26-GOLD・{_u_total:,}檔全成分零偷看 PIT [S&P 500 現任503/503] + 8/8全閘門5大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × GOLD_6 + R14正交防護・CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy})"
+        data["strategy_name"] = f"👑 全球高流動性主權泰坦 2.0 (G12-PIT Sovereign R26-CASH0 純現金 0% 防守版・{_u_total:,}檔全成分零偷看 PIT [S&P 500 現任503/503] + 8/8全閘門5大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × 5大嚴選正交因子 + R14正交防護・CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy})"
         if "kpi" not in data:
             data["kpi"] = {}
         data["kpi"]["scheme_a"] = {
@@ -2388,7 +2388,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
         }
         if "doe_config" in data:
             data["doe_config"]["intra_month_risk_shield"] = (
-                "【G12-PIT Sovereign R26-GOLD・8/8 全閘門脫護盾認證 5 大族群微結構正交支柱 × Strict Pruned GOLD_6 + R14 正交防護】"
+                "【G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版)・8/8 全閘門脫護盾認證 5 大族群微結構正交支柱 × Strict Pruned 5大嚴選正交因子 (原GOLD_6去避險資產) + R14 正交防護】"
                 "族群正交支柱 (F1d防禦高營益回歸×0.80 / F2c金融消費52W高點否決 / R25_P1防禦急漲回歸×0.80 / R25_P2複利好量買盤×1.06 / R26_P1爆量滯漲二階降級×0.82) + "
                 "美股 S&P 500 PIT 官方成分股 Top 100 + 台股 0050∪0051 純上市 PIT (TW_MRG_VETO 融資過熱排雷 + TW_US_PEER_VETO 美股同族領跌否決) + "
                 "Rank #2~#5 二階狙擊 (R21_VF_DN VIX恐慌脆弱度×0.90 + R20_NMT_DN 多尺度背離×0.928 + R17_EA_ME_B 財報雙加速×1.045 + SEC-VOL1 內生下行波動) + "
@@ -2396,7 +2396,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             )
             data["doe_config"]["winning_years_pct"] = round(float(_wy_n.split("/")[0]) / max(1.0, float(_wy_n.split("/")[1])) * 100.0, 1) if "/" in _wy_n else 0
 
-        # 同步更新歷年報酬率為 G12-PIT Sovereign R26-GOLD (2005~2026)
+        # 同步更新歷年報酬率為 G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・2005~2026)
         if "yearly_performance" in data and isinstance(data["yearly_performance"], list):
             data["yearly_performance"] = [row for row in data["yearly_performance"] if int(row.get("year", 0)) >= 2005]
             for row in data["yearly_performance"]:
@@ -2406,7 +2406,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     row["titan_return"] = scheme_a_yearly[yr]
 
         data["smart_entry_summary"] = {
-            "title": f"🏆 全球泰坦 2.0・G12-PIT Sovereign R26-GOLD ({_u_total:,}檔全成分 PIT・8/8 全閘門認證 5 大族群正交支柱 × GOLD_6)：CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy}",
+            "title": f"🏆 全球泰坦 2.0・G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・{_u_total:,}檔全成分 PIT・8/8 全閘門認證 5 大族群正交支柱 × 5大嚴選正交因子)：CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy}",
             "baseline_cagr": None,
             "smart_cagr": _cagr,
             "cagr_boost": None,
@@ -2420,8 +2420,8 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             "recent_8y_cagr": _G.get("recent_8y_cagr"),
             "rules": [
                 f"① 100% 根除生存者偏誤、補齊 503/503 現任 S&P 500 成分股與跨資料源拆股量能校正 ({_G.get('universe_desc', f'True PIT {_u_total:,} 檔母池')})；台股加掛 TW_MRG_VETO 與 TW_US_PEER_VETO。",
-                "② [R26-GOLD 5 大族群微結構正交支柱] F1d 防禦高營益均值回歸 (×0.80) + F2c 金融消費 52W 新高否決 (>=98% Veto) + R25_P1 非製藥電信防禦急漲回歸 (×0.80) + R25_P2 科技工業好量凸性買盤 (×1.06) + R26_P1 Rank #2~#5 爆量滯漲二階降級 (×0.82)。",
-                "③ [GOLD_6 二階狙擊三雄 + 純現金 0% 防守模式] Rank #2~#5 疊加 R21_VF_DN (×0.90)、R20_NMT_DN (×0.928)、R17_EA_ME_B (×1.045) 與 SEC-VOL1；防守端採純現金 0%（不配置 GLD/IEF/TBF/BIL）搭配 R14 [PF-TD / CIE-1]。",
+                "② [R26-CASH0 5 大族群微結構正交支柱] F1d 防禦高營益均值回歸 (×0.80) + F2c 金融消費 52W 新高否決 (>=98% Veto) + R25_P1 非製藥電信防禦急漲回歸 (×0.80) + R25_P2 科技工業好量凸性買盤 (×1.06) + R26_P1 Rank #2~#5 爆量滯漲二階降級 (×0.82)。",
+                "③ [5大嚴選正交因子 (原GOLD_6去避險資產) + 純現金 0% 防守模式] Rank #2~#5 疊加 R21_VF_DN (×0.90)、R20_NMT_DN (×0.928)、R17_EA_ME_B (×1.045) 與 SEC-VOL1；防守端採純現金 0%（不配置 GLD/IEF/TBF/BIL）搭配 R14 [PF-TD / CIE-1]。",
                 f"④ 全時期危機逆勢表現：2008海嘯 {_y2008:+.2f}%、2018貿易戰 {_y2018:+.2f}%、2020熔斷 {_y2020:+.2f}%、2022升息熊市 {_y2022:+.2f}%，22 年勝年 {_wy}、CAGR {_cagr:.2f}%、累積 {_mult:,.1f} 倍。"
             ]
         }

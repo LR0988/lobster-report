@@ -746,6 +746,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
   }, []);
 
   const macro = data?.macro_status || {};
+  const currentExposurePct = (macro.exposure_pct !== undefined && macro.exposure_pct !== null) ? Number(macro.exposure_pct) : 100;
   const currentPicks = data?.current_picks || [];
   const yearly = data?.yearly_performance || [];
   const shortTwDate = (data?.latest_tw_date || data?.latest_data_date || '2026-10-16').slice(5).replace('-', '/');
@@ -839,7 +840,9 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
     let nextTrancheBadge = '';
     let daysUntilNext = 0;
 
-    const trancheShareLabel = macro.exposure_pct === 50 ? '25%半倉防禦部位' : macro.exposure_pct === 70 ? '35%防禦部位' : '50%進攻部位';
+    const trancheShareLabel = currentExposurePct === 0
+      ? '0% 純現金防守'
+      : (currentExposurePct < 100 ? `${Math.round(currentExposurePct / 2)}% 防禦部位` : '50% 進攻部位');
     if (day < 22) {
       daysUntilNext = 22 - day;
       nextActionLabel = `${yr}-${String(mo).padStart(2, '0')}-22 盤後`;
@@ -1428,10 +1431,17 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
   // 一鍵將個人帳本對齊為當前全球泰坦 A+B 梯隊官方標準持倉
   const handleSyncToOfficialABTranches = async () => {
     const baseCap = totalNetAssetsTwd > 0 ? Math.round(totalNetAssetsTwd) : 2100000;
+    const formatTrancheSummary = (tr, fallbackLabel) => {
+      const picks = tr?.picks || [];
+      if (picks.length === 0) return '100% 純現金防守 (0% 股票)';
+      return picks.map((p) => `${p.ticker} (${p.tranche_weight_pct}%)`).join('、');
+    };
+    const summaryA = formatTrancheSummary(officialTrancheA, 'A 梯隊');
+    const summaryB = formatTrancheSummary(officialTrancheB, 'B 梯隊');
     if (!window.confirm(
-      `確定要依您目前的總資產規模 (NT$ ${baseCap.toLocaleString()})，一鍵將帳本對齊為「全球泰坦當前 A 梯隊 + B 梯隊官方標準持倉 (含 S3 雙層原油與裂解排雷閥門 + 凱利凸性權重)」嗎？\n\n` +
-      `・🅰️ A 梯隊 (50% 資金・2026-11-03 進場)：TXN (53.9%)、REGN (25.0%)、ADI (21.1%)\n` +
-      `・🅱️ B 梯隊 (50% 資金・2026-10-23 進場)：MRK (52.5%)、XOM (25.8%)、ACN (21.7%)\n\n` +
+      `確定要依您目前的總資產規模 (NT$ ${baseCap.toLocaleString()})，一鍵將帳本對齊為「全球泰坦當前 A 梯隊 + B 梯隊官方標準持倉 (純現金 0% 防守版)」嗎？\n\n` +
+      `・🅰️ A 梯隊 (${officialTrancheA?.entry_date || '1號進場'})：${summaryA}\n` +
+      `・🅱️ B 梯隊 (${officialTrancheB?.entry_date || '22號進場'})：${summaryB}\n\n` +
       `系統將自動生成對應之標準建倉流水帳並同步儲存！`
     )) {
       return;
@@ -2340,9 +2350,20 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         {/* 第一行：主標題、權威回測核心指標與帳本控制 */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, color: '#60A5FA', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              👑 全球主權泰坦 2.0 (G12-PIT Sovereign R26-GOLD：8/8 全閘門認證 5 大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × GOLD_6 × 純現金 0% 防守模式 [無 GLD/IEF/TBF/BIL] × R14[PF-TD/CIE-1/SEC-VOL1] × R13[P1/P2/P4])
+            <h3 style={{ margin: 0, color: '#60A5FA', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+              👑 全球主權泰坦 2.0 (G12-PIT Sovereign R26-CASH0：純現金 0% 防守版 [無 GLD/IEF/TBF/BIL]｜8/8 全閘門認證 5 大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × 5大嚴選正交因子 × R14[PF-TD/CIE-1/SEC-VOL1] × R13[P1/P2/P4])
             </h3>
+            <span style={{
+              fontSize: '0.75rem',
+              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(16, 185, 129, 0.2))',
+              border: '1px solid rgba(251, 191, 36, 0.6)',
+              color: '#FDE047',
+              padding: '0.2rem 0.65rem',
+              borderRadius: '5px',
+              fontWeight: 'bold'
+            }}>
+              💵 純現金 0% 防守版（空手 0%・不買 GLD/IEF/TBF/BIL）
+            </span>
             <span style={{
               fontSize: '0.75rem',
               background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(59, 130, 246, 0.25))',
@@ -2352,7 +2373,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               borderRadius: '5px',
               fontWeight: 'bold'
             }}>
-              1,746檔零偷看真實 PIT (965檔 S&amp;P 500官方入選日PIT[現任503/503 100%覆蓋・根除拆股成交額未來函數] + 781檔台灣0050∪0051純上市 + 8/8 全閘門認證 R26-GOLD 5 大族群正交支柱 × GOLD_6 + 純現金0%防守 + R14正交防護 + R13[P1/P2/P4]) 2005–2026 (22年零遺漏) 回測 <strong style={{ color: '#FDE047' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍 (CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}%)</strong> ｜ 月MDD <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%</strong> (日MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%) ｜ Calmar <strong style={{ color: '#38BDF8' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}</strong> ｜ Sharpe <strong style={{ color: '#67E8F9' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}</strong> ｜ Sortino <strong style={{ color: '#67E8F9' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}</strong> ｜ G1(05-15) <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.g1_cagr || 28.59}%</strong> / G2(16-26) <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.g2_cagr || 58.35}%</strong> ｜ 勝年 <strong style={{ color: '#FCD34D' }}>{(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</strong>
+              1,746檔零偷看真實 PIT (965檔 S&amp;P 500官方入選日PIT[現任503/503 100%覆蓋・根除拆股成交額未來函數] + 781檔台灣0050∪0051純上市 + 8/8 全閘門認證 R26-CASH0 5 大族群正交支柱 × 5大嚴選正交因子 + 純現金0%防守 + R14正交防護 + R13[P1/P2/P4]) 2005–2026 (22年零遺漏) 回測 <strong style={{ color: '#FDE047' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍 (CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}%)</strong> ｜ 月MDD <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%</strong> (日MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%) ｜ Calmar <strong style={{ color: '#38BDF8' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}</strong> ｜ Sharpe <strong style={{ color: '#67E8F9' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}</strong> ｜ Sortino <strong style={{ color: '#67E8F9' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}</strong> ｜ G1(05-15) <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.g1_cagr || 28.59}%</strong> / G2(16-26) <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.g2_cagr || 58.35}%</strong> ｜ 勝年 <strong style={{ color: '#FCD34D' }}>{(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</strong>
             </span>
             <button
               type="button"
@@ -2488,12 +2509,14 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
           </div>
 
           <div style={{ background: 'rgba(0,0,0,0.32)', padding: '0.6rem 0.8rem', borderRadius: '6px', borderLeft: '3px solid #6366F1' }}>
-            <div style={{ fontSize: '0.72rem', color: '#94A3B8', marginBottom: '0.15rem' }}>📊 雙梯隊股票市值 (目標 {macro.exposure_pct || 100}%)</div>
+            <div style={{ fontSize: '0.72rem', color: '#94A3B8', marginBottom: '0.15rem' }}>
+              📊 雙梯隊股票市值 (目標 {currentExposurePct}%{currentExposurePct === 0 ? '・純現金防守' : ''})
+            </div>
             <div style={{ fontSize: '1.22rem', fontWeight: 'bold', color: '#A5B4FC', fontFamily: 'monospace' }}>
               NT$ {Math.round(totalStockMarketValTwd).toLocaleString()}
             </div>
             <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.18rem' }}>
-              目前佔比: {totalNetAssetsTwd > 0 ? ((totalStockMarketValTwd / totalNetAssetsTwd) * 100).toFixed(1) : 0}% (目標 NT$ {Math.round(totalNetAssetsTwd * ((macro.exposure_pct || 100) / 100.0)).toLocaleString()})
+              目前佔比: {totalNetAssetsTwd > 0 ? ((totalStockMarketValTwd / totalNetAssetsTwd) * 100).toFixed(1) : 0}% (目標 NT$ {Math.round(totalNetAssetsTwd * (currentExposurePct / 100.0)).toLocaleString()})
             </div>
           </div>
 
@@ -2579,19 +2602,23 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
             {/* 宏觀與模組 C 2.0 狀態徽章 */}
             <span style={{
               fontSize: '0.75rem',
-              color: macro.macro_bias_gate_active ? '#FDE68A' : '#A7F3D0',
-              background: macro.macro_bias_gate_active ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.1)',
-              border: macro.macro_bias_gate_active ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(16, 185, 129, 0.3)',
+              color: currentExposurePct === 0 ? '#FCA5A5' : ((macro.macro_bias_gate_active || currentExposurePct < 100) ? '#FDE68A' : '#A7F3D0'),
+              background: currentExposurePct === 0 ? 'rgba(239, 68, 68, 0.16)' : ((macro.macro_bias_gate_active || currentExposurePct < 100) ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.1)'),
+              border: currentExposurePct === 0 ? '1px solid rgba(239, 68, 68, 0.45)' : ((macro.macro_bias_gate_active || currentExposurePct < 100) ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(16, 185, 129, 0.3)'),
               padding: '0.25rem 0.65rem',
               borderRadius: '5px'
             }}>
-              {macro.macro_bias_gate_active ? (
+              {currentExposurePct === 0 ? (
                 <span>
-                  🛡️ <strong>模組 C 2.0 啟動 50% 半倉防守</strong> (QQQ乖離 {macro.qqq_bias500}% &ge; 30% × 10Y美債 {macro.us10y}% &ge; 3.5%)
+                  🛑 <strong>全球空頭純現金防守</strong>：全球寬幅 {macro.global_breadth_pct ?? 0}% ｜ QQQ乖離 <strong>{macro.qqq_bias500 ?? 0}%</strong> × 10Y美債 {macro.us10y ?? 0}% ➔ <strong>0% 股票 / 100% 純現金防守 (無 GLD/IEF/TBF/BIL)</strong>
+                </span>
+              ) : currentExposurePct < 100 ? (
+                <span>
+                  🛡️ <strong>動態護盾防守 ({currentExposurePct}% 股票)</strong>：全球寬幅 {macro.global_breadth_pct ?? 0}% ｜ QQQ乖離 <strong>{macro.qqq_bias500 ?? 0}%</strong> × 10Y美債 {macro.us10y ?? 0}% ➔ <strong>{currentExposurePct}% 股票 / {100 - currentExposurePct}% 純現金防守</strong>
                 </span>
               ) : (
                 <span>
-                  🌍 <strong>宏觀與模組 C 2.0</strong>：全球寬幅 {macro.global_breadth_pct || 67.5}% ｜ QQQ乖離 <strong>{macro.qqq_bias500 || 19.65}%</strong> (&lt;30% 未過熱) × 10Y美債 {macro.us10y || 4.99}% ➔ <strong>{macro.exposure_pct || 100}% 滿倉進攻</strong>
+                  🌍 <strong>宏觀與模組 C 2.0</strong>：全球寬幅 {macro.global_breadth_pct ?? 67.5}% ｜ QQQ乖離 <strong>{macro.qqq_bias500 ?? 19.65}%</strong> (&lt;30% 未過熱) × 10Y美債 {macro.us10y ?? 4.99}% ➔ <strong>100% 滿倉進攻</strong>
                 </span>
               )}
             </span>
@@ -2669,7 +2696,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
           </div>
         </div>
 
-        {/* 底部：四大實戰核心紀律精簡條 (G12-PIT Sovereign R26-GOLD 引擎) */}
+        {/* 底部：四大實戰核心紀律精簡條 (G12-PIT Sovereign R26-CASH0 引擎) */}
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
@@ -2682,13 +2709,13 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
           border: '1px solid rgba(255, 255, 255, 0.06)'
         }}>
           <div>
-            <strong style={{ color: '#38BDF8' }}>① 三冠王信念權重 + M5 真龍頭 4% 解鎖</strong>：依王牌領先度、良性半方差 (+5%) 與三冠王條件動態配賦 <strong style={{ color: '#FDE047' }}>45%~65% 王牌權重</strong>（當前 A隊 LLY 57.7%/TXN 18.7%/ADI 16.6% [93.0%曝險]、B隊 MRK 52.4%/LLY 22.6%/TXN 25.0% [100.0%曝險]），一般股設 12% 漂移帶、真龍頭解鎖至 4%。
+            <strong style={{ color: '#38BDF8' }}>① 三冠王信念權重 + M5 真龍頭 4% 解鎖</strong>：依王牌領先度、良性半方差 (+5%) 與三冠王條件動態配賦 <strong style={{ color: '#FDE047' }}>45%~65% 王牌權重</strong>（當前 A隊 {(officialTrancheA?.picks || []).length > 0 ? (officialTrancheA.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}、B隊 {(officialTrancheB?.picks || []).length > 0 ? (officialTrancheB.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}），一般股設 12% 漂移帶、真龍頭解鎖至 4%。
           </div>
           <div>
-            <strong style={{ color: '#A78BFA' }}>② 真實 S&amp;P 500 PIT (現任 503/503) × 台灣 0050∪0051 + R26-GOLD 五大族群正交支柱</strong>：美股鎖定 <strong>S&amp;P 500 歷史成交額 Top 100</strong>，台股雙否決 <strong>TW_MRG_VETO / TW_US_PEER_VETO</strong>；疊加 <strong>F1d 防禦高營益回歸 (×0.80)</strong>、<strong>F2c 金融消費 52W 高點否決</strong>、<strong>R25_P1 防禦急漲回歸 (×0.80)</strong> 與 <strong>R25_P2 複利好量買盤 (×1.06)</strong>。
+            <strong style={{ color: '#A78BFA' }}>② 真實 S&amp;P 500 PIT (現任 503/503) × 台灣 0050∪0051 + R26-CASH0 五大族群正交支柱</strong>：美股鎖定 <strong>S&amp;P 500 歷史成交額 Top 100</strong>，台股雙否決 <strong>TW_MRG_VETO / TW_US_PEER_VETO</strong>；疊加 <strong>F1d 防禦高營益回歸 (×0.80)</strong>、<strong>F2c 金融消費 52W 高點否決</strong>、<strong>R25_P1 防禦急漲回歸 (×0.80)</strong> 與 <strong>R25_P2 複利好量買盤 (×1.06)</strong>。
           </div>
           <div>
-            <strong style={{ color: '#34D399' }}>③ R26_P1 爆量滯漲二階降級 (×0.82) × GOLD_6 三雄 × SEC-VOL1 × 主帥扶正 (M1)</strong>：Rank #2~#5 疊加 <strong>R26_P1 (VS&ge;1.28 &amp; IO20&le;1.5% ➔ ×0.82)</strong>、<strong>R21_VF_DN (×0.90)</strong>、<strong>R20_NMT_DN (×0.928)</strong>、<strong>R17_EA_ME_B (×1.045)</strong> 與內生 <strong>SEC-VOL1</strong>，維持純 4 期任期上限。
+            <strong style={{ color: '#34D399' }}>③ R26_P1 爆量滯漲二階降級 (×0.82) × 嚴選正交二階三雄 × SEC-VOL1 × 主帥扶正 (M1)</strong>：Rank #2~#5 疊加 <strong>R26_P1 (VS&ge;1.28 &amp; IO20&le;1.5% ➔ ×0.82)</strong>、<strong>R21_VF_DN (×0.90)</strong>、<strong>R20_NMT_DN (×0.928)</strong>、<strong>R17_EA_ME_B (×1.045)</strong> 與內生 <strong>SEC-VOL1</strong>，維持純 4 期任期上限。
           </div>
           <div>
             <strong style={{ color: '#FBBF24' }}>④ 純現金 0% 防守模式 (空頭留現金・無 GLD/IEF/TBF/BIL) × R14 正交防護 (PF-TD / CIE-1) × R13[P1/P2/P4]</strong>：空頭降倉直接保留 0% 純現金、無避險 ETF 換匯與滑價負擔，1,746 檔全成分零偷看 22 年實證 <strong style={{ color: '#34D399' }}>CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}% ({Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍)・月 MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%・日 MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%・Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}・Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}・Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}・勝年 {(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</strong>！
@@ -2718,14 +2745,14 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               </div>
               <span style={{
                 fontSize: '0.75rem',
-                background: 'rgba(16, 185, 129, 0.18)',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
-                color: '#6EE7B7',
+                background: currentExposurePct === 0 ? 'rgba(239, 68, 68, 0.18)' : (currentExposurePct < 100 ? 'rgba(245, 158, 11, 0.18)' : 'rgba(16, 185, 129, 0.18)'),
+                border: currentExposurePct === 0 ? '1px solid rgba(239, 68, 68, 0.5)' : (currentExposurePct < 100 ? '1px solid rgba(245, 158, 11, 0.5)' : '1px solid rgba(16, 185, 129, 0.5)'),
+                color: currentExposurePct === 0 ? '#FCA5A5' : (currentExposurePct < 100 ? '#FDE68A' : '#6EE7B7'),
                 padding: '0.25rem 0.65rem',
                 borderRadius: '6px',
                 fontWeight: 'bold'
               }}>
-                📌 當前總曝險 100% 原因：全球市場寬幅 63.3% (&ge;50% 多頭區) 且 QQQ 乖離 19.7% (&lt;30% 未過熱) ➔ 雙隊 100% 滿倉進攻
+                {currentExposurePct === 0 ? '🛑' : (currentExposurePct < 100 ? '🛡️' : '📌')} 當前總曝險 {currentExposurePct}% 原因：{macro.regime || (currentExposurePct === 0 ? `全球市場寬幅 ${macro.global_breadth_pct ?? 0}% (<30% 空頭警戒區) ➔ 0% 股票 / 100% 純現金防守 (無 GLD/IEF/TBF/BIL)` : `全球市場寬幅 ${macro.global_breadth_pct ?? 0}% ➔ ${currentExposurePct}% 曝險`)}
               </span>
             </div>
 
@@ -2758,18 +2785,23 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                   </div>
 
                   {/* A隊曝險原因條 */}
-                  <div style={{
-                    fontSize: '0.73rem',
-                    color: '#A7F3D0',
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
-                    borderRadius: '5px',
-                    padding: '0.32rem 0.6rem',
-                    marginBottom: '0.6rem',
-                    fontWeight: 'bold'
-                  }}>
-                    📌 曝險 {officialTrancheA.exposure_pct}% 原因：{officialTrancheA.defense_reason || '全球寬幅 63.3% (≥50% 多頭標準) 且無過熱警訊 ➔ 100% 滿倉進攻'}
-                  </div>
+                  {(() => {
+                    const expA = Number(officialTrancheA.exposure_pct ?? 100);
+                    return (
+                      <div style={{
+                        fontSize: '0.73rem',
+                        color: expA === 0 ? '#FCA5A5' : (expA < 100 ? '#FDE68A' : '#A7F3D0'),
+                        background: expA === 0 ? 'rgba(239, 68, 68, 0.14)' : (expA < 100 ? 'rgba(245, 158, 11, 0.14)' : 'rgba(16, 185, 129, 0.12)'),
+                        border: expA === 0 ? '1px solid rgba(239, 68, 68, 0.45)' : (expA < 100 ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid rgba(16, 185, 129, 0.35)'),
+                        borderRadius: '5px',
+                        padding: '0.32rem 0.6rem',
+                        marginBottom: '0.6rem',
+                        fontWeight: 'bold'
+                      }}>
+                        {expA === 0 ? '🛑' : (expA < 100 ? '🛡️' : '📌')} 曝險 {expA}% 原因：{officialTrancheA.defense_reason || (expA === 0 ? '100% 空倉保留純現金防守 (0%・無 GLD/IEF/TBF/BIL)' : `動態曝險 ${expA}%`)}
+                      </div>
+                    );
+                  })()}
 
                   <table className="custom-table" style={{ width: '100%', fontSize: '0.79rem' }}>
                     <thead>
@@ -2869,18 +2901,23 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                   </div>
 
                   {/* B隊曝險原因條 */}
-                  <div style={{
-                    fontSize: '0.73rem',
-                    color: '#A7F3D0',
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    border: '1px solid rgba(16, 185, 129, 0.35)',
-                    borderRadius: '5px',
-                    padding: '0.32rem 0.6rem',
-                    marginBottom: '0.6rem',
-                    fontWeight: 'bold'
-                  }}>
-                    📌 曝險 {officialTrancheB.exposure_pct}% 原因：{officialTrancheB.defense_reason || '全球寬幅 57.0% (≥50% 多頭標準) 且無過熱警訊 ➔ 100% 滿倉進攻'}
-                  </div>
+                  {(() => {
+                    const expB = Number(officialTrancheB.exposure_pct ?? 100);
+                    return (
+                      <div style={{
+                        fontSize: '0.73rem',
+                        color: expB === 0 ? '#FCA5A5' : (expB < 100 ? '#FDE68A' : '#A7F3D0'),
+                        background: expB === 0 ? 'rgba(239, 68, 68, 0.14)' : (expB < 100 ? 'rgba(245, 158, 11, 0.14)' : 'rgba(16, 185, 129, 0.12)'),
+                        border: expB === 0 ? '1px solid rgba(239, 68, 68, 0.45)' : (expB < 100 ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid rgba(16, 185, 129, 0.35)'),
+                        borderRadius: '5px',
+                        padding: '0.32rem 0.6rem',
+                        marginBottom: '0.6rem',
+                        fontWeight: 'bold'
+                      }}>
+                        {expB === 0 ? '🛑' : (expB < 100 ? '🛡️' : '📌')} 曝險 {expB}% 原因：{officialTrancheB.defense_reason || (expB === 0 ? '100% 空倉保留純現金防守 (0%・無 GLD/IEF/TBF/BIL)' : `動態曝險 ${expB}%`)}
+                      </div>
+                    );
+                  })()}
 
                   <table className="custom-table" style={{ width: '100%', fontSize: '0.79rem' }}>
                     <thead>
@@ -3073,7 +3110,9 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                   teamId: 'A',
                   visible: dashboardStationView === 'all' || dashboardStationView === 'titan_a',
                   title: '🅰️ A隊 跟單建議（1號調倉・預算 50%）',
-                  subtitle: `目標：TXN 53.9% / REGN 25.0% / ADI 21.1%（S3雙層能源排雷・凱利凸性權重）`,
+                  subtitle: (officialTrancheA?.picks || []).length > 0
+                    ? `目標：${(officialTrancheA.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join(' / ')}（動態凱利凸性權重）`
+                    : '目標：0% 股票 / 100% 純現金防守（0%・不配置 GLD/IEF/TBF/BIL）',
                   accentColor: '#38BDF8',
                   bgTint: 'rgba(14, 165, 233, 0.06)',
                   rows: separatedTrancheSuggestions.trancheASuggestions
@@ -3082,7 +3121,9 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                   teamId: 'B',
                   visible: dashboardStationView === 'all' || dashboardStationView === 'titan_b',
                   title: '🅱️ B隊 跟單建議（22號調倉・預算 50%）',
-                  subtitle: `目標：MRK 52.5% / XOM 25.8% / ACN 21.7%（S1排雷已剔除純煉油股・凱利凸性權重）`,
+                  subtitle: (officialTrancheB?.picks || []).length > 0
+                    ? `目標：${(officialTrancheB.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join(' / ')}（動態凱利凸性權重）`
+                    : '目標：0% 股票 / 100% 純現金防守（0%・不配置 GLD/IEF/TBF/BIL）',
                   accentColor: '#C084FC',
                   bgTint: 'rgba(168, 85, 247, 0.06)',
                   rows: separatedTrancheSuggestions.trancheBSuggestions
@@ -3119,7 +3160,13 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                       </tr>
                     </thead>
                     <tbody>
-                      {sec.rows.map((sugg) => {
+                      {sec.rows.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} style={{ textAlign: 'center', padding: '0.85rem 0.6rem', color: '#FDE047', fontWeight: 'bold', background: 'rgba(234, 179, 8, 0.08)' }}>
+                            💵 本期 0% 股票曝險 — 資金 100% 保留純現金防守（0%・不配置 GLD/IEF/TBF/BIL），目前無須買進任何股票
+                          </td>
+                        </tr>
+                      ) : sec.rows.map((sugg) => {
                         const rowVal = getRowValues(sugg);
                         const isUsd = sugg.currency === 'USD';
                         return (
@@ -4008,7 +4055,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                         borderRadius: '4px',
                         fontWeight: 'bold'
                       }}>
-                        R26-GOLD 5大族群支柱 × GOLD_6 (純現金 0% 防守) ｜ CAGR +{pitHistoryObj.cagr || 42.51}% ｜ {Number(pitHistoryObj.mult || 2313.9).toLocaleString()}倍 ｜ Calmar {Number(pitHistoryObj.calmar || 1.68).toFixed(2)} ｜ Sharpe {Number(pitHistoryObj.sharpe || 1.34).toFixed(2)} ｜ Sortino {Number(pitHistoryObj.sortino || 2.06).toFixed(2)} ｜ 勝年 {pitHistoryObj.winning_years || '19/22 (86.4%)'} ｜ 1,746檔零偷看真實回測 (現任503/503 S&amp;P 500 100%覆蓋・根除拆股未來函數)
+                        R26-CASH0 純現金 0% 防守版 (5大族群支柱 × 0%空手現金・無GLD/IEF/TBF/BIL) ｜ CAGR +{pitHistoryObj.cagr || 42.51}% ｜ {Number(pitHistoryObj.mult || 2313.9).toLocaleString()}倍 ｜ Calmar {Number(pitHistoryObj.calmar || 1.68).toFixed(2)} ｜ Sharpe {Number(pitHistoryObj.sharpe || 1.34).toFixed(2)} ｜ Sortino {Number(pitHistoryObj.sortino || 2.06).toFixed(2)} ｜ 勝年 {pitHistoryObj.winning_years || '19/22 (86.4%)'} ｜ 1,746檔零偷看真實回測 (現任503/503 S&amp;P 500 100%覆蓋・根除拆股未來函數)
                       </span>
                     </h4>
                     <p style={{ margin: '0.22rem 0 0 0', color: '#CBD5E1', fontSize: '0.76rem' }}>
@@ -4274,7 +4321,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                                 <div style={{ fontWeight: 'bold', color: accentColor, marginBottom: '0.25rem' }}>
                                   {teamBadge} — {ymStr}
                                 </div>
-                                <div>⏳ 尚未到達當月 22 號調倉日（目前續抱上期 10/22 B隊持倉：MRK / ACN / XOM）</div>
+                                <div>⏳ 尚未到達當月定期調倉日（沿用上一期該梯隊狀態）</div>
                               </div>
                             );
                           }
@@ -4807,7 +4854,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                 <span style={{ fontSize: '1.25rem' }}>👑</span>
                 <span style={{ fontSize: '1.0rem', fontWeight: 'bold', color: '#FDE047', letterSpacing: '0.3px' }}>
-                  全球主權泰坦 2.0・G12-PIT Sovereign R26-GOLD（1,744檔零偷看真實PIT[現任503/503 S&amp;P 500] × 8/8全閘門 5大族群正交支柱[F1d/F2c/R25_P1/R25_P2/R26_P1] × GOLD_6 × R14[PF-TD/CSH-DM1/CIE-1/SEC-VOL1]）完整架構說明
+                  全球主權泰坦 2.0・G12-PIT Sovereign R26-CASH0（純現金 0% 防守版・1,746檔零偷看真實PIT[現任503/503 S&amp;P 500] × 8/8全閘門 5大族群正交支柱[F1d/F2c/R25_P1/R25_P2/R26_P1] × 嚴選正交因子 × R14[PF-TD/CIE-1/SEC-VOL1]）完整架構說明
                 </span>
               </div>
               <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
@@ -4835,10 +4882,10 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               marginBottom: '1rem'
             }}>
               <div>
-                <strong>Stage-1 主排序 (R26-GOLD 族群正交支柱 + GOLD_6)</strong> = <strong>S<sub>G5</sub></strong> × <strong>F1d防禦高營益(0.80)</strong> × <strong>R25_P1防禦急漲(0.80)</strong> × <strong>R25_P2複利好量(1.06)</strong> × <strong>F2c金融消費52W高點否決</strong> × <strong>Coiled/Mega/爆量/VCP</strong> + <strong>TW雙否決</strong>
+                <strong>Stage-1 主排序 (R26-CASH0 純現金 0% 防守版・族群正交支柱 + 台股雙否決)</strong> = <strong>S<sub>G5</sub></strong> × <strong>F1d防禦高營益(0.80)</strong> × <strong>R25_P1防禦急漲(0.80)</strong> × <strong>R25_P2複利好量(1.06)</strong> × <strong>F2c金融消費52W高點否決</strong> × <strong>Coiled/Mega/爆量/VCP</strong> + <strong>TW雙否決</strong>
               </div>
               <div style={{ color: '#A5F3FC', marginTop: '0.25rem', fontSize: '0.8rem' }}>
-                <strong>Stage-2 凱利凸性 × R26_P1爆量滯漲二階降級 × GOLD_6三雄</strong> = <strong>Kelly-Convex (45%~65%) × R26_P1_VS128_IO15(0.82) × R21_VF_DN(0.90) × R20_NMT_DN(0.928) × R17_EA_ME_B(1.045) × SEC-VOL1</strong>；<strong>純4期上限・Rank 1~4連任/Rank 5看 IO<sub>20</sub>&gt;0</strong>
+                <strong>Stage-2 凱利凸性 × R26_P1爆量滯漲二階降級 × 嚴選正交二階三雄</strong> = <strong>Kelly-Convex (45%~65%) × R26_P1_VS128_IO15(0.82) × R21_VF_DN(0.90) × R20_NMT_DN(0.928) × R17_EA_ME_B(1.045) × SEC-VOL1</strong>；<strong>純4期上限・Rank 1~4連任/Rank 5看 IO<sub>20</sub>&gt;0</strong>
               </div>
             </div>
 
@@ -4912,13 +4959,13 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               {/* 模組 6 */}
               <div style={{ background: 'rgba(255,255,255,0.035)', padding: '0.75rem 0.9rem', borderRadius: '7px', border: '1px solid rgba(103, 232, 249, 0.3)' }}>
                 <div style={{ color: '#67E8F9', fontWeight: 'bold', marginBottom: '0.3rem', fontSize: '0.8rem' }}>
-                  ⑥ R26-GOLD 五大族群正交支柱 × GOLD_6 × 純現金 0% 防守模式
+                  ⑥ R26-CASH0 五大族群正交支柱 × 嚴選正交二階三雄 × 純現金 0% 防守模式
                 </div>
                 <div style={{ fontFamily: 'monospace', color: '#A5F3FC', marginBottom: '0.25rem', background: 'rgba(0,0,0,0.35)', padding: '0.25rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem' }}>
                   F1d(×0.80) ｜ F2c(Veto) ｜ R25_P1(×0.80) ｜ R25_P2(×1.06) ｜ R26_P1(×0.82)
                 </div>
                 <div style={{ color: '#CBD5E1', fontSize: '0.72rem', lineHeight: '1.45' }}>
-                  • <strong>8/8 嚴苛脫護盾閘門認證</strong>：依四大族群異質結構精準對症下藥（防禦股峰值利潤與急漲回歸、金融/消費 52W 新高排雷、科技工業好量凸性加權、Rank #2~#5 爆量滯漲二階降級），結合 GOLD_6 三雄與 <strong>純現金 0% 防守（無 GLD/IEF/TBF/BIL）</strong>，2008 逆勢 <strong>+8.16%</strong>、CAGR 達 <strong>42.51% (2,313.9x)</strong>！
+                  • <strong>8/8 嚴苛脫護盾閘門認證</strong>：依四大族群異質結構精準對症下藥（防禦股峰值利潤與急漲回歸、金融/消費 52W 新高排雷、科技工業好量凸性加權、Rank #2~#5 爆量滯漲二階降級），結合二階三雄與 <strong>純現金 0% 防守（無 GLD/IEF/TBF/BIL）</strong>，2008 逆勢 <strong>+8.16%</strong>、CAGR 達 <strong>42.51% (2,313.9x)</strong>！
                 </div>
               </div>
             </div>
@@ -4932,7 +4979,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               marginBottom: '1.1rem'
             }}>
               <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#FDE047', marginBottom: '0.6rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span>🚀</span> 全球主權泰坦 2.0 世代量化演進全紀錄（2005–2026，R26-GOLD 純現金 0% 防守版 CAGR 42.51%・Calmar 1.68・8/8 閘門全過）
+                <span>🚀</span> 全球主權泰坦 2.0 世代量化演進全紀錄（2005–2026，R26-CASH0 純現金 0% 防守版 CAGR 42.51%・Calmar 1.68・8/8 閘門全過）
               </div>
               <div style={{ overflowX: 'auto' }}>
                 <table className="custom-table" style={{ width: '100%', fontSize: '0.76rem' }}>
@@ -5105,7 +5152,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                       <td style={{ textAlign: 'center', fontFamily: 'monospace' }}>20/22 (90.9%)</td>
                     </tr>
                     <tr>
-                      <td><strong>Gen 12-GOLD6 Strict-Pruned (上一代嚴格 PIT 基準・2005–2026 1,744檔) - Gate 8 認證 GOLD_6 [R21_VF_DN + R20_NMT_DN + R17_EA_ME_B + TW雙否決 + SOV3_CASH] × 拔除3負包袱 + R14正交防護</strong></td>
+                      <td><strong>Gen 12-GOLD6 Strict-Pruned (上一代含 SOV3_CASH 避險基準・2005–2026 1,744檔) - Gate 8 認證 GOLD_6 [R21_VF_DN + R20_NMT_DN + R17_EA_ME_B + TW雙否決 + SOV3_CASH] × 拔除3負包袱 + R14正交防護</strong></td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>39.98%</td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>1,527.7x</td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>-23.78%</td>
@@ -5116,7 +5163,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                       <td style={{ textAlign: 'center', fontFamily: 'monospace' }}>21/22 (95.5%)</td>
                     </tr>
                     <tr style={{ background: 'rgba(245, 158, 11, 0.22)', borderLeft: '3px solid #F59E0B' }}>
-                      <td><strong style={{ color: '#FDE047' }}>🏆 Gen 12-R26-GOLD Champion (G12-PIT Sovereign R26-GOLD 現行線上純現金 0% 實盤版・2005–2026 1,746檔：965檔 S&amp;P 500[現任503/503全覆蓋] + 781檔台灣 0050∪0051 純上市) - 8/8 全閘門認證 5 大族群微結構正交支柱 [F1d防禦高營益×0.80 + F2c金融消費52W高點否決 + R25_P1防禦急漲×0.80 + R25_P2複利好量×1.06 + R26_P1爆量滯漲二階降級×0.82] × GOLD_6 + 純現金0%防守(無GLD/IEF/TBF/BIL) + R14正交防護</strong></td>
+                      <td><strong style={{ color: '#FDE047' }}>🏆 Gen 12-R26-CASH0 Champion (G12-PIT Sovereign R26-CASH0 現行線上純現金 0% 實盤版・2005–2026 1,746檔：965檔 S&amp;P 500[現任503/503全覆蓋] + 781檔台灣 0050∪0051 純上市) - 8/8 全閘門認證 5 大族群微結構正交支柱 [F1d防禦高營益×0.80 + F2c金融消費52W高點否決 + R25_P1防禦急漲×0.80 + R25_P2複利好量×1.06 + R26_P1爆量滯漲二階降級×0.82] × 嚴選正交因子 + 純現金0%防守(無GLD/IEF/TBF/BIL) + R14正交防護</strong></td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}%</td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}x</td>
                       <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#34D399', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%</td>
@@ -5264,7 +5311,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               padding: '0.85rem 1rem'
             }}>
               <div style={{ fontSize: '0.84rem', fontWeight: 'bold', color: '#34D399', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <span>📅 2005–2026（22年零遺漏・1,746檔全成分零偷看純現金 0% 版）G12-PIT Sovereign R26-GOLD (965檔 S&amp;P 500[現任503/503全覆蓋] + 781檔台灣0050∪0051純上市 PIT) 逐年績效與主力持股速覽（2008海嘯逆勢正報酬 +8.16%、2018貿易戰 +100.52%、2020熔斷 +79.19%、2022升息熊市僅 -1.87% 強韌防禦；全歷史勝年 19/22 [86.4%]！）</span>
+                <span>📅 2005–2026（22年零遺漏・1,746檔全成分零偷看純現金 0% 版）G12-PIT Sovereign R26-CASH0 (965檔 S&amp;P 500[現任503/503全覆蓋] + 781檔台灣0050∪0051純上市 PIT) 逐年績效與主力持股速覽（2008海嘯逆勢正報酬 +8.16%、2018貿易戰 +100.52%、2020熔斷 +79.19%、2022升息熊市僅 -1.87% 強韌防禦；全歷史勝年 19/22 [86.4%]！）</span>
                 <span style={{ fontSize: '0.72rem', color: '#FDE047', fontFamily: 'monospace' }}>
                   CAGR +{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}% ｜ {Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍 ｜ 月MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}% ｜ 日MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}% ｜ Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)} ｜ Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)} ｜ Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}
                 </span>

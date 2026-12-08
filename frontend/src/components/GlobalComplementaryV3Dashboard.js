@@ -1429,23 +1429,43 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               );
             })}
             {showBilRow && bilPct > 0.1 && (
-              <tr style={{ background: 'rgba(245,158,11,0.08)' }}>
-                <td>🛡️</td>
-                <td>
-                  <strong style={{ color: '#FBBF24' }}>BIL (美國短期國庫券)</strong>
-                  <div style={{ fontSize: '0.71rem', color: '#CBD5E1' }}>
-                    dd252 動態護盾避險水位（實股曝險 {fmtNum(shieldStatus.exposure_pct, 1)}% ｜ dd252 {fmtNum(shieldStatus.dd252_pct, 2)}% ｜ sv10 {fmtNum(shieldStatus.sv10_pct, 2)}%）
-                  </div>
-                </td>
-                <td style={{ fontSize: '0.74rem', color: '#FDE047' }}>US ・ Cash/T-Bill</td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#FBBF24', fontSize: '0.9rem' }}>
-                  {fmtNum(bilPct, 2)}%
-                </td>
-                <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#94A3B8' }}>0.00%</td>
-                <td colSpan={6} style={{ fontSize: '0.74rem', color: '#FDE047' }}>
-                  🛡️ 護盾啟用自動停泊 BIL 領息抗震；待波動/回撤收斂後自動還原至 100% 股票倉位
-                </td>
-              </tr>
+              bilReserveMode === 'twd_cash' ? (
+                <tr style={{ background: 'rgba(245,158,11,0.08)' }}>
+                  <td>💵</td>
+                  <td>
+                    <strong style={{ color: '#FDE047' }}>純現金防守 (0%・無 BIL/GLD)</strong>
+                    <div style={{ fontSize: '0.71rem', color: '#CBD5E1' }}>
+                      dd252 動態護盾避險水位（實股曝險 {fmtNum(shieldStatus.exposure_pct, 1)}% ｜ dd252 {fmtNum(shieldStatus.dd252_pct, 2)}% ｜ sv10 {fmtNum(shieldStatus.sv10_pct, 2)}%）
+                    </div>
+                  </td>
+                  <td style={{ fontSize: '0.74rem', color: '#FDE047' }}>TWD/USD ・ Pure Cash 0%</td>
+                  <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#FDE047', fontSize: '0.9rem' }}>
+                    {fmtNum(bilPct, 2)}%
+                  </td>
+                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#94A3B8' }}>0.00%</td>
+                  <td colSpan={6} style={{ fontSize: '0.74rem', color: '#FDE047' }}>
+                    💵 護盾啟用自動保留純現金防守（0% 利率・不買 BIL/GLD，免換匯摩擦）；待波動/回撤收斂後自動還原至 100% 股票倉位
+                  </td>
+                </tr>
+              ) : (
+                <tr style={{ background: 'rgba(245,158,11,0.08)' }}>
+                  <td>🛡️</td>
+                  <td>
+                    <strong style={{ color: '#FBBF24' }}>BIL (美國短期國庫券)</strong>
+                    <div style={{ fontSize: '0.71rem', color: '#CBD5E1' }}>
+                      dd252 動態護盾避險水位（實股曝險 {fmtNum(shieldStatus.exposure_pct, 1)}% ｜ dd252 {fmtNum(shieldStatus.dd252_pct, 2)}% ｜ sv10 {fmtNum(shieldStatus.sv10_pct, 2)}%）
+                    </div>
+                  </td>
+                  <td style={{ fontSize: '0.74rem', color: '#FDE047' }}>US ・ Cash/T-Bill</td>
+                  <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#FBBF24', fontSize: '0.9rem' }}>
+                    {fmtNum(bilPct, 2)}%
+                  </td>
+                  <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#94A3B8' }}>0.00%</td>
+                  <td colSpan={6} style={{ fontSize: '0.74rem', color: '#FDE047' }}>
+                    🛡️ 護盾啟用自動停泊 BIL 領息抗震；待波動/回撤收斂後自動還原至 100% 股票倉位
+                  </td>
+                </tr>
+              )
             )}
             <tr style={{ background: 'rgba(16,185,129,0.08)', fontWeight: 'bold' }}>
               <td colSpan={3} style={{ color: '#6EE7B7' }}>合計（{rows.length} 檔雙梯精選：{usCnt} 美股 ＋ {twCnt} 台股）</td>
@@ -1493,7 +1513,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       { key: 'v3_champ', label: `V18_SV90_DEF2 (GLD/IEF/BIL對照 ${champ10.cagr ?? 23.81}%)`, color: '#A78BFA', width: 1.9 },
       { key: 'v7_cochamp', label: `V18_SV90_Unsh 純股無盾 (${cochamp10.cagr ?? 27.96}%)`, color: '#FDE047', width: 2.0, dash: '3,2' },
       { key: 'spy', label: `SPY 大盤 (${spy10.cagr ?? 13.52}%)`, color: '#94A3B8', width: 1.5, dash: '4,4' },
-      ...(chartShowTitan ? [{ key: 'titan', label: 'Global Titan R26-GOLD (純現金0%)', color: '#F43F5E', width: 1.8, dash: '6,3' }] : []),
+      ...(chartShowTitan ? [{ key: 'titan', label: 'Global Titan R26-CASH0 (純現金0%)', color: '#F43F5E', width: 1.8, dash: '6,3' }] : []),
     ];
 
     const yTicks = [0, 0.25, 0.5, 0.75, 1.0].map((frac) => {
@@ -3738,7 +3758,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         {prosecutorTab === 'tier2' && (
           <div style={{ overflowX: 'auto' }}>
             <div style={{ fontSize: '0.78rem', color: '#CBD5E1', marginBottom: '0.5rem' }}>
-              ⚡ <strong>Tier-2 資本效率擴容驗證</strong>：不透過在互補艙強行集中押寶（保留 V16 mMDD -11.97% 高夏普底座），改以泰坦 R26-GOLD 槓鈴混倉或 Financed Vol-Targeting 放大利潤。
+              ⚡ <strong>Tier-2 資本效率擴容驗證</strong>：不透過在互補艙強行集中押寶（保留 V16 mMDD -11.97% 高夏普底座），改以泰坦 R26-CASH0 槓鈴混倉或 Financed Vol-Targeting 放大利潤。
             </div>
             <table className="custom-table" style={{ width: '100%', fontSize: '0.75rem' }}>
               <thead>

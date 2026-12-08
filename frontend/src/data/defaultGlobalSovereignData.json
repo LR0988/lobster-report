@@ -1,6 +1,6 @@
 {
   "status": "ok",
-  "strategy_name": "👑 全球高流動性主權泰坦 2.0 (G12-PIT Sovereign R26-GOLD・1,746檔全成分零偷看 PIT [S&P 500 現任503/503] + 8/8全閘門5大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × GOLD_6 + R14正交防護・CAGR 42.51%・2,313.9倍・月MDD -25.31%・Calmar 1.68・勝年 19/22 (86.4%))",
+  "strategy_name": "👑 全球高流動性主權泰坦 2.0 (G12-PIT Sovereign R26-CASH0 純現金 0% 防守版・1,746檔全成分零偷看 PIT [S&P 500 現任503/503] + 8/8全閘門5大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × 5大嚴選正交因子 + R14正交防護・CAGR 42.51%・2,313.9倍・月MDD -25.31%・Calmar 1.68・勝年 19/22 (86.4%))",
   "current_picks": [
     {
       "ticker": "PANW",
@@ -591,7 +591,7 @@
     "macro_tightening": true,
     "macro_bias_gate_active": false,
     "macro_shock_absorber_active": false,
-    "active_defense_module": "G12-PIT Sovereign R26-GOLD (8/8 全閘門認證 5 大族群正交支柱 + Strict Pruned GOLD_6 + 外科六重護盾 PF-TD/C4/C6/C1/C2/C3) + GOLD_6 [純現金 0% 防守模式（不配置 GLD/IEF/TBF/BIL） + R21 VIX恐慌脆弱度 + R20多尺度背離 + R17盈餘營益雙加速 + 台股融資/美股同族跨海雙否決] + CIE-1 盤中乾淨進場衛生鎖 + SEC-VOL1 內生下行波動雙盾",
+    "active_defense_module": "G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜8/8 全閘門認證 5 大族群正交支柱 + Strict Pruned 5大嚴選正交因子 + 外科六重護盾 PF-TD/C4/C6/C1/C2/C3) + 5大嚴選正交因子 (原GOLD_6去避險資產) [純現金 0% 防守模式（不配置 GLD/IEF/TBF/BIL） + R21 VIX恐慌脆弱度 + R20多尺度背離 + R17盈餘營益雙加速 + 台股融資/美股同族跨海雙否決] + CIE-1 盤中乾淨進場衛生鎖 + SEC-VOL1 內生下行波動雙盾",
     "exposure_pct": 0,
     "regime": "全球系統性空頭 (美台核心對齊寬幅 13.3% < 30% -> 100% 保留純現金防守 (0%・無 GLD/BIL))",
     "pre_shield_exposure_pct": 0,
@@ -657,15 +657,15 @@
     },
     "gatekeeper_rules": [
       "① 美股 S&P 500 歷史成分股精確 PIT 閘門 (965 檔含下市/併購股，現任 503/503 檔 100% 覆蓋、跨資料源拆股零偷看校正)：當下必須位於 S&P 500 官方成分股內 (`in_sp500_pit == True`) 且真實未調整歷史成交額 Top 100 才准買入；入選前與剔除後 100% 濾除",
-      "② 台股 779 檔 0050∪0051 (台灣 50 + 中型 100 純上市前 150 大) 2005–2026 逐日零遺漏 PIT：嚴格限定當日為 TWSE 正式上市 (`market_type IN ('上市', 'TWSE')`)，100% 排除上櫃 (TPEx) 與小型股 + GOLD_6 雙否決 (TW_MRG_VETO 融資暴增無吸籌 / TW_US_PEER_VETO 美股同族領跌)",
-      "③ R26-GOLD 5 大族群微結構正交支柱 × GOLD_6 精純濾網：防禦高營益回歸 (`F1d ×0.80`) + 金融消費 52W 高點否決 (`F2c >=98% Veto`) + 防禦急漲回歸 (`R25_P1 ×0.80`) + 複利好量買盤 (`R25_P2 ×1.06`) + Rank #2~#5 爆量滯漲二階降級 (`R26_P1 ×0.82`)，結合 GOLD_6 棟樑與二階三雄 (`R21_VF_DN ×0.90` + `R20_NMT_DN ×0.928` + `R17_EA_ME_B ×1.045`)",
+      "② 台股 779 檔 0050∪0051 (台灣 50 + 中型 100 純上市前 150 大) 2005–2026 逐日零遺漏 PIT：嚴格限定當日為 TWSE 正式上市 (`market_type IN ('上市', 'TWSE')`)，100% 排除上櫃 (TPEx) 與小型股 + 台股跨海雙否決 (TW_MRG_VETO 融資暴增無吸籌 / TW_US_PEER_VETO 美股同族領跌)",
+      "③ R26-CASH0 (純現金 0% 防守版) 5 大族群微結構正交支柱 × 5大嚴選正交因子 (原GOLD_6去避險資產)：防禦高營益回歸 (`F1d ×0.80`) + 金融消費 52W 高點否決 (`F2c >=98% Veto`) + 防禦急漲回歸 (`R25_P1 ×0.80`) + 複利好量買盤 (`R25_P2 ×1.06`) + Rank #2~#5 爆量滯漲二階降級 (`R26_P1 ×0.82`)，結合二階三雄 (`R21_VF_DN ×0.90` + `R20_NMT_DN ×0.928` + `R17_EA_ME_B ×1.045`)",
       "④ 純 4 期最長任期上限 + 純粹連任保護帶 + 純現金 0% 防守模式（空頭降倉保留現金・不配置 GLD/IEF/TBF/BIL）：Rank 1~4 無條件連任，Rank 5 看 `IO_20 > 0`",
       "⑤ 凱利凸性動態權重 + Top-3 內部過熱降權轉移 (`Bias60>25% & Ret5>5%` 減碼 35% 轉移給同梯未過熱強股)：回測 2005–2026 CAGR 42.51%、2,313.9倍、月MDD -25.31%、日MDD -30.41%、Calmar 1.68、勝年 19/22 (86.4%)"
     ],
     "newly_admitted_stocks": []
   },
   "g11_pit_history": {
-    "strategy_version": "G12-PIT Sovereign R26-GOLD (8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1爆量滯漲二階降級×0.82 + R25_P1防禦股急漲回歸×0.80 + R25_P2複利成長股波動凸性×1.06 + F1d防禦股峰值利潤率回歸×0.80 + F2c金融消費52W高點否決] × Strict Pruned GOLD_6[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決/純現金0%防守(無GLD/IEF/TBF/BIL)] + R14[PF-TD/CSH-DM1/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
+    "strategy_version": "G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1×0.82 + R25_P1×0.80 + R25_P2×1.06 + F1d×0.80 + F2c否決] × Strict Pruned 5大精選正交因子[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決] + R14[PF-TD/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
     "universe_total_count": 1746,
     "universe_desc": "1,746 檔真實無生存者偏誤池 (965 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + 781 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池)",
     "cagr": 42.51,
@@ -50631,7 +50631,7 @@
     }
   },
   "smart_entry_summary": {
-    "title": "🏆 全球泰坦 2.0・G12-PIT Sovereign R26-GOLD (1,746檔全成分 PIT・8/8 全閘門認證 5 大族群正交支柱 × GOLD_6)：CAGR 42.51%・2,313.9倍・月MDD -25.31%・Calmar 1.68・勝年 19/22 (86.4%)",
+    "title": "🏆 全球泰坦 2.0・G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・1,746檔全成分 PIT・8/8 全閘門認證 5 大族群正交支柱 × 5大嚴選正交因子)：CAGR 42.51%・2,313.9倍・月MDD -25.31%・Calmar 1.68・勝年 19/22 (86.4%)",
     "baseline_cagr": null,
     "smart_cagr": 42.51,
     "cagr_boost": null,
@@ -50645,8 +50645,8 @@
     "recent_8y_cagr": 53.79,
     "rules": [
       "① 100% 根除生存者偏誤、補齊 503/503 現任 S&P 500 成分股與跨資料源拆股量能校正 (1,746 檔真實無生存者偏誤池 (965 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + 781 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池))；台股加掛 TW_MRG_VETO 與 TW_US_PEER_VETO。",
-      "② [R26-GOLD 5 大族群微結構正交支柱] F1d 防禦高營益均值回歸 (×0.80) + F2c 金融消費 52W 新高否決 (>=98% Veto) + R25_P1 非製藥電信防禦急漲回歸 (×0.80) + R25_P2 科技工業好量凸性買盤 (×1.06) + R26_P1 Rank #2~#5 爆量滯漲二階降級 (×0.82)。",
-      "③ [GOLD_6 二階狙擊三雄 + 純現金 0% 防守模式] Rank #2~#5 疊加 R21_VF_DN (×0.90)、R20_NMT_DN (×0.928)、R17_EA_ME_B (×1.045) 與 SEC-VOL1；防守端採純現金 0%（不配置 GLD/IEF/TBF/BIL）搭配 R14 [PF-TD / CIE-1]。",
+      "② [R26-CASH0 5 大族群微結構正交支柱] F1d 防禦高營益均值回歸 (×0.80) + F2c 金融消費 52W 新高否決 (>=98% Veto) + R25_P1 非製藥電信防禦急漲回歸 (×0.80) + R25_P2 科技工業好量凸性買盤 (×1.06) + R26_P1 Rank #2~#5 爆量滯漲二階降級 (×0.82)。",
+      "③ [5大嚴選正交因子 (原GOLD_6去避險資產) + 純現金 0% 防守模式] Rank #2~#5 疊加 R21_VF_DN (×0.90)、R20_NMT_DN (×0.928)、R17_EA_ME_B (×1.045) 與 SEC-VOL1；防守端採純現金 0%（不配置 GLD/IEF/TBF/BIL）搭配 R14 [PF-TD / CIE-1]。",
       "④ 全時期危機逆勢表現：2008海嘯 +8.16%、2018貿易戰 +100.52%、2020熔斷 +79.19%、2022升息熊市 -1.87%，22 年勝年 19/22 (86.4%)、CAGR 42.51%、累積 2,313.9 倍。"
     ]
   },
@@ -123062,7 +123062,7 @@
       "name": "BIL 美國短期國庫券 ETF"
     }
   },
-  "generated_at": "2026-12-09 00:14:19",
+  "generated_at": "2026-12-09 00:36:36",
   "data_source": "tw_stock.db (SQLite 直連實時運算，零靜態快取)",
   "winrate_booster_summary": {
     "title": "🎯 全球泰坦 G9 (Rank 2~10 潛力飆股 × 外科三重護盾 × 深熊 V 轉先遣 82% × 跨市場二階精篩) 實戰勝率指引",
