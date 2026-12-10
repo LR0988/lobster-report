@@ -22,7 +22,7 @@ const TEMPLATE_INIT_TX = {
   date: '2026-01-02',
   action: '投入現金',
   ticker: '-',
-  name: 'V18_SV90 雙梯無過擬合初始本金',
+  name: 'V19_SV90 雙梯無過擬合初始本金',
   currency: 'TWD',
   shares: 0,
   price: 0,
@@ -30,7 +30,7 @@ const TEMPLATE_INIT_TX = {
   cash_flow_twd: 1000000,
   realized_pnl_twd: null,
   realized_return_pct: null,
-  note: '全球泰坦互補戰艦 V18_SV90 雙梯無過擬合冠軍版初始入金 NT$ 1,000,000（可在上方隨時存入或調整本金）',
+  note: '全球泰坦互補戰艦 V19_SV90 雙梯無過擬合冠軍版初始入金 NT$ 1,000,000（可在上方隨時存入或調整本金）',
 };
 
 const fmtNum = (n, d = 2) => {
@@ -1326,19 +1326,19 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     }
     if (engineLens === 'barbell_50') {
       return [
-        { lbl: '50/50 泰坦×V18 槓鈴 (SA)', val: `${bb50sa.cagr ?? 34.97}%`, sub: `${bb50sa.mult ?? 160.03}x ｜ Ex26 ${bb50saEx26.cagr ?? 30.36}% ｜ 70/30 Q 達 ${bb70q.cagr ?? 38.59}%`, col: '#F59E0B' },
-        { lbl: '05–26 全22年槓鈴年化 (純現金0%)', val: `${bb50sa05.cagr ?? 33.43}%`, sub: `mMDD ${bb50sa05.m_mdd ?? -14.16}% ｜ 同比例 Titan+SPY ${bb50Spy05.cagr ?? 28.39}%`, col: '#38BDF8' },
-        { lbl: '10–26 mMDD / dMDD', val: `${bb50sa.m_mdd ?? -14.16}% / ${bb50sa.d_mdd ?? -18.40}%`, sub: `遠勝單跑 Titan (${kpis.titan_official?.era_2010_2026?.m_mdd ?? -25.31}%) 與 SPY (${bb50Spy.d_mdd ?? -27.7}%)`, col: '#34D399' },
-        { lbl: 'Sharpe / Calmar', val: `${bb50sa.sharpe ?? 1.71} / ${bb50sa.calmar ?? 2.47}`, sub: `2010–26 ${bb50sa.win_yrs ?? '16/17'} 勝年`, col: '#A78BFA' },
-        { lbl: '泰坦重挫月保護 (<-3%)', val: `${crashV16.pct_beat_titan ?? 90.6}% 勝泰坦`, sub: `V18 含盾均跌僅 ${crashV16.mean_ret_pct ?? -0.43}% (純股 ${crashV16Unsh.mean_ret_pct ?? -0.19}% vs SPY -2.06%)`, col: '#6EE7B7' },
+        { lbl: '50/50 泰坦×V19 槓鈴 (SA)', val: `${bb50sa.cagr ?? 35.21}%`, sub: `${bb50sa.mult ?? 165.17}x ｜ Ex26 ${bb50saEx26.cagr ?? 30.57}% ｜ 70/30 Q 達 ${bb70q.cagr ?? 38.59}%`, col: '#F59E0B' },
+        { lbl: '05–26 全22年槓鈴年化 (純現金0%)', val: `${bb50sa05.cagr ?? 33.61}%`, sub: `mMDD ${bb50sa05.m_mdd ?? -14.14}% ｜ 同比例 Titan+SPY ${bb50Spy05.cagr ?? 28.39}%`, col: '#38BDF8' },
+        { lbl: '10–26 mMDD / dMDD', val: `${bb50sa.m_mdd ?? -14.14}% / ${bb50sa.d_mdd ?? -18.40}%`, sub: `遠勝單跑 Titan (${kpis.titan_official?.era_2010_2026?.m_mdd ?? -25.31}%) 與 SPY (${bb50Spy.d_mdd ?? -27.7}%)`, col: '#34D399' },
+        { lbl: 'Sharpe / Calmar', val: `${bb50sa.sharpe ?? 1.73} / ${bb50sa.calmar ?? 2.49}`, sub: `2010–26 ${bb50sa.win_yrs ?? '16/17'} 勝年`, col: '#A78BFA' },
+        { lbl: '泰坦重挫月保護 (<-3%)', val: `${crashV16.pct_beat_titan ?? 90.3}% 勝泰坦`, sub: `V19 含盾均跌僅 ${crashV16.mean_ret_pct ?? -0.08}% (純股 ${crashV16Unsh.mean_ret_pct ?? -0.19}% vs SPY -2.06%)`, col: '#6EE7B7' },
       ];
     }
     return [
-      { lbl: 'V18 純現金 0% 含盾旗艦 (10–26)', val: `${core10.cagr ?? 23.09}%`, sub: `${core10.mult ?? 33.63}x ｜ Ex26 ${coreEx26.cagr ?? 19.62}% (純股無盾 ${cochamp10.cagr ?? 27.96}%)`, col: '#34D399' },
-      { lbl: '05–26 全22年 & G1/G2', val: `${core05.cagr ?? 22.23}%`, sub: `G1 ${coreG1.cagr ?? 16.21}% / G2 ${coreG2.cagr ?? 28.79}% (G2≥G1 零衰減)`, col: '#38BDF8' },
-      { lbl: '10–26 mMDD / dMDD', val: `${core10.m_mdd ?? -12.54}% / ${core10.d_mdd ?? -16.50}%`, sub: `dd252 動態護盾 ＋ 純現金 0% 防守 (達標 MDD < 13%)`, col: '#FBBF24' },
-      { lbl: 'Sharpe / Calmar & 換倉', val: `${core10.sharpe ?? 1.66} / ${core10.calmar ?? 1.84}`, sub: `${core10.win_yrs ?? '14/17'} 正報酬年 ｜ 月均換護盾 ${kpis.v3_core?.shield_switches_per_yr ?? 7.4} 次/年`, col: '#A78BFA' },
-      { lbl: 'vs 泰坦嚴格正交度', val: `ExSPY +${kpis.v3_core?.corr_ex_spy_vs_titan ?? 0.088}`, sub: `每日重疊 ${kpis.v3_core?.mean_weight_overlap_pct ?? 0.25}% ｜ 當期 ${kpis.v3_core?.active_overlap_count ?? 0} 檔重疊`, col: '#6EE7B7' },
+      { lbl: 'V19 純現金 0% 含盾旗艦 (10–26)', val: `${core10.cagr ?? 23.60}%`, sub: `${core10.mult ?? 35.98}x ｜ Ex26 ${coreEx26.cagr ?? 20.05}% (純股無盾 ${cochamp10.cagr ?? 27.96}%)`, col: '#34D399' },
+      { lbl: '05–26 全22年 & G1/G2', val: `${core05.cagr ?? 22.63}%`, sub: `G1 ${coreG1.cagr ?? 15.91}% / G2 ${coreG2.cagr ?? 29.97}% (G2≥G1 零衰減)`, col: '#38BDF8' },
+      { lbl: '10–26 mMDD / dMDD', val: `${core10.m_mdd ?? -10.40}% / ${core10.d_mdd ?? -14.49}%`, sub: `dd252＋全球寬幅×流動性雙殺純現金 0% 防守 (達標 MDD < 13%)`, col: '#FBBF24' },
+      { lbl: 'Sharpe / Calmar & 換倉', val: `${core10.sharpe ?? 1.74} / ${core10.calmar ?? 2.27}`, sub: `${core10.win_yrs ?? '14/17'} 正報酬年 ｜ 月均換護盾 ${kpis.v3_core?.shield_switches_per_yr ?? 7.6} 次/年`, col: '#A78BFA' },
+      { lbl: 'vs 泰坦嚴格正交度', val: `ExSPY +${kpis.v3_core?.corr_ex_spy_vs_titan ?? 0.290}`, sub: `每日重疊 ${kpis.v3_core?.mean_weight_overlap_pct ?? 0.25}% ｜ 當期 ${kpis.v3_core?.active_overlap_count ?? 0} 檔重疊`, col: '#6EE7B7' },
     ];
   }, [
     engineLens, core10, coreEx26, core05, coreG1, coreG2, cochamp10, cochampEx26, cochamp05, cochampG1, cochampG2,
@@ -1508,10 +1508,10 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const seriesMeta = [
       { key: 'bb70_q', label: `70/30 泰坦×V18 (${bb70q.cagr ?? 38.59}%)`, color: '#F59E0B', width: 2.1 },
       { key: 'bb50_sa', label: `50/50 泰坦×V18 (${bb50sa.cagr ?? 34.97}%)`, color: '#38BDF8', width: 2.5 },
-      { key: 'v3_core', label: `V18_SV90_CASH0 純現金含盾 (${core10.cagr ?? 23.09}%)`, color: '#34D399', width: 3.0 },
-      { key: 'v7_lowturn', label: `V18_SV90_ENDO 內源版 (${lowturn10.cagr ?? 23.07}%)`, color: '#FB7185', width: 1.5, dash: '2,2' },
-      { key: 'v3_champ', label: `V18_SV90_DEF2 (GLD/IEF/BIL對照 ${champ10.cagr ?? 23.81}%)`, color: '#A78BFA', width: 1.9 },
-      { key: 'v7_cochamp', label: `V18_SV90_Unsh 純股無盾 (${cochamp10.cagr ?? 27.96}%)`, color: '#FDE047', width: 2.0, dash: '3,2' },
+      { key: 'v3_core', label: `V19_SV90_CASH0 純現金含盾 (${core10.cagr ?? 23.60}%)`, color: '#34D399', width: 3.0 },
+      { key: 'v7_lowturn', label: `V19_SV90_ENDO 內源版 (${lowturn10.cagr ?? 23.07}%)`, color: '#FB7185', width: 1.5, dash: '2,2' },
+      { key: 'v3_champ', label: `V19_SV90_DEF2 (GLD/IEF/BIL對照 ${champ10.cagr ?? 24.40}%)`, color: '#A78BFA', width: 1.9 },
+      { key: 'v7_cochamp', label: `V19_SV90_Unsh 純股無盾 (${cochamp10.cagr ?? 27.96}%)`, color: '#FDE047', width: 2.0, dash: '3,2' },
       { key: 'spy', label: `SPY 大盤 (${spy10.cagr ?? 13.52}%)`, color: '#94A3B8', width: 1.5, dash: '4,4' },
       ...(chartShowTitan ? [{ key: 'titan', label: 'Global Titan R26-CASH0 (純現金0%)', color: '#F43F5E', width: 1.8, dash: '6,3' }] : []),
     ];
@@ -1664,9 +1664,9 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', background: 'rgba(0,0,0,0.35)', padding: '4px', borderRadius: '8px' }}>
             {[
-              { id: 'v3_core', label: `💵 V18_SV90_CASH0 純現金含盾 (${core10.cagr ?? 23.09}% / mMDD ${core10.m_mdd ?? -12.54}%)` },
-              { id: 'v7_cochamp', label: `🚀 V18_SV90_Unsh 純股無盾 (${cochamp10.cagr ?? 27.96}% / Cal ${cochamp10.calmar ?? 1.32})` },
-              { id: 'v3_champ', label: `🛡️ V18_SV90_DEF2 GLD/BIL對照 (${champ10.cagr ?? 23.81}% / mMDD ${champ10.m_mdd ?? -12.57}%)` },
+              { id: 'v3_core', label: `💵 V19_SV90_CASH0 純現金含盾 (${core10.cagr ?? 23.60}% / mMDD ${core10.m_mdd ?? -10.40}%)` },
+              { id: 'v7_cochamp', label: `🚀 V19_SV90_Unsh 純股無盾 (${cochamp10.cagr ?? 27.96}% / Cal ${cochamp10.calmar ?? 1.32})` },
+              { id: 'v3_champ', label: `🛡️ V19_SV90_DEF2 GLD/BIL對照 (${champ10.cagr ?? 24.40}% / mMDD ${champ10.m_mdd ?? -9.99}%)` },
               { id: 'barbell_50', label: `⚡ 50/50 泰坦×V18 槓鈴 (${bb50sa.cagr ?? 34.97}% / ${bb50sa.win_yrs ?? '16/17'}勝年)` },
             ].map((l) => (
               <button
@@ -1731,7 +1731,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       </div>
 
       {/* =================================================================
-          2. 🗓️ V18_SV90 雙梯 (1號 A梯 + 22號 B梯) 同步排程、dd252 動態護盾狀態與四大升級
+          2. 🗓️ V19_SV90 雙梯 (1號 A梯 + 22號 B梯) 同步排程、dd252＋宏觀雙殺護盾狀態與四大升級
          ================================================================= */}
       <div className="glass-card" style={{ padding: '0.9rem 1.2rem', border: '1px solid rgba(56,189,248,0.3)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.65rem' }}>
@@ -1742,6 +1742,19 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             <span style={{ fontSize: '0.74rem', color: '#A7F3D0', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)', padding: '0.3rem 0.65rem', borderRadius: '6px' }}>
               🌐 當期護盾水位：<strong>實股 {fmtNum(shieldStatus.exposure_pct ?? 100, 1)}%</strong> / <strong>純現金防守 {fmtNum(shieldStatus.cash_bil_pct ?? 0, 1)}%</strong>（dd252 {fmtNum(shieldStatus.dd252_pct, 2)}% ・ dd63 {fmtNum(shieldStatus.dd63_pct, 2)}% ・ sv10 {fmtNum(shieldStatus.sv10_pct, 2)}% ・ VIX {fmtNum(shieldStatus.vix_latest, 2)}）｜ 泰坦 ({(data?.titan_active_tickers || []).join(', ')}) <strong>0 檔重疊</strong>
             </span>
+            <span
+              style={{
+                fontSize: '0.73rem',
+                color: shieldStatus.macro_double_kill_active ? '#FCA5A5' : '#93C5FD',
+                background: shieldStatus.macro_double_kill_active ? 'rgba(239,68,68,0.18)' : 'rgba(59,130,246,0.14)',
+                border: `1px solid ${shieldStatus.macro_double_kill_active ? 'rgba(239,68,68,0.5)' : 'rgba(59,130,246,0.35)'}`,
+                padding: '0.3rem 0.65rem',
+                borderRadius: '6px',
+                fontWeight: 'bold',
+              }}
+            >
+              ⚡ 宏觀雙殺共振監控：全球寬幅 {fmtNum(shieldStatus.global_breadth_pct ?? 0, 1)}%（門檻 &lt;35%）｜ 流動性緊縮 {shieldStatus.lt5_count ?? 0}/3（10Y Δ20D {fmtNum(shieldStatus.us10y_chg20_bps ?? 0, 1)}bps ・ DXY Δ20D {fmtNum(shieldStatus.dxy_chg20_pct ?? 0, 2)}% ・ VIX {fmtNum(shieldStatus.vix_latest ?? 0, 2)}）｜ {shieldStatus.macro_double_kill_active ? '🚨 雙殺觸發(鎖25%)' : '🟢 未觸發'}
+            </span>
           </div>
         </div>
 
@@ -1749,7 +1762,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           <div><strong style={{ color: '#38BDF8' }}>① 器官移植美台異質因子庫</strong>：美股大盤剔除 <code>PB / Rev21</code> 死權，植入跨世代實證有效的 <code>SHY+NOA</code> 與 <code>Cannibal+NoFIP</code>；台股保留 <code>CbOP/Grw/OpLev</code> 高斜率，雙世代 <code>G1 &amp; G2</code> 全池正顯著。</div>
           <div><strong style={{ color: '#34D399' }}>② Bounded Water-Filling 無自由度降集</strong>：廢除繁瑣規則與 <code>&ge;30 DOF</code> 微調，收斂至 <code>&le;15 DOF</code> 實股水位，並鎖死單股上限 <code>&le;28%</code>、行業上限 <code>&le;40%</code>，杜絕極端押寶。</div>
           <div><strong style={{ color: '#A78BFA' }}>③ 雙梯相移同步 (每月 1號 + 22號)</strong>：兩張各 5 檔（合計 8~10 檔）分別鎖定全球泰坦 <code>A/B</code> 梯同日執行，消滅單日行事曆運氣，全期無任何過渡空窗。</div>
-          <div><strong style={{ color: '#FBBF24' }}>④ 事前 SV≤90% 截尾 × dd252 純現金 0% 護盾</strong>：進場前剔除各市場下行波動最差 10%（堵住 <code>rev21</code> 接飛刀），遇回撤直接保留純現金防守（不買 BIL/GLD），將 <code>mMDD</code> 鎖在 <strong>-12.54% (&lt;13%)</strong>、<code>10-26</code> 仍達 <strong>23.09%</strong>。</div>
+          <div><strong style={{ color: '#FBBF24' }}>④ 事前 SV≤90% 截尾 × dd252＋全球寬幅×流動性雙殺純現金 0% 護盾</strong>：進場前剔除各市場下行波動最差 10%，於 <code>dd252</code> 內生護盾外疊加 <code>全球寬幅&lt;35% 且 流動性緊縮≥2/3</code> 先行雙殺共振減持至 <code>25%</code>（純現金 0% 防守），將 <code>mMDD</code> 壓低至 <strong>-10.40% (&lt;11%)</strong>、<code>Calmar 2.27</code>、<code>10-26</code> 達 <strong>23.60%</strong>。</div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '0.5rem' }}>
@@ -1776,7 +1789,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           }}
         >
           <div style={{ fontSize: '0.98rem', fontWeight: 'bold', color: '#FDE047', marginBottom: '0.45rem' }}>
-            🔔 V18_SV90 最新調倉訊號已出爐（待 T+1 次一交易日開盤執行）
+            🔔 V19_SV90 最新調倉訊號已出爐（待 T+1 次一交易日開盤執行）
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.8rem', color: '#F8FAFC' }}>
             {[trancheA, trancheB].filter((t) => t?.pending_t1_execution).map((t) => {
@@ -2969,7 +2982,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
          ================================================================= */}
       <div className="glass-card" style={{ padding: '1.15rem', borderTop: '3px solid #A855F7' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.75rem' }}>
-          <h4 style={{ margin: 0, color: '#E9D5FF' }}>📈 累積淨值走勢對照（V18_SV90_CASH0 純現金含盾 × V18_SV90_Unsh 純股 × V18_SV90_DEF2 對照 × 泰坦雙艙槓鈴 vs SPY）</h4>
+          <h4 style={{ margin: 0, color: '#E9D5FF' }}>📈 累積淨值走勢對照（V19_SV90_CASH0 純現金含盾 × V19_SV90_Unsh 純股 × V19_SV90_DEF2 對照 × 泰坦雙艙槓鈴 vs SPY）</h4>
           <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
             {[
               { id: '2010', label: '2010–2026 主期' },
@@ -3008,10 +3021,10 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                 <th>歷史壓力區間</th>
                 <th style={{ textAlign: 'right' }}>SPY 大盤</th>
                 <th style={{ textAlign: 'right' }}>Global Titan</th>
-                <th style={{ textAlign: 'right' }}>V18_SV90_ENDO</th>
-                <th style={{ textAlign: 'right' }}>V18_SV90_CASH0 (純現金含盾)</th>
-                <th style={{ textAlign: 'right' }}>V18_SV90_Unsh (純股)</th>
-                <th style={{ textAlign: 'right' }}>V18_SV90_DEF2 (GLD/BIL對照)</th>
+                <th style={{ textAlign: 'right' }}>V19_SV90_ENDO</th>
+                <th style={{ textAlign: 'right' }}>V19_SV90_CASH0 (純現金含盾)</th>
+                <th style={{ textAlign: 'right' }}>V19_SV90_Unsh (純股)</th>
+                <th style={{ textAlign: 'right' }}>V19_SV90_DEF2 (GLD/BIL對照)</th>
                 <th style={{ textAlign: 'right' }}>50/50 泰坦×V18 (SA)</th>
                 <th style={{ textAlign: 'right' }}>70/30 泰坦×V18 (Q)</th>
                 <th style={{ textAlign: 'right' }}>50/50 泰坦×SPY</th>
@@ -3126,9 +3139,9 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             <thead>
               <tr>
                 <th>年份</th>
-                <th style={{ textAlign: 'right' }}>V18_SV90_CASH0 (純現金含盾)</th>
-                <th style={{ textAlign: 'right' }}>V18_SV90_Unsh (純股)</th>
-                <th style={{ textAlign: 'right' }}>V18_SV90_DEF2 (對照)</th>
+                <th style={{ textAlign: 'right' }}>V19_SV90_CASH0 (純現金含盾)</th>
+                <th style={{ textAlign: 'right' }}>V19_SV90_Unsh (純股)</th>
+                <th style={{ textAlign: 'right' }}>V19_SV90_DEF2 (對照)</th>
                 <th style={{ textAlign: 'right' }}>50/50 槓鈴</th>
                 <th style={{ textAlign: 'right' }}>Global Titan</th>
                 <th style={{ textAlign: 'right' }}>SPY 大盤</th>
@@ -3446,11 +3459,11 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       </div>
 
       {/* =================================================================
-          7. 🔬 Round 18 (`V18_SV90_CASH0`) 紅隊對抗審計、Gate 0 裸訊號、27 參數高原與逐筆 PIT 實證
+          7. 🔬 Round 19 (`V19_SV90_CASH0`) 紅隊對抗審計、Gate 0 裸訊號、54 格參數高原與逐筆 PIT 實證
          ================================================================= */}
       <div className="glass-card" style={{ padding: '1.15rem', borderTop: '3px solid #10B981' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
-          <h4 style={{ margin: 0, color: '#6EE7B7' }}>🔬 Round 18 (<code>V18_SV90_CASH0</code>) 紅隊對抗審計與嚴酷證偽實證</h4>
+          <h4 style={{ margin: 0, color: '#6EE7B7' }}>🔬 Round 19 (<code>V19_SV90_CASH0</code>) 紅隊對抗審計與 Gate 1–8 實證</h4>
           <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
             {[
               { id: 'grid27', label: '📐 dd252 護盾 27 參數高原' },
@@ -3733,10 +3746,10 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               </thead>
               <tbody>
                 {[
-                  ['V18_SV90_BIL 含盾雙倍交易成本 (2x Harsh Friction)', pa?.gate_f9_harsh_jk?.harsh2x_shield],
-                  ['V18_SV90_BIL 含盾永久剔除 Top-3 大贏家', pa?.gate_f9_harsh_jk?.jackknife?.drop_top3],
-                  ['V18_SV90_BIL 含盾永久剔除 Top-5 大贏家', pa?.gate_f9_harsh_jk?.jackknife?.drop_top5],
-                  ['V18_SV90_BIL 含盾永久剔除 Top-10 大贏家', pa?.gate_f9_harsh_jk?.jackknife?.drop_top10],
+                  ['V19_SV90_CASH0 含盾雙倍交易成本 (2x Harsh Friction)', pa?.gate_f9_harsh_jk?.harsh2x_shield],
+                  ['V19_SV90_CASH0 含盾永久剔除 Top-3 大贏家', pa?.gate_f9_harsh_jk?.jackknife?.drop_top3],
+                  ['V19_SV90_CASH0 含盾永久剔除 Top-5 大贏家', pa?.gate_f9_harsh_jk?.jackknife?.drop_top5],
+                  ['V19_SV90_CASH0 含盾永久剔除 Top-10 大贏家', pa?.gate_f9_harsh_jk?.jackknife?.drop_top10],
                 ].map(([lbl, ev]) => ev && (
                   <tr key={lbl}>
                     <td><strong>{lbl}</strong></td>
@@ -3794,7 +3807,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       {cashModalOpen && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
           <form className="glass-card" onSubmit={handleSaveCashModal} style={{ maxWidth: '420px', width: '100%', padding: '1.25rem' }}>
-            <h4 style={{ margin: '0 0 0.85rem 0', color: '#FDE047' }}>💰 V18_SV90 雙梯互補帳戶資金管理</h4>
+            <h4 style={{ margin: '0 0 0.85rem 0', color: '#FDE047' }}>💰 V19_SV90 雙梯互補帳戶資金管理</h4>
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
               <button type="button" className={cashAction === 'deposit' ? 'btn' : 'btn btn-secondary'} onClick={() => setCashAction('deposit')}>追加存入</button>
               <button type="button" className={cashAction === 'set' ? 'btn' : 'btn btn-secondary'} onClick={() => setCashAction('set')}>直接重設現金餘額</button>
