@@ -1,23 +1,23 @@
 {
   "strategy_version": "G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1×0.82 + R25_P1×0.80 + R25_P2×1.06 + F1d×0.80 + F2c否決] × Strict Pruned 5大精選正交因子[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決] + R14[PF-TD/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
-  "universe_total_count": 1746,
-  "universe_desc": "1,746 檔真實無生存者偏誤池 (965 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + 781 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池)",
-  "cagr": 42.51,
-  "mult": 2313.9,
-  "monthly_mdd": -25.31,
-  "daily_mdd": -30.41,
-  "calmar": 1.68,
-  "sharpe": 1.34,
-  "total_ret_pct": 231289.5,
-  "sortino": 2.06,
-  "daily_calmar": 1.4,
-  "recent_8y_cagr": 53.79,
-  "semi_monthly_win_rate": 58.1,
-  "big_loss_rate": 8.6,
+  "universe_total_count": 1747,
+  "universe_desc": "1,747 檔真實無生存者偏誤池 (965 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + 782 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池)",
+  "cagr": 41.34,
+  "mult": 1938.7,
+  "monthly_mdd": -26.29,
+  "daily_mdd": -31.51,
+  "calmar": 1.57,
+  "sharpe": 1.32,
+  "total_ret_pct": 193768.9,
+  "sortino": 2.02,
+  "daily_calmar": 1.31,
+  "recent_8y_cagr": 50.4,
+  "semi_monthly_win_rate": 57.7,
+  "big_loss_rate": 9.0,
   "g1_cagr": 28.59,
-  "g2_cagr": 58.35,
-  "tranche_a_cagr": 44.03,
-  "tranche_b_cagr": 40.94,
+  "g2_cagr": 55.74,
+  "tranche_a_cagr": 43.49,
+  "tranche_b_cagr": 38.84,
   "winning_years": "19/22 (86.4%)",
   "yearly_history": [
     {
@@ -12761,7 +12761,7 @@
       "spy_ret_pct": 1.23,
       "alpha_pct": 4.94,
       "cum_mult": 15.63,
-      "capital_twd": 15625876.0,
+      "capital_twd": 15625875.0,
       "yearly_mdd_pct": -20.4,
       "avg_exposure_pct": 77.8,
       "total_rebal_slots": 59,
@@ -16463,7 +16463,7 @@
       "spy_ret_pct": -4.57,
       "alpha_pct": 105.08,
       "cum_mult": 73.35,
-      "capital_twd": 73348750.0,
+      "capital_twd": 73348749.0,
       "yearly_mdd_pct": -19.48,
       "avg_exposure_pct": 62.6,
       "total_rebal_slots": 58,
@@ -17651,7 +17651,7 @@
       "spy_ret_pct": 31.22,
       "alpha_pct": -36.08,
       "cum_mult": 69.79,
-      "capital_twd": 69788525.0,
+      "capital_twd": 69788524.0,
       "yearly_mdd_pct": -20.58,
       "avg_exposure_pct": 87.3,
       "total_rebal_slots": 70,
@@ -19025,11 +19025,11 @@
     },
     {
       "year": 2020,
-      "return_pct": 79.19,
+      "return_pct": 78.71,
       "spy_ret_pct": 18.33,
-      "alpha_pct": 60.86,
-      "cum_mult": 125.05,
-      "capital_twd": 125053412.0,
+      "alpha_pct": 60.38,
+      "cum_mult": 124.72,
+      "capital_twd": 124722183.0,
       "yearly_mdd_pct": -23.0,
       "avg_exposure_pct": 80.2,
       "total_rebal_slots": 65,
@@ -19038,8 +19038,8 @@
       "us_share_pct": 84.6,
       "tw_share_pct": 15.4,
       "cash_defense_periods": 3,
-      "unique_stocks_count": 20,
-      "unique_us_count": 16,
+      "unique_stocks_count": 21,
+      "unique_us_count": 17,
       "unique_tw_count": 4,
       "top_stocks": [
         {
@@ -19067,8 +19067,8 @@
           "ticker": "LRCX",
           "name": "科林研發",
           "market": "US",
-          "count": 6,
-          "cum_period_ret": 31.9
+          "count": 5,
+          "cum_period_ret": 28.8
         },
         {
           "ticker": "ETSY",
@@ -19121,8 +19121,8 @@
         {
           "ticker": "LRCX",
           "name": "科林研發",
-          "count": 6,
-          "cum_period_ret": 31.9
+          "count": 5,
+          "cum_period_ret": 28.8
         },
         {
           "ticker": "ETSY",
@@ -19232,7 +19232,7 @@
               "ticker": "ETSY",
               "name": "ETSY",
               "market": "US",
-              "weight": 65.0,
+              "weight": 66.2,
               "entry_price": 151.38,
               "exit_price": 170.19,
               "period_ret": 12.43,
@@ -19245,7 +19245,7 @@
               "ticker": "AMD",
               "name": "超微半導體",
               "market": "US",
-              "weight": 16.4,
+              "weight": 20.1,
               "entry_price": 92.89,
               "exit_price": 92.1,
               "period_ret": -0.85,
@@ -19255,15 +19255,15 @@
             },
             {
               "rank": 3,
-              "ticker": "LRCX",
-              "name": "科林研發",
+              "ticker": "XLNX",
+              "name": "XLNX",
               "market": "US",
-              "weight": 18.6,
-              "entry_price": 43.91,
-              "exit_price": 45.26,
-              "period_ret": 3.09,
+              "weight": 13.7,
+              "entry_price": 145.8,
+              "exit_price": 142.29,
+              "period_ret": -2.41,
               "is_active": false,
-              "action": "🟢 買入建倉",
+              "action": "🟢 買入建倉 (過熱降權)",
               "tenure_months": 1
             }
           ]
@@ -20326,22 +20326,22 @@
     },
     {
       "year": 2021,
-      "return_pct": 20.25,
+      "return_pct": 8.28,
       "spy_ret_pct": 28.73,
-      "alpha_pct": -8.48,
-      "cum_mult": 150.38,
-      "capital_twd": 150376645.0,
-      "yearly_mdd_pct": -27.94,
+      "alpha_pct": -20.45,
+      "cum_mult": 135.04,
+      "capital_twd": 135043952.0,
+      "yearly_mdd_pct": -27.91,
       "avg_exposure_pct": 90.2,
       "total_rebal_slots": 74,
-      "us_slots": 67,
-      "tw_slots": 7,
-      "us_share_pct": 90.5,
-      "tw_share_pct": 9.5,
+      "us_slots": 66,
+      "tw_slots": 8,
+      "us_share_pct": 89.2,
+      "tw_share_pct": 10.8,
       "cash_defense_periods": 0,
-      "unique_stocks_count": 28,
-      "unique_us_count": 24,
-      "unique_tw_count": 4,
+      "unique_stocks_count": 31,
+      "unique_us_count": 26,
+      "unique_tw_count": 5,
       "top_stocks": [
         {
           "ticker": "TSLA",
@@ -20355,21 +20355,21 @@
           "name": "FCX",
           "market": "US",
           "count": 7,
-          "cum_period_ret": 42.6
+          "cum_period_ret": 10.3
         },
         {
           "ticker": "ETSY",
           "name": "ETSY",
           "market": "US",
-          "count": 6,
-          "cum_period_ret": 4.5
+          "count": 7,
+          "cum_period_ret": -3.4
         },
         {
           "ticker": "NVDA",
           "name": "輝達",
           "market": "US",
-          "count": 5,
-          "cum_period_ret": 31.0
+          "count": 6,
+          "cum_period_ret": 24.1
         },
         {
           "ticker": "MRNA",
@@ -20379,18 +20379,11 @@
           "cum_period_ret": -3.2
         },
         {
-          "ticker": "COF",
-          "name": "COF",
+          "ticker": "F",
+          "name": "F",
           "market": "US",
           "count": 4,
-          "cum_period_ret": -2.2
-        },
-        {
-          "ticker": "ENPH",
-          "name": "ENPH",
-          "market": "US",
-          "count": 4,
-          "cum_period_ret": -13.2
+          "cum_period_ret": 51.1
         },
         {
           "ticker": "UPS",
@@ -20398,6 +20391,13 @@
           "market": "US",
           "count": 3,
           "cum_period_ret": 1.7
+        },
+        {
+          "ticker": "FDX",
+          "name": "FDX",
+          "market": "US",
+          "count": 3,
+          "cum_period_ret": -8.6
         }
       ],
       "us_stocks": [
@@ -20411,19 +20411,19 @@
           "ticker": "FCX",
           "name": "FCX",
           "count": 7,
-          "cum_period_ret": 42.6
+          "cum_period_ret": 10.3
         },
         {
           "ticker": "ETSY",
           "name": "ETSY",
-          "count": 6,
-          "cum_period_ret": 4.5
+          "count": 7,
+          "cum_period_ret": -3.4
         },
         {
           "ticker": "NVDA",
           "name": "輝達",
-          "count": 5,
-          "cum_period_ret": 31.0
+          "count": 6,
+          "cum_period_ret": 24.1
         },
         {
           "ticker": "MRNA",
@@ -20432,10 +20432,10 @@
           "cum_period_ret": -3.2
         },
         {
-          "ticker": "COF",
-          "name": "COF",
+          "ticker": "F",
+          "name": "F",
           "count": 4,
-          "cum_period_ret": -2.2
+          "cum_period_ret": 51.1
         }
       ],
       "tw_stocks": [
@@ -20462,6 +20462,12 @@
           "name": "南電",
           "count": 1,
           "cum_period_ret": 20.6
+        },
+        {
+          "ticker": "2308.TW",
+          "name": "台達電",
+          "count": 1,
+          "cum_period_ret": 3.8
         }
       ],
       "rebalances": [
@@ -20478,26 +20484,26 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "DVN",
-              "name": "DVN",
-              "market": "US",
-              "weight": 64.5,
-              "entry_price": 42.52,
-              "exit_price": 48.02,
-              "period_ret": 12.94,
+              "ticker": "3189.TW",
+              "name": "景碩",
+              "market": "TW",
+              "weight": 62.0,
+              "entry_price": 234.5,
+              "exit_price": 201.0,
+              "period_ret": -14.29,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
             },
             {
               "rank": 2,
-              "ticker": "3189.TW",
-              "name": "景碩",
-              "market": "TW",
-              "weight": 22.4,
-              "entry_price": 234.5,
-              "exit_price": 201.0,
-              "period_ret": -14.29,
+              "ticker": "PFE",
+              "name": "PFE",
+              "market": "US",
+              "weight": 17.7,
+              "entry_price": 46.32,
+              "exit_price": 39.77,
+              "period_ret": -14.14,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -20507,7 +20513,7 @@
               "ticker": "AVGO",
               "name": "博通",
               "market": "US",
-              "weight": 13.1,
+              "weight": 20.3,
               "entry_price": 60.45,
               "exit_price": 48.64,
               "period_ret": -19.53,
@@ -20530,10 +20536,23 @@
           "picks": [
             {
               "rank": 1,
+              "ticker": "F",
+              "name": "F",
+              "market": "US",
+              "weight": 31.5,
+              "entry_price": 14.37,
+              "exit_price": 16.6,
+              "period_ret": 15.49,
+              "is_active": false,
+              "action": "🔄 贏家續抱",
+              "tenure_months": 3
+            },
+            {
+              "rank": 2,
               "ticker": "TSLA",
               "name": "特斯拉",
               "market": "US",
-              "weight": 27.0,
+              "weight": 9.8,
               "entry_price": 366.35,
               "exit_price": 396.52,
               "period_ret": 8.23,
@@ -20542,27 +20561,14 @@
               "tenure_months": 2
             },
             {
-              "rank": 2,
+              "rank": 3,
               "ticker": "NVDA",
               "name": "輝達",
               "market": "US",
-              "weight": 18.6,
+              "weight": 18.7,
               "entry_price": 31.08,
               "exit_price": 30.15,
               "period_ret": -3.0,
-              "is_active": false,
-              "action": "🔄 贏家續抱",
-              "tenure_months": 2
-            },
-            {
-              "rank": 3,
-              "ticker": "F",
-              "name": "F",
-              "market": "US",
-              "weight": 14.4,
-              "entry_price": 14.37,
-              "exit_price": 16.6,
-              "period_ret": 15.49,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -20647,26 +20653,26 @@
             },
             {
               "rank": 2,
-              "ticker": "3189.TW",
-              "name": "景碩",
-              "market": "TW",
-              "weight": 30.7,
-              "entry_price": 243.0,
-              "exit_price": 227.0,
-              "period_ret": -6.58,
+              "ticker": "F",
+              "name": "F",
+              "market": "US",
+              "weight": 8.5,
+              "entry_price": 13.31,
+              "exit_price": 14.37,
+              "period_ret": 7.98,
               "is_active": false,
-              "action": "🟢 買入建倉",
-              "tenure_months": 1
+              "action": "🔄 贏家續抱 (過熱降權)",
+              "tenure_months": 2
             },
             {
               "rank": 3,
-              "ticker": "NVDA",
-              "name": "輝達",
-              "market": "US",
-              "weight": 27.0,
-              "entry_price": 25.71,
-              "exit_price": 31.08,
-              "period_ret": 20.9,
+              "ticker": "3189.TW",
+              "name": "景碩",
+              "market": "TW",
+              "weight": 49.3,
+              "entry_price": 243.0,
+              "exit_price": 227.0,
+              "period_ret": -6.58,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -20784,7 +20790,7 @@
               "ticker": "WFC",
               "name": "WFC",
               "market": "US",
-              "weight": 18.9,
+              "weight": 22.6,
               "entry_price": 41.63,
               "exit_price": 45.63,
               "period_ret": 9.61,
@@ -20794,13 +20800,13 @@
             },
             {
               "rank": 3,
-              "ticker": "COF",
-              "name": "COF",
+              "ticker": "F",
+              "name": "F",
               "market": "US",
-              "weight": 19.1,
-              "entry_price": 152.5,
-              "exit_price": 140.31,
-              "period_ret": -8.0,
+              "weight": 15.4,
+              "entry_price": 10.46,
+              "exit_price": 13.31,
+              "period_ret": 27.19,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -20885,26 +20891,26 @@
             },
             {
               "rank": 2,
-              "ticker": "SCHW",
-              "name": "SCHW",
+              "ticker": "GOOGL",
+              "name": "谷歌",
               "market": "US",
-              "weight": 18.4,
-              "entry_price": 68.77,
-              "exit_price": 69.37,
-              "period_ret": 0.88,
+              "weight": 24.8,
+              "entry_price": 143.85,
+              "exit_price": 134.68,
+              "period_ret": -6.37,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
             },
             {
               "rank": 3,
-              "ticker": "GOOGL",
-              "name": "谷歌",
+              "ticker": "ETSY",
+              "name": "ETSY",
               "market": "US",
-              "weight": 19.6,
-              "entry_price": 143.85,
-              "exit_price": 134.68,
-              "period_ret": -6.37,
+              "weight": 13.2,
+              "entry_price": 217.32,
+              "exit_price": 200.27,
+              "period_ret": -7.85,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -20937,23 +20943,23 @@
             },
             {
               "rank": 2,
-              "ticker": "COF",
-              "name": "COF",
+              "ticker": "LLY",
+              "name": "禮來",
               "market": "US",
-              "weight": 27.3,
-              "entry_price": 155.57,
-              "exit_price": 148.03,
-              "period_ret": -4.85,
+              "weight": 24.3,
+              "entry_price": 254.39,
+              "exit_price": 219.13,
+              "period_ret": -13.86,
               "is_active": false,
-              "action": "🔄 贏家續抱",
-              "tenure_months": 2
+              "action": "🟢 買入建倉",
+              "tenure_months": 1
             },
             {
               "rank": 3,
               "ticker": "GS",
               "name": "高盛集團",
               "market": "US",
-              "weight": 20.0,
+              "weight": 23.0,
               "entry_price": 355.8,
               "exit_price": 345.84,
               "period_ret": -2.8,
@@ -20992,7 +20998,7 @@
               "ticker": "TSLA",
               "name": "特斯拉",
               "market": "US",
-              "weight": 13.6,
+              "weight": 17.7,
               "entry_price": 239.67,
               "exit_price": 244.83,
               "period_ret": 2.16,
@@ -21002,13 +21008,13 @@
             },
             {
               "rank": 3,
-              "ticker": "COF",
-              "name": "COF",
+              "ticker": "MS",
+              "name": "MS",
               "market": "US",
-              "weight": 21.4,
-              "entry_price": 146.39,
-              "exit_price": 148.8,
-              "period_ret": 1.65,
+              "weight": 17.3,
+              "entry_price": 82.51,
+              "exit_price": 89.55,
+              "period_ret": 8.54,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -21041,13 +21047,13 @@
             },
             {
               "rank": 2,
-              "ticker": "ENPH",
-              "name": "ENPH",
+              "ticker": "NVDA",
+              "name": "輝達",
               "market": "US",
-              "weight": 27.4,
-              "entry_price": 178.9,
-              "exit_price": 172.82,
-              "period_ret": -3.4,
+              "weight": 23.4,
+              "entry_price": 19.57,
+              "exit_price": 21.65,
+              "period_ret": 10.67,
               "is_active": false,
               "action": "🔄 贏家續抱",
               "tenure_months": 2
@@ -21057,7 +21063,7 @@
               "ticker": "COF",
               "name": "COF",
               "market": "US",
-              "weight": 30.3,
+              "weight": 34.3,
               "entry_price": 142.71,
               "exit_price": 155.57,
               "period_ret": 9.01,
@@ -21132,10 +21138,23 @@
           "picks": [
             {
               "rank": 1,
+              "ticker": "NVDA",
+              "name": "輝達",
+              "market": "US",
+              "weight": 65.0,
+              "entry_price": 18.92,
+              "exit_price": 19.57,
+              "period_ret": 3.41,
+              "is_active": false,
+              "action": "🟢 買入建倉",
+              "tenure_months": 1
+            },
+            {
+              "rank": 2,
               "ticker": "UPS",
               "name": "UPS",
               "market": "US",
-              "weight": 56.1,
+              "weight": 18.3,
               "entry_price": 205.25,
               "exit_price": 212.99,
               "period_ret": 3.77,
@@ -21144,30 +21163,17 @@
               "tenure_months": 2
             },
             {
-              "rank": 2,
-              "ticker": "AMAT",
-              "name": "應用材料",
+              "rank": 3,
+              "ticker": "FDX",
+              "name": "FDX",
               "market": "US",
-              "weight": 12.7,
-              "entry_price": 128.62,
-              "exit_price": 132.12,
-              "period_ret": 2.72,
+              "weight": 16.7,
+              "entry_price": 241.74,
+              "exit_price": 240.56,
+              "period_ret": -0.49,
               "is_active": false,
               "action": "🔄 贏家續抱",
               "tenure_months": 2
-            },
-            {
-              "rank": 3,
-              "ticker": "ENPH",
-              "name": "ENPH",
-              "market": "US",
-              "weight": 31.2,
-              "entry_price": 167.45,
-              "exit_price": 178.9,
-              "period_ret": 6.84,
-              "is_active": false,
-              "action": "🟢 買入建倉",
-              "tenure_months": 1
             }
           ]
         },
@@ -21236,10 +21242,23 @@
           "picks": [
             {
               "rank": 1,
+              "ticker": "FCX",
+              "name": "FCX",
+              "market": "US",
+              "weight": 62.0,
+              "entry_price": 38.65,
+              "exit_price": 34.71,
+              "period_ret": -10.19,
+              "is_active": false,
+              "action": "🔄 贏家續抱",
+              "tenure_months": 4
+            },
+            {
+              "rank": 2,
               "ticker": "FDX",
               "name": "FDX",
               "market": "US",
-              "weight": 65.0,
+              "weight": 19.8,
               "entry_price": 252.22,
               "exit_price": 241.74,
               "period_ret": -4.15,
@@ -21248,27 +21267,14 @@
               "tenure_months": 1
             },
             {
-              "rank": 2,
+              "rank": 3,
               "ticker": "UPS",
               "name": "UPS",
               "market": "US",
-              "weight": 23.0,
+              "weight": 18.2,
               "entry_price": 213.36,
               "exit_price": 205.25,
               "period_ret": -3.8,
-              "is_active": false,
-              "action": "🟢 買入建倉",
-              "tenure_months": 1
-            },
-            {
-              "rank": 3,
-              "ticker": "AMAT",
-              "name": "應用材料",
-              "market": "US",
-              "weight": 12.0,
-              "entry_price": 130.45,
-              "exit_price": 128.62,
-              "period_ret": -1.4,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -21349,7 +21355,7 @@
               "period_ret": 16.53,
               "is_active": false,
               "action": "🔄 贏家續抱",
-              "tenure_months": 4
+              "tenure_months": 3
             },
             {
               "rank": 2,
@@ -21444,23 +21450,23 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "DE",
-              "name": "DE",
+              "ticker": "FCX",
+              "name": "FCX",
               "market": "US",
-              "weight": 7.2,
-              "entry_price": 341.37,
-              "exit_price": 343.71,
-              "period_ret": 0.69,
+              "weight": 7.4,
+              "entry_price": 31.62,
+              "exit_price": 33.17,
+              "period_ret": 4.9,
               "is_active": false,
-              "action": "🟢 買入建倉",
-              "tenure_months": 1
+              "action": "🔄 贏家續抱",
+              "tenure_months": 2
             },
             {
               "rank": 2,
               "ticker": "SKYD",
               "name": "Skydance影業",
               "market": "US",
-              "weight": 7.3,
+              "weight": 5.9,
               "entry_price": 92.6,
               "exit_price": 40.87,
               "period_ret": -55.86,
@@ -21470,16 +21476,16 @@
             },
             {
               "rank": 3,
-              "ticker": "FCX",
-              "name": "FCX",
+              "ticker": "DISCA",
+              "name": "DISCA",
               "market": "US",
-              "weight": 1.5,
-              "entry_price": 31.62,
-              "exit_price": 33.17,
-              "period_ret": 4.9,
+              "weight": 2.7,
+              "entry_price": 70.01,
+              "exit_price": 38.39,
+              "period_ret": -45.16,
               "is_active": false,
-              "action": "🔄 贏家續抱",
-              "tenure_months": 3
+              "action": "🟢 買入建倉 (P4高乖離分批低接)",
+              "tenure_months": 1
             }
           ]
         },
@@ -21569,8 +21575,8 @@
               "exit_price": 31.62,
               "period_ret": -8.09,
               "is_active": false,
-              "action": "🔄 贏家續抱 (過熱降權)",
-              "tenure_months": 2
+              "action": "🟢 買入建倉 (過熱降權)",
+              "tenure_months": 1
             },
             {
               "rank": 3,
@@ -21652,13 +21658,13 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "FCX",
-              "name": "FCX",
-              "market": "US",
-              "weight": 49.0,
-              "entry_price": 28.19,
-              "exit_price": 34.4,
-              "period_ret": 22.04,
+              "ticker": "2308.TW",
+              "name": "台達電",
+              "market": "TW",
+              "weight": 45.0,
+              "entry_price": 288.0,
+              "exit_price": 299.0,
+              "period_ret": 3.82,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -21668,7 +21674,7 @@
               "ticker": "TSLA",
               "name": "特斯拉",
               "market": "US",
-              "weight": 40.7,
+              "weight": 43.9,
               "entry_price": 285.0,
               "exit_price": 220.71,
               "period_ret": -22.56,
@@ -21681,7 +21687,7 @@
               "ticker": "ETSY",
               "name": "ETSY",
               "market": "US",
-              "weight": 10.3,
+              "weight": 11.1,
               "entry_price": 217.0,
               "exit_price": 203.07,
               "period_ret": -6.42,
@@ -21747,12 +21753,12 @@
     },
     {
       "year": 2022,
-      "return_pct": -1.87,
+      "return_pct": -8.2,
       "spy_ret_pct": -18.18,
-      "alpha_pct": 16.31,
-      "cum_mult": 147.57,
-      "capital_twd": 147571044.0,
-      "yearly_mdd_pct": -11.92,
+      "alpha_pct": 9.98,
+      "cum_mult": 123.97,
+      "capital_twd": 123974178.0,
+      "yearly_mdd_pct": -15.12,
       "avg_exposure_pct": 20.8,
       "total_rebal_slots": 31,
       "us_slots": 31,
@@ -21760,23 +21766,23 @@
       "us_share_pct": 100.0,
       "tw_share_pct": 0.0,
       "cash_defense_periods": 15,
-      "unique_stocks_count": 14,
-      "unique_us_count": 14,
+      "unique_stocks_count": 15,
+      "unique_us_count": 15,
       "unique_tw_count": 0,
       "top_stocks": [
-        {
-          "ticker": "DVN",
-          "name": "DVN",
-          "market": "US",
-          "count": 5,
-          "cum_period_ret": 14.3
-        },
         {
           "ticker": "COP",
           "name": "康菲石油",
           "market": "US",
           "count": 5,
           "cum_period_ret": 1.5
+        },
+        {
+          "ticker": "DVN",
+          "name": "DVN",
+          "market": "US",
+          "count": 4,
+          "cum_period_ret": 3.2
         },
         {
           "ticker": "MRK",
@@ -21823,16 +21829,16 @@
       ],
       "us_stocks": [
         {
-          "ticker": "DVN",
-          "name": "DVN",
-          "count": 5,
-          "cum_period_ret": 14.3
-        },
-        {
           "ticker": "COP",
           "name": "康菲石油",
           "count": 5,
           "cum_period_ret": 1.5
+        },
+        {
+          "ticker": "DVN",
+          "name": "DVN",
+          "count": 4,
+          "cum_period_ret": 3.2
         },
         {
           "ticker": "MRK",
@@ -22478,23 +22484,10 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "DVN",
-              "name": "DVN",
-              "market": "US",
-              "weight": 12.2,
-              "entry_price": 48.02,
-              "exit_price": 53.36,
-              "period_ret": 11.12,
-              "is_active": false,
-              "action": "🔄 贏家續抱",
-              "tenure_months": 2
-            },
-            {
-              "rank": 2,
               "ticker": "COP",
               "name": "康菲石油",
               "market": "US",
-              "weight": 3.6,
+              "weight": 12.2,
               "entry_price": 70.23,
               "exit_price": 74.72,
               "period_ret": 6.4,
@@ -22503,14 +22496,27 @@
               "tenure_months": 1
             },
             {
-              "rank": 3,
+              "rank": 2,
               "ticker": "XOM",
               "name": "埃克森美孚",
               "market": "US",
-              "weight": 2.9,
+              "weight": 3.7,
               "entry_price": 61.74,
               "exit_price": 65.75,
               "period_ret": 6.5,
+              "is_active": false,
+              "action": "🟢 買入建倉",
+              "tenure_months": 1
+            },
+            {
+              "rank": 3,
+              "ticker": "CVX",
+              "name": "雪佛龍",
+              "market": "US",
+              "weight": 2.9,
+              "entry_price": 127.12,
+              "exit_price": 134.33,
+              "period_ret": 5.67,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -22530,26 +22536,26 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "NVDA",
-              "name": "輝達",
-              "market": "US",
-              "weight": 7.2,
-              "entry_price": 30.15,
-              "exit_price": 24.27,
-              "period_ret": -19.5,
-              "is_active": false,
-              "action": "🔄 贏家續抱",
-              "tenure_months": 3
-            },
-            {
-              "rank": 2,
               "ticker": "F",
               "name": "F",
               "market": "US",
-              "weight": 5.0,
+              "weight": 9.9,
               "entry_price": 16.6,
               "exit_price": 13.13,
               "period_ret": -20.87,
+              "is_active": false,
+              "action": "🔄 贏家續抱",
+              "tenure_months": 4
+            },
+            {
+              "rank": 2,
+              "ticker": "NVDA",
+              "name": "輝達",
+              "market": "US",
+              "weight": 2.6,
+              "entry_price": 30.15,
+              "exit_price": 24.27,
+              "period_ret": -19.5,
               "is_active": false,
               "action": "🔄 贏家續抱",
               "tenure_months": 2
@@ -22559,7 +22565,7 @@
               "ticker": "AVGO",
               "name": "博通",
               "market": "US",
-              "weight": 3.8,
+              "weight": 3.5,
               "entry_price": 61.07,
               "exit_price": 54.37,
               "period_ret": -10.97,
@@ -22573,12 +22579,12 @@
     },
     {
       "year": 2023,
-      "return_pct": 86.61,
+      "return_pct": 81.7,
       "spy_ret_pct": 26.18,
-      "alpha_pct": 60.43,
-      "cum_mult": 275.38,
-      "capital_twd": 275376914.0,
-      "yearly_mdd_pct": -13.52,
+      "alpha_pct": 55.52,
+      "cum_mult": 225.26,
+      "capital_twd": 225259666.0,
+      "yearly_mdd_pct": -12.75,
       "avg_exposure_pct": 82.1,
       "total_rebal_slots": 72,
       "us_slots": 53,
@@ -22633,18 +22639,18 @@
           "cum_period_ret": 7.7
         },
         {
+          "ticker": "LLY",
+          "name": "禮來",
+          "market": "US",
+          "count": 4,
+          "cum_period_ret": 8.0
+        },
+        {
           "ticker": "AVGO",
           "name": "博通",
           "market": "US",
           "count": 3,
           "cum_period_ret": 21.7
-        },
-        {
-          "ticker": "ANET",
-          "name": "Arista Networks",
-          "market": "US",
-          "count": 3,
-          "cum_period_ret": 14.3
         }
       ],
       "us_stocks": [
@@ -22673,16 +22679,16 @@
           "cum_period_ret": 27.4
         },
         {
+          "ticker": "LLY",
+          "name": "禮來",
+          "count": 4,
+          "cum_period_ret": 8.0
+        },
+        {
           "ticker": "AVGO",
           "name": "博通",
           "count": 3,
           "cum_period_ret": 21.7
-        },
-        {
-          "ticker": "ANET",
-          "name": "Arista Networks",
-          "count": 3,
-          "cum_period_ret": 14.3
         }
       ],
       "tw_stocks": [
@@ -23000,23 +23006,10 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "META",
-              "name": "Meta",
-              "market": "US",
-              "weight": 18.8,
-              "entry_price": 301.37,
-              "exit_price": 314.29,
-              "period_ret": 4.29,
-              "is_active": false,
-              "action": "🟢 買入建倉",
-              "tenure_months": 1
-            },
-            {
-              "rank": 2,
               "ticker": "BKNG",
               "name": "Booking Holdings",
               "market": "US",
-              "weight": 9.9,
+              "weight": 22.7,
               "entry_price": 119.37,
               "exit_price": 109.68,
               "period_ret": -8.12,
@@ -23025,17 +23018,30 @@
               "tenure_months": 1
             },
             {
-              "rank": 3,
-              "ticker": "ANET",
-              "name": "Arista Networks",
+              "rank": 2,
+              "ticker": "META",
+              "name": "Meta",
               "market": "US",
-              "weight": 6.3,
-              "entry_price": 46.78,
-              "exit_price": 53.06,
-              "period_ret": 13.42,
+              "weight": 8.5,
+              "entry_price": 301.37,
+              "exit_price": 314.29,
+              "period_ret": 4.29,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
+            },
+            {
+              "rank": 3,
+              "ticker": "LLY",
+              "name": "禮來",
+              "market": "US",
+              "weight": 3.8,
+              "entry_price": 525.07,
+              "exit_price": 566.54,
+              "period_ret": 7.9,
+              "is_active": false,
+              "action": "🔄 贏家續抱",
+              "tenure_months": 2
             }
           ]
         },
@@ -23984,12 +23990,12 @@
     },
     {
       "year": 2024,
-      "return_pct": 107.9,
+      "return_pct": 108.29,
       "spy_ret_pct": 24.89,
-      "alpha_pct": 83.01,
-      "cum_mult": 572.51,
-      "capital_twd": 572506540.0,
-      "yearly_mdd_pct": -7.96,
+      "alpha_pct": 83.41,
+      "cum_mult": 469.2,
+      "capital_twd": 469203422.0,
+      "yearly_mdd_pct": -7.5,
       "avg_exposure_pct": 45.4,
       "total_rebal_slots": 66,
       "us_slots": 61,
@@ -25280,12 +25286,12 @@
     },
     {
       "year": 2025,
-      "return_pct": 57.28,
+      "return_pct": 67.64,
       "spy_ret_pct": 17.72,
-      "alpha_pct": 39.56,
-      "cum_mult": 900.42,
-      "capital_twd": 900420255.0,
-      "yearly_mdd_pct": -20.8,
+      "alpha_pct": 49.92,
+      "cum_mult": 786.58,
+      "capital_twd": 786580651.0,
+      "yearly_mdd_pct": -19.66,
       "avg_exposure_pct": 80.6,
       "total_rebal_slots": 69,
       "us_slots": 61,
@@ -25293,8 +25299,8 @@
       "us_share_pct": 88.4,
       "tw_share_pct": 11.6,
       "cash_defense_periods": 2,
-      "unique_stocks_count": 26,
-      "unique_us_count": 22,
+      "unique_stocks_count": 24,
+      "unique_us_count": 20,
       "unique_tw_count": 4,
       "top_stocks": [
         {
@@ -25317,6 +25323,13 @@
           "market": "US",
           "count": 5,
           "cum_period_ret": 36.1
+        },
+        {
+          "ticker": "WBD",
+          "name": "WBD",
+          "market": "US",
+          "count": 4,
+          "cum_period_ret": 59.4
         },
         {
           "ticker": "WDC",
@@ -25345,13 +25358,6 @@
           "market": "US",
           "count": 3,
           "cum_period_ret": 9.4
-        },
-        {
-          "ticker": "T",
-          "name": "T",
-          "market": "US",
-          "count": 3,
-          "cum_period_ret": 2.0
         }
       ],
       "us_stocks": [
@@ -25374,6 +25380,12 @@
           "cum_period_ret": 36.1
         },
         {
+          "ticker": "WBD",
+          "name": "WBD",
+          "count": 4,
+          "cum_period_ret": 59.4
+        },
+        {
           "ticker": "WDC",
           "name": "威騰電子",
           "count": 3,
@@ -25384,12 +25396,6 @@
           "name": "希捷科技",
           "count": 3,
           "cum_period_ret": 43.3
-        },
-        {
-          "ticker": "PM",
-          "name": "PM",
-          "count": 3,
-          "cum_period_ret": 9.4
         }
       ],
       "tw_stocks": [
@@ -25497,26 +25503,26 @@
             },
             {
               "rank": 2,
-              "ticker": "STX",
-              "name": "希捷科技",
+              "ticker": "WBD",
+              "name": "WBD",
               "market": "US",
-              "weight": 31.1,
-              "entry_price": 271.31,
-              "exit_price": 294.01,
-              "period_ret": 8.37,
+              "weight": 26.9,
+              "entry_price": 24.25,
+              "exit_price": 28.56,
+              "period_ret": 17.77,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
             },
             {
               "rank": 3,
-              "ticker": "MU",
-              "name": "美光科技",
+              "ticker": "STX",
+              "name": "希捷科技",
               "market": "US",
-              "weight": 16.2,
-              "entry_price": 238.52,
-              "exit_price": 324.94,
-              "period_ret": 36.24,
+              "weight": 20.4,
+              "entry_price": 271.31,
+              "exit_price": 294.01,
+              "period_ret": 8.37,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -25536,26 +25542,26 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "WDC",
-              "name": "威騰電子",
+              "ticker": "WBD",
+              "name": "WBD",
               "market": "US",
-              "weight": 58.4,
-              "entry_price": 149.72,
-              "exit_price": 175.33,
-              "period_ret": 17.11,
+              "weight": 55.9,
+              "entry_price": 22.85,
+              "exit_price": 28.76,
+              "period_ret": 25.86,
               "is_active": false,
-              "action": "🟢 買入建倉",
-              "tenure_months": 1
+              "action": "🔄 贏家續抱",
+              "tenure_months": 3
             },
             {
               "rank": 2,
-              "ticker": "APH",
-              "name": "安費諾",
+              "ticker": "WDC",
+              "name": "威騰電子",
               "market": "US",
-              "weight": 23.2,
-              "entry_price": 68.28,
-              "exit_price": 66.49,
-              "period_ret": -2.61,
+              "weight": 26.3,
+              "entry_price": 149.72,
+              "exit_price": 175.33,
+              "period_ret": 17.11,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -25565,7 +25571,7 @@
               "ticker": "STX",
               "name": "希捷科技",
               "market": "US",
-              "weight": 18.4,
+              "weight": 17.7,
               "entry_price": 249.71,
               "exit_price": 276.95,
               "period_ret": 10.91,
@@ -25640,23 +25646,10 @@
           "picks": [
             {
               "rank": 1,
-              "ticker": "APP",
-              "name": "AppLovin",
-              "market": "US",
-              "weight": 45.0,
-              "entry_price": 560.84,
-              "exit_price": 555.12,
-              "period_ret": -1.02,
-              "is_active": false,
-              "action": "🔄 贏家續抱",
-              "tenure_months": 2
-            },
-            {
-              "rank": 2,
               "ticker": "PLTR",
               "name": "Palantir",
               "market": "US",
-              "weight": 24.2,
+              "weight": 50.9,
               "entry_price": 175.45,
               "exit_price": 160.07,
               "period_ret": -8.76,
@@ -25665,11 +25658,24 @@
               "tenure_months": 2
             },
             {
+              "rank": 2,
+              "ticker": "WBD",
+              "name": "WBD",
+              "market": "US",
+              "weight": 17.1,
+              "entry_price": 21.0,
+              "exit_price": 22.85,
+              "period_ret": 8.81,
+              "is_active": false,
+              "action": "🔄 贏家續抱 (過熱降權)",
+              "tenure_months": 2
+            },
+            {
               "rank": 3,
               "ticker": "HOOD",
               "name": "Robinhood",
               "market": "US",
-              "weight": 30.8,
+              "weight": 32.0,
               "entry_price": 128.28,
               "exit_price": 112.46,
               "period_ret": -12.33,
@@ -25760,7 +25766,7 @@
               "ticker": "PLTR",
               "name": "Palantir",
               "market": "US",
-              "weight": 35.8,
+              "weight": 33.7,
               "entry_price": 182.51,
               "exit_price": 175.45,
               "period_ret": -3.87,
@@ -25770,15 +25776,15 @@
             },
             {
               "rank": 3,
-              "ticker": "GOOGL",
-              "name": "谷歌",
+              "ticker": "WBD",
+              "name": "WBD",
               "market": "US",
-              "weight": 22.0,
-              "entry_price": 252.38,
-              "exit_price": 252.32,
-              "period_ret": -0.02,
+              "weight": 24.0,
+              "entry_price": 19.64,
+              "exit_price": 21.0,
+              "period_ret": 6.92,
               "is_active": false,
-              "action": "🟢 買入建倉",
+              "action": "🟢 買入建倉 (P4高乖離分批低接)",
               "tenure_months": 1
             }
           ]
@@ -26634,12 +26640,12 @@
     },
     {
       "year": 2026,
-      "return_pct": 156.98,
-      "spy_ret_pct": 6.58,
-      "alpha_pct": 150.4,
-      "cum_mult": 2313.9,
-      "capital_twd": 2313895395.0,
-      "yearly_mdd_pct": -30.41,
+      "return_pct": 146.47,
+      "spy_ret_pct": 4.23,
+      "alpha_pct": 142.24,
+      "cum_mult": 1938.69,
+      "capital_twd": 1938689005.0,
+      "yearly_mdd_pct": -31.51,
       "avg_exposure_pct": 67.2,
       "total_rebal_slots": 58,
       "us_slots": 58,
@@ -26680,18 +26686,18 @@
           "cum_period_ret": 73.3
         },
         {
-          "ticker": "MU",
-          "name": "美光科技",
-          "market": "US",
-          "count": 5,
-          "cum_period_ret": -15.3
-        },
-        {
           "ticker": "DELL",
           "name": "戴爾科技",
           "market": "US",
           "count": 4,
           "cum_period_ret": 15.1
+        },
+        {
+          "ticker": "NEM",
+          "name": "NEM",
+          "market": "US",
+          "count": 3,
+          "cum_period_ret": 15.5
         },
         {
           "ticker": "MRK",
@@ -26701,11 +26707,11 @@
           "cum_period_ret": -6.9
         },
         {
-          "ticker": "CIEN",
-          "name": "Ciena",
+          "ticker": "MU",
+          "name": "美光科技",
           "market": "US",
-          "count": 2,
-          "cum_period_ret": 59.4
+          "count": 3,
+          "cum_period_ret": -38.7
         }
       ],
       "us_stocks": [
@@ -26734,16 +26740,16 @@
           "cum_period_ret": 73.3
         },
         {
-          "ticker": "MU",
-          "name": "美光科技",
-          "count": 5,
-          "cum_period_ret": -15.3
-        },
-        {
           "ticker": "DELL",
           "name": "戴爾科技",
           "count": 4,
           "cum_period_ret": 15.1
+        },
+        {
+          "ticker": "NEM",
+          "name": "NEM",
+          "count": 3,
+          "cum_period_ret": 15.5
         }
       ],
       "tw_stocks": [],
@@ -26752,7 +26758,7 @@
           "year": 2026,
           "rebal_date": "2026-12-01",
           "entry_date": "2026-12-02",
-          "exit_date": "2026-12-07",
+          "exit_date": "2026-12-11",
           "tranche": "A梯隊 (月初調倉)",
           "exposure_pct": 0.0,
           "breadth": 0.19,
@@ -26764,7 +26770,7 @@
           "year": 2026,
           "rebal_date": "2026-11-23",
           "entry_date": "2026-11-24",
-          "exit_date": "2026-12-07",
+          "exit_date": "2026-12-11",
           "tranche": "B梯隊 (月下旬調倉)",
           "exposure_pct": 0.0,
           "breadth": 0.03,
@@ -26816,8 +26822,8 @@
               "market": "US",
               "weight": 16.6,
               "entry_price": 424.48,
-              "exit_price": 364.09,
-              "period_ret": -14.23,
+              "exit_price": 362.95,
+              "period_ret": -14.5,
               "is_active": false,
               "action": "🟢 買入建倉",
               "tenure_months": 1
@@ -27573,8 +27579,8 @@
               "exit_price": 341.29,
               "period_ret": -11.66,
               "is_active": false,
-              "action": "🔄 贏家續抱",
-              "tenure_months": 4
+              "action": "🟢 買入建倉",
+              "tenure_months": 1
             },
             {
               "rank": 3,
@@ -27659,12 +27665,12 @@
               "ticker": "WDC",
               "name": "威騰電子",
               "market": "US",
-              "weight": 64.1,
+              "weight": 54.5,
               "entry_price": 279.21,
               "exit_price": 254.3,
               "period_ret": -8.92,
               "is_active": false,
-              "action": "🔄 贏家續抱",
+              "action": "🔄 贏家續抱 (過熱降權)",
               "tenure_months": 3
             },
             {
@@ -27672,26 +27678,26 @@
               "ticker": "STX",
               "name": "希捷科技",
               "market": "US",
-              "weight": 21.5,
+              "weight": 21.8,
               "entry_price": 450.04,
               "exit_price": 360.09,
               "period_ret": -19.99,
               "is_active": false,
-              "action": "🔄 贏家續抱",
+              "action": "🔄 贏家續抱 (過熱降權)",
               "tenure_months": 3
             },
             {
               "rank": 3,
-              "ticker": "MU",
-              "name": "美光科技",
+              "ticker": "NEM",
+              "name": "NEM",
               "market": "US",
-              "weight": 14.4,
-              "entry_price": 441.91,
-              "exit_price": 386.33,
-              "period_ret": -12.58,
+              "weight": 23.7,
+              "entry_price": 118.03,
+              "exit_price": 119.84,
+              "period_ret": 1.54,
               "is_active": false,
               "action": "🔄 贏家續抱",
-              "tenure_months": 3
+              "tenure_months": 2
             }
           ]
         },
@@ -27763,7 +27769,7 @@
               "ticker": "WDC",
               "name": "威騰電子",
               "market": "US",
-              "weight": 63.2,
+              "weight": 60.1,
               "entry_price": 192.97,
               "exit_price": 279.21,
               "period_ret": 44.7,
@@ -27776,7 +27782,7 @@
               "ticker": "STX",
               "name": "希捷科技",
               "market": "US",
-              "weight": 25.3,
+              "weight": 20.7,
               "entry_price": 294.01,
               "exit_price": 450.04,
               "period_ret": 53.07,
@@ -27786,16 +27792,16 @@
             },
             {
               "rank": 3,
-              "ticker": "MU",
-              "name": "美光科技",
+              "ticker": "NEM",
+              "name": "NEM",
               "market": "US",
-              "weight": 11.5,
-              "entry_price": 324.94,
-              "exit_price": 441.91,
-              "period_ret": 35.99,
+              "weight": 19.2,
+              "entry_price": 101.99,
+              "exit_price": 118.03,
+              "period_ret": 15.72,
               "is_active": false,
-              "action": "🔄 贏家續抱 (過熱降權)",
-              "tenure_months": 2
+              "action": "🟢 買入建倉",
+              "tenure_months": 1
             }
           ]
         }
@@ -27807,7 +27813,7 @@
       "year": 2026,
       "rebal_date": "2026-12-01",
       "entry_date": "2026-12-02",
-      "exit_date": "2026-12-07",
+      "exit_date": "2026-12-11",
       "tranche": "A梯隊 (月初調倉)",
       "exposure_pct": 0.0,
       "breadth": 0.19,
@@ -27819,7 +27825,7 @@
       "year": 2026,
       "rebal_date": "2026-11-23",
       "entry_date": "2026-11-24",
-      "exit_date": "2026-12-07",
+      "exit_date": "2026-12-11",
       "tranche": "B梯隊 (月下旬調倉)",
       "exposure_pct": 0.0,
       "breadth": 0.03,
@@ -27871,8 +27877,8 @@
           "market": "US",
           "weight": 16.6,
           "entry_price": 424.48,
-          "exit_price": 364.09,
-          "period_ret": -14.23,
+          "exit_price": 362.95,
+          "period_ret": -14.5,
           "is_active": false,
           "action": "🟢 買入建倉",
           "tenure_months": 1
@@ -28628,8 +28634,8 @@
           "exit_price": 341.29,
           "period_ret": -11.66,
           "is_active": false,
-          "action": "🔄 贏家續抱",
-          "tenure_months": 4
+          "action": "🟢 買入建倉",
+          "tenure_months": 1
         },
         {
           "rank": 3,
@@ -28714,12 +28720,12 @@
           "ticker": "WDC",
           "name": "威騰電子",
           "market": "US",
-          "weight": 64.1,
+          "weight": 54.5,
           "entry_price": 279.21,
           "exit_price": 254.3,
           "period_ret": -8.92,
           "is_active": false,
-          "action": "🔄 贏家續抱",
+          "action": "🔄 贏家續抱 (過熱降權)",
           "tenure_months": 3
         },
         {
@@ -28727,26 +28733,26 @@
           "ticker": "STX",
           "name": "希捷科技",
           "market": "US",
-          "weight": 21.5,
+          "weight": 21.8,
           "entry_price": 450.04,
           "exit_price": 360.09,
           "period_ret": -19.99,
           "is_active": false,
-          "action": "🔄 贏家續抱",
+          "action": "🔄 贏家續抱 (過熱降權)",
           "tenure_months": 3
         },
         {
           "rank": 3,
-          "ticker": "MU",
-          "name": "美光科技",
+          "ticker": "NEM",
+          "name": "NEM",
           "market": "US",
-          "weight": 14.4,
-          "entry_price": 441.91,
-          "exit_price": 386.33,
-          "period_ret": -12.58,
+          "weight": 23.7,
+          "entry_price": 118.03,
+          "exit_price": 119.84,
+          "period_ret": 1.54,
           "is_active": false,
           "action": "🔄 贏家續抱",
-          "tenure_months": 3
+          "tenure_months": 2
         }
       ]
     },
@@ -28818,7 +28824,7 @@
           "ticker": "WDC",
           "name": "威騰電子",
           "market": "US",
-          "weight": 63.2,
+          "weight": 60.1,
           "entry_price": 192.97,
           "exit_price": 279.21,
           "period_ret": 44.7,
@@ -28831,7 +28837,7 @@
           "ticker": "STX",
           "name": "希捷科技",
           "market": "US",
-          "weight": 25.3,
+          "weight": 20.7,
           "entry_price": 294.01,
           "exit_price": 450.04,
           "period_ret": 53.07,
@@ -28841,23 +28847,23 @@
         },
         {
           "rank": 3,
-          "ticker": "MU",
-          "name": "美光科技",
+          "ticker": "NEM",
+          "name": "NEM",
           "market": "US",
-          "weight": 11.5,
-          "entry_price": 324.94,
-          "exit_price": 441.91,
-          "period_ret": 35.99,
+          "weight": 19.2,
+          "entry_price": 101.99,
+          "exit_price": 118.03,
+          "period_ret": 15.72,
           "is_active": false,
-          "action": "🔄 贏家續抱 (過熱降權)",
-          "tenure_months": 2
+          "action": "🟢 買入建倉",
+          "tenure_months": 1
         }
       ]
     }
   ],
   "official_active_tranches": {
-    "updated_at": "2026-12-07",
-    "source_db_fingerprint": "2026-12-08|2130.0|2026-12-07|721.14|39909100",
+    "updated_at": "2026-12-11",
+    "source_db_fingerprint": "2026-12-11|2010.0|2026-12-11|705.29|61104900",
     "tranche_a": {
       "tranche_id": "A",
       "tranche_name": "🅰️ A 梯隊 (每月 1 號調倉・佔總資金 50%)",
@@ -28865,7 +28871,7 @@
       "capital_share_pct": 50.0,
       "rebal_date": "2026-12-01",
       "entry_date": "2026-12-02",
-      "next_rebal_date": "2026-12-07",
+      "next_rebal_date": "2026-12-11",
       "exposure_pct": 0.0,
       "defense_reason": "全球寬幅 19.0% (<30% 全面空頭警戒區) ➔ 100% 空倉抱現金避險",
       "previous_rebal_note": "上一期 (2026-11-02) 持倉 LLY / TXN / ADI 已於 2026-12-02 開盤期滿換倉；本期全成分 PIT 動態建倉 100% 純現金防守 (0% 利率・不配置 GLD/IEF/TBF/BIL)",
@@ -28878,7 +28884,7 @@
       "capital_share_pct": 50.0,
       "rebal_date": "2026-11-23",
       "entry_date": "2026-11-24",
-      "next_rebal_date": "2026-12-07",
+      "next_rebal_date": "2026-12-11",
       "exposure_pct": 0.0,
       "defense_reason": "全球寬幅 3.0% (<30% 全面空頭警戒區) ➔ 100% 空倉抱現金避險",
       "previous_rebal_note": "上一期 (2026-10-22) 持倉 MRK / XOM / LLY / TXN 已於 2026-11-24 開盤期滿換倉；本期全成分 PIT 動態建倉 100% 純現金防守 (0% 利率・不配置 GLD/IEF/TBF/BIL)",
@@ -30266,21 +30272,6 @@
         "action": "⚡04/02 P2盤中修復加碼"
       },
       {
-        "date": "2021-12-22",
-        "entry_date": "2021-12-23",
-        "exit_date": "2022-01-25",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "DVN",
-        "name": "DVN",
-        "market": "US",
-        "weight_pct": 64.5,
-        "entry_price": 42.52,
-        "exit_price": 48.02,
-        "period_ret_pct": 12.94,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
         "date": "2022-02-01",
         "entry_date": "2022-02-07",
         "exit_date": "2022-03-02",
@@ -30322,21 +30313,6 @@
         "entry_price": 59.3,
         "exit_price": 60.9,
         "period_ret_pct": 2.7,
-        "is_active": false,
-        "action": "🔄 贏家續抱"
-      },
-      {
-        "date": "2022-01-24",
-        "entry_date": "2022-01-25",
-        "exit_date": "2022-02-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "DVN",
-        "name": "DVN",
-        "market": "US",
-        "weight_pct": 12.2,
-        "entry_price": 48.02,
-        "exit_price": 53.36,
-        "period_ret_pct": 11.12,
         "is_active": false,
         "action": "🔄 贏家續抱"
       },
@@ -30652,7 +30628,7 @@
         "ticker": "COP",
         "name": "康菲石油",
         "market": "US",
-        "weight_pct": 3.6,
+        "weight_pct": 12.2,
         "entry_price": 70.23,
         "exit_price": 74.72,
         "period_ret_pct": 6.4,
@@ -31789,21 +31765,6 @@
         "action": "🟢 買入建倉"
       },
       {
-        "date": "2021-11-01",
-        "entry_date": "2021-11-02",
-        "exit_date": "2021-12-02",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "NVDA",
-        "name": "輝達",
-        "market": "US",
-        "weight_pct": 27.0,
-        "entry_price": 25.71,
-        "exit_price": 31.08,
-        "period_ret_pct": 20.9,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
         "date": "2021-12-01",
         "entry_date": "2021-12-02",
         "exit_date": "2022-01-04",
@@ -31811,10 +31772,40 @@
         "ticker": "NVDA",
         "name": "輝達",
         "market": "US",
-        "weight_pct": 18.6,
+        "weight_pct": 18.7,
         "entry_price": 31.08,
         "exit_price": 30.15,
         "period_ret_pct": -3.0,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2021-06-22",
+        "entry_date": "2021-06-23",
+        "exit_date": "2021-07-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "NVDA",
+        "name": "輝達",
+        "market": "US",
+        "weight_pct": 65.0,
+        "entry_price": 18.92,
+        "exit_price": 19.57,
+        "period_ret_pct": 3.41,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2021-07-22",
+        "entry_date": "2021-07-23",
+        "exit_date": "2021-08-24",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "NVDA",
+        "name": "輝達",
+        "market": "US",
+        "weight_pct": 23.4,
+        "entry_price": 19.57,
+        "exit_price": 21.65,
+        "period_ret_pct": 10.67,
         "is_active": false,
         "action": "🔄 贏家續抱"
       },
@@ -31856,7 +31847,7 @@
         "ticker": "NVDA",
         "name": "輝達",
         "market": "US",
-        "weight_pct": 7.2,
+        "weight_pct": 2.6,
         "entry_price": 30.15,
         "exit_price": 24.27,
         "period_ret_pct": -19.5,
@@ -33466,7 +33457,7 @@
         "ticker": "AMD",
         "name": "超微半導體",
         "market": "US",
-        "weight_pct": 16.4,
+        "weight_pct": 20.1,
         "entry_price": 92.89,
         "exit_price": 92.1,
         "period_ret_pct": -0.85,
@@ -34046,7 +34037,7 @@
         "ticker": "3189.TW",
         "name": "景碩",
         "market": "TW",
-        "weight_pct": 30.7,
+        "weight_pct": 49.3,
         "entry_price": 243.0,
         "exit_price": 227.0,
         "period_ret_pct": -6.58,
@@ -34076,7 +34067,7 @@
         "ticker": "3189.TW",
         "name": "景碩",
         "market": "TW",
-        "weight_pct": 22.4,
+        "weight_pct": 62.0,
         "entry_price": 234.5,
         "exit_price": 201.0,
         "period_ret_pct": -14.29,
@@ -34983,6 +34974,21 @@
         "period_ret_pct": 0.22,
         "is_active": false,
         "action": "🔄 贏家續抱"
+      },
+      {
+        "date": "2021-01-22",
+        "entry_date": "2021-01-25",
+        "exit_date": "2021-02-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "2308.TW",
+        "name": "台達電",
+        "market": "TW",
+        "weight_pct": 45.0,
+        "entry_price": 288.0,
+        "exit_price": 299.0,
+        "period_ret_pct": 3.82,
+        "is_active": false,
+        "action": "🟢 買入建倉"
       },
       {
         "date": "2025-09-02",
@@ -36376,21 +36382,6 @@
         "period_ret_pct": -1.05,
         "is_active": false,
         "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2021-03-22",
-        "entry_date": "2021-03-23",
-        "exit_date": "2021-04-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "DE",
-        "name": "DE",
-        "market": "US",
-        "weight_pct": 7.2,
-        "entry_price": 341.37,
-        "exit_price": 343.71,
-        "period_ret_pct": 0.69,
-        "is_active": false,
-        "action": "🟢 買入建倉"
       }
     ],
     "FCX": [
@@ -36575,21 +36566,6 @@
         "action": "🔄 贏家續抱"
       },
       {
-        "date": "2021-01-22",
-        "entry_date": "2021-01-25",
-        "exit_date": "2021-02-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "FCX",
-        "name": "FCX",
-        "market": "US",
-        "weight_pct": 49.0,
-        "entry_price": 28.19,
-        "exit_price": 34.4,
-        "period_ret_pct": 22.04,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
         "date": "2021-02-22",
         "entry_date": "2021-02-23",
         "exit_date": "2021-03-23",
@@ -36602,7 +36578,7 @@
         "exit_price": 31.62,
         "period_ret_pct": -8.09,
         "is_active": false,
-        "action": "🔄 贏家續抱 (過熱降權)"
+        "action": "🟢 買入建倉 (過熱降權)"
       },
       {
         "date": "2021-03-22",
@@ -36612,7 +36588,7 @@
         "ticker": "FCX",
         "name": "FCX",
         "market": "US",
-        "weight_pct": 1.5,
+        "weight_pct": 7.4,
         "entry_price": 31.62,
         "exit_price": 33.17,
         "period_ret_pct": 4.9,
@@ -36631,6 +36607,21 @@
         "entry_price": 33.17,
         "exit_price": 38.65,
         "period_ret_pct": 16.53,
+        "is_active": false,
+        "action": "🔄 贏家續抱"
+      },
+      {
+        "date": "2021-05-24",
+        "entry_date": "2021-05-25",
+        "exit_date": "2021-06-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "FCX",
+        "name": "FCX",
+        "market": "US",
+        "weight_pct": 62.0,
+        "entry_price": 38.65,
+        "exit_price": 34.71,
+        "period_ret_pct": -10.19,
         "is_active": false,
         "action": "🔄 贏家續抱"
       },
@@ -37403,6 +37394,36 @@
         "action": "🟢 買入建倉"
       },
       {
+        "date": "2021-10-01",
+        "entry_date": "2021-10-04",
+        "exit_date": "2021-11-02",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "F",
+        "name": "F",
+        "market": "US",
+        "weight_pct": 15.4,
+        "entry_price": 10.46,
+        "exit_price": 13.31,
+        "period_ret_pct": 27.19,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2021-11-01",
+        "entry_date": "2021-11-02",
+        "exit_date": "2021-12-02",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "F",
+        "name": "F",
+        "market": "US",
+        "weight_pct": 8.5,
+        "entry_price": 13.31,
+        "exit_price": 14.37,
+        "period_ret_pct": 7.98,
+        "is_active": false,
+        "action": "🔄 贏家續抱 (過熱降權)"
+      },
+      {
         "date": "2021-12-01",
         "entry_date": "2021-12-02",
         "exit_date": "2022-01-04",
@@ -37410,12 +37431,12 @@
         "ticker": "F",
         "name": "F",
         "market": "US",
-        "weight_pct": 14.4,
+        "weight_pct": 31.5,
         "entry_price": 14.37,
         "exit_price": 16.6,
         "period_ret_pct": 15.49,
         "is_active": false,
-        "action": "🟢 買入建倉"
+        "action": "🔄 贏家續抱"
       },
       {
         "date": "2022-01-03",
@@ -37425,7 +37446,7 @@
         "ticker": "F",
         "name": "F",
         "market": "US",
-        "weight_pct": 5.0,
+        "weight_pct": 9.9,
         "entry_price": 16.6,
         "exit_price": 13.13,
         "period_ret_pct": -20.87,
@@ -37472,7 +37493,7 @@
         "ticker": "WFC",
         "name": "WFC",
         "market": "US",
-        "weight_pct": 18.9,
+        "weight_pct": 22.6,
         "entry_price": 41.63,
         "exit_price": 45.63,
         "period_ret_pct": 9.61,
@@ -38150,7 +38171,7 @@
         "ticker": "BKNG",
         "name": "Booking Holdings",
         "market": "US",
-        "weight_pct": 9.9,
+        "weight_pct": 22.7,
         "entry_price": 119.37,
         "exit_price": 109.68,
         "period_ret_pct": -8.12,
@@ -39869,7 +39890,7 @@
         "ticker": "SKYD",
         "name": "Skydance影業",
         "market": "US",
-        "weight_pct": 7.3,
+        "weight_pct": 5.9,
         "entry_price": 92.6,
         "exit_price": 40.87,
         "period_ret_pct": -55.86,
@@ -40750,7 +40771,7 @@
         "ticker": "STX",
         "name": "希捷科技",
         "market": "US",
-        "weight_pct": 31.1,
+        "weight_pct": 20.4,
         "entry_price": 271.31,
         "exit_price": 294.01,
         "period_ret_pct": 8.37,
@@ -40765,7 +40786,7 @@
         "ticker": "STX",
         "name": "希捷科技",
         "market": "US",
-        "weight_pct": 18.4,
+        "weight_pct": 17.7,
         "entry_price": 249.71,
         "exit_price": 276.95,
         "period_ret_pct": 10.91,
@@ -40795,7 +40816,7 @@
         "ticker": "STX",
         "name": "希捷科技",
         "market": "US",
-        "weight_pct": 25.3,
+        "weight_pct": 20.7,
         "entry_price": 294.01,
         "exit_price": 450.04,
         "period_ret_pct": 53.07,
@@ -40810,12 +40831,12 @@
         "ticker": "STX",
         "name": "希捷科技",
         "market": "US",
-        "weight_pct": 21.5,
+        "weight_pct": 21.8,
         "entry_price": 450.04,
         "exit_price": 360.09,
         "period_ret_pct": -19.99,
         "is_active": false,
-        "action": "🔄 贏家續抱"
+        "action": "🔄 贏家續抱 (過熱降權)"
       },
       {
         "date": "2026-04-01",
@@ -42663,51 +42684,6 @@
         "action": "🟢 買入建倉"
       },
       {
-        "date": "2025-12-01",
-        "entry_date": "2025-12-02",
-        "exit_date": "2026-01-05",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "MU",
-        "name": "美光科技",
-        "market": "US",
-        "weight_pct": 16.2,
-        "entry_price": 238.52,
-        "exit_price": 324.94,
-        "period_ret_pct": 36.24,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2026-01-02",
-        "entry_date": "2026-01-05",
-        "exit_date": "2026-02-03",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "MU",
-        "name": "美光科技",
-        "market": "US",
-        "weight_pct": 11.5,
-        "entry_price": 324.94,
-        "exit_price": 441.91,
-        "period_ret_pct": 35.99,
-        "is_active": false,
-        "action": "🔄 贏家續抱 (過熱降權)"
-      },
-      {
-        "date": "2026-02-02",
-        "entry_date": "2026-02-03",
-        "exit_date": "2026-03-03",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "MU",
-        "name": "美光科技",
-        "market": "US",
-        "weight_pct": 14.4,
-        "entry_price": 441.91,
-        "exit_price": 386.33,
-        "period_ret_pct": -12.58,
-        "is_active": false,
-        "action": "🔄 贏家續抱"
-      },
-      {
         "date": "2026-03-02",
         "entry_date": "2026-03-03",
         "exit_date": "2026-04-02",
@@ -42720,7 +42696,7 @@
         "exit_price": 341.29,
         "period_ret_pct": -11.66,
         "is_active": false,
-        "action": "🔄 贏家續抱"
+        "action": "🟢 買入建倉"
       },
       {
         "date": "2026-10-01",
@@ -43299,7 +43275,7 @@
         "ticker": "META",
         "name": "Meta",
         "market": "US",
-        "weight_pct": 18.8,
+        "weight_pct": 8.5,
         "entry_price": 301.37,
         "exit_price": 314.29,
         "period_ret_pct": 4.29,
@@ -44178,36 +44154,6 @@
         "action": "🔄 贏家續抱"
       },
       {
-        "date": "2021-05-24",
-        "entry_date": "2021-05-25",
-        "exit_date": "2021-06-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "AMAT",
-        "name": "應用材料",
-        "market": "US",
-        "weight_pct": 12.0,
-        "entry_price": 130.45,
-        "exit_price": 128.62,
-        "period_ret_pct": -1.4,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2021-06-22",
-        "entry_date": "2021-06-23",
-        "exit_date": "2021-07-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "AMAT",
-        "name": "應用材料",
-        "market": "US",
-        "weight_pct": 12.7,
-        "entry_price": 128.62,
-        "exit_price": 132.12,
-        "period_ret_pct": 2.72,
-        "is_active": false,
-        "action": "🔄 贏家續抱"
-      },
-      {
         "date": "2021-09-22",
         "entry_date": "2021-09-23",
         "exit_date": "2021-10-25",
@@ -44533,6 +44479,21 @@
         "action": "🔄 贏家續抱"
       },
       {
+        "date": "2021-08-23",
+        "entry_date": "2021-08-24",
+        "exit_date": "2021-09-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "LLY",
+        "name": "禮來",
+        "market": "US",
+        "weight_pct": 24.3,
+        "entry_price": 254.39,
+        "exit_price": 219.13,
+        "period_ret_pct": -13.86,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      },
+      {
         "date": "2023-09-01",
         "entry_date": "2023-09-05",
         "exit_date": "2023-10-03",
@@ -44546,6 +44507,21 @@
         "period_ret_pct": -4.15,
         "is_active": false,
         "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2023-10-02",
+        "entry_date": "2023-10-03",
+        "exit_date": "2023-11-02",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "LLY",
+        "name": "禮來",
+        "market": "US",
+        "weight_pct": 3.8,
+        "entry_price": 525.07,
+        "exit_price": 566.54,
+        "period_ret_pct": 7.9,
+        "is_active": false,
+        "action": "🔄 贏家續抱"
       },
       {
         "date": "2023-08-22",
@@ -44884,7 +44860,7 @@
         "ticker": "AVGO",
         "name": "博通",
         "market": "US",
-        "weight_pct": 13.1,
+        "weight_pct": 20.3,
         "entry_price": 60.45,
         "exit_price": 48.64,
         "period_ret_pct": -19.53,
@@ -44899,7 +44875,7 @@
         "ticker": "AVGO",
         "name": "博通",
         "market": "US",
-        "weight_pct": 3.8,
+        "weight_pct": 3.5,
         "entry_price": 61.07,
         "exit_price": 54.37,
         "period_ret_pct": -10.97,
@@ -45521,21 +45497,6 @@
         "entry_price": 27.12,
         "exit_price": 29.4,
         "period_ret_pct": 8.39,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2020-12-01",
-        "entry_date": "2020-12-02",
-        "exit_date": "2021-01-05",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "LRCX",
-        "name": "科林研發",
-        "market": "US",
-        "weight_pct": 18.6,
-        "entry_price": 43.91,
-        "exit_price": 45.26,
-        "period_ret_pct": 3.09,
         "is_active": false,
         "action": "🟢 買入建倉"
       },
@@ -46335,6 +46296,21 @@
         "period_ret_pct": -16.2,
         "is_active": false,
         "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2020-12-01",
+        "entry_date": "2020-12-02",
+        "exit_date": "2021-01-05",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "XLNX",
+        "name": "XLNX",
+        "market": "US",
+        "weight_pct": 13.7,
+        "entry_price": 145.8,
+        "exit_price": 142.29,
+        "period_ret_pct": -2.41,
+        "is_active": false,
+        "action": "🟢 買入建倉 (過熱降權)"
       }
     ],
     "2379": [
@@ -46615,7 +46591,7 @@
         "ticker": "ETSY",
         "name": "ETSY",
         "market": "US",
-        "weight_pct": 65.0,
+        "weight_pct": 66.2,
         "entry_price": 151.38,
         "exit_price": 170.19,
         "period_ret_pct": 12.43,
@@ -46698,6 +46674,21 @@
         "action": "🔄 贏家續抱"
       },
       {
+        "date": "2021-09-01",
+        "entry_date": "2021-09-02",
+        "exit_date": "2021-10-04",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "ETSY",
+        "name": "ETSY",
+        "market": "US",
+        "weight_pct": 13.2,
+        "entry_price": 217.32,
+        "exit_price": 200.27,
+        "period_ret_pct": -7.85,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      },
+      {
         "date": "2021-01-22",
         "entry_date": "2021-01-25",
         "exit_date": "2021-02-23",
@@ -46705,7 +46696,7 @@
         "ticker": "ETSY",
         "name": "ETSY",
         "market": "US",
-        "weight_pct": 10.3,
+        "weight_pct": 11.1,
         "entry_price": 217.0,
         "exit_price": 203.07,
         "period_ret_pct": -6.42,
@@ -46827,12 +46818,27 @@
         "ticker": "FDX",
         "name": "FDX",
         "market": "US",
-        "weight_pct": 65.0,
+        "weight_pct": 19.8,
         "entry_price": 252.22,
         "exit_price": 241.74,
         "period_ret_pct": -4.15,
         "is_active": false,
         "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2021-06-22",
+        "entry_date": "2021-06-23",
+        "exit_date": "2021-07-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "FDX",
+        "name": "FDX",
+        "market": "US",
+        "weight_pct": 16.7,
+        "entry_price": 241.74,
+        "exit_price": 240.56,
+        "period_ret_pct": -0.49,
+        "is_active": false,
+        "action": "🔄 贏家續抱"
       }
     ],
     "DHR": [
@@ -46925,7 +46931,7 @@
         "ticker": "UPS",
         "name": "UPS",
         "market": "US",
-        "weight_pct": 23.0,
+        "weight_pct": 18.2,
         "entry_price": 213.36,
         "exit_price": 205.25,
         "period_ret_pct": -3.8,
@@ -46940,7 +46946,7 @@
         "ticker": "UPS",
         "name": "UPS",
         "market": "US",
-        "weight_pct": 56.1,
+        "weight_pct": 18.3,
         "entry_price": 205.25,
         "exit_price": 212.99,
         "period_ret_pct": 3.77,
@@ -47017,7 +47023,7 @@
         "ticker": "TSLA",
         "name": "特斯拉",
         "market": "US",
-        "weight_pct": 13.6,
+        "weight_pct": 17.7,
         "entry_price": 239.67,
         "exit_price": 244.83,
         "period_ret_pct": 2.16,
@@ -47047,7 +47053,7 @@
         "ticker": "TSLA",
         "name": "特斯拉",
         "market": "US",
-        "weight_pct": 27.0,
+        "weight_pct": 9.8,
         "entry_price": 366.35,
         "exit_price": 396.52,
         "period_ret_pct": 8.23,
@@ -47062,7 +47068,7 @@
         "ticker": "TSLA",
         "name": "特斯拉",
         "market": "US",
-        "weight_pct": 40.7,
+        "weight_pct": 43.9,
         "entry_price": 285.0,
         "exit_price": 220.71,
         "period_ret_pct": -22.56,
@@ -47162,36 +47168,6 @@
         "period_ret_pct": 1.65,
         "is_active": false,
         "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2021-06-22",
-        "entry_date": "2021-06-23",
-        "exit_date": "2021-07-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "ENPH",
-        "name": "ENPH",
-        "market": "US",
-        "weight_pct": 31.2,
-        "entry_price": 167.45,
-        "exit_price": 178.9,
-        "period_ret_pct": 6.84,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2021-07-22",
-        "entry_date": "2021-07-23",
-        "exit_date": "2021-08-24",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "ENPH",
-        "name": "ENPH",
-        "market": "US",
-        "weight_pct": 27.4,
-        "entry_price": 178.9,
-        "exit_price": 172.82,
-        "period_ret_pct": -3.4,
-        "is_active": false,
-        "action": "🔄 贏家續抱"
       },
       {
         "date": "2022-08-01",
@@ -47318,81 +47294,19 @@
         "action": "🔄 贏家續抱"
       }
     ],
-    "COF": [
+    "MS": [
       {
         "date": "2021-08-02",
         "entry_date": "2021-08-03",
         "exit_date": "2021-09-02",
         "tranche": "A梯隊 (月初調倉)",
-        "ticker": "COF",
-        "name": "COF",
+        "ticker": "MS",
+        "name": "MS",
         "market": "US",
-        "weight_pct": 21.4,
-        "entry_price": 146.39,
-        "exit_price": 148.8,
-        "period_ret_pct": 1.65,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2021-10-01",
-        "entry_date": "2021-10-04",
-        "exit_date": "2021-11-02",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "COF",
-        "name": "COF",
-        "market": "US",
-        "weight_pct": 19.1,
-        "entry_price": 152.5,
-        "exit_price": 140.31,
-        "period_ret_pct": -8.0,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2021-07-22",
-        "entry_date": "2021-07-23",
-        "exit_date": "2021-08-24",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "COF",
-        "name": "COF",
-        "market": "US",
-        "weight_pct": 30.3,
-        "entry_price": 142.71,
-        "exit_price": 155.57,
-        "period_ret_pct": 9.01,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2021-08-23",
-        "entry_date": "2021-08-24",
-        "exit_date": "2021-09-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "COF",
-        "name": "COF",
-        "market": "US",
-        "weight_pct": 27.3,
-        "entry_price": 155.57,
-        "exit_price": 148.03,
-        "period_ret_pct": -4.85,
-        "is_active": false,
-        "action": "🔄 贏家續抱"
-      }
-    ],
-    "SCHW": [
-      {
-        "date": "2021-09-01",
-        "entry_date": "2021-09-02",
-        "exit_date": "2021-10-04",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "SCHW",
-        "name": "SCHW",
-        "market": "US",
-        "weight_pct": 18.4,
-        "entry_price": 68.77,
-        "exit_price": 69.37,
-        "period_ret_pct": 0.88,
+        "weight_pct": 17.3,
+        "entry_price": 82.51,
+        "exit_price": 89.55,
+        "period_ret_pct": 8.54,
         "is_active": false,
         "action": "🟢 買入建倉"
       }
@@ -47406,25 +47320,10 @@
         "ticker": "GOOGL",
         "name": "谷歌",
         "market": "US",
-        "weight_pct": 19.6,
+        "weight_pct": 24.8,
         "entry_price": 143.85,
         "exit_price": 134.68,
         "period_ret_pct": -6.37,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
-      {
-        "date": "2025-09-22",
-        "entry_date": "2025-09-23",
-        "exit_date": "2025-10-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "GOOGL",
-        "name": "谷歌",
-        "market": "US",
-        "weight_pct": 22.0,
-        "entry_price": 252.38,
-        "exit_price": 252.32,
-        "period_ret_pct": -0.02,
         "is_active": false,
         "action": "🟢 買入建倉"
       }
@@ -47444,6 +47343,23 @@
         "period_ret_pct": 20.65,
         "is_active": false,
         "action": "🟢 買入建倉"
+      }
+    ],
+    "DISCA": [
+      {
+        "date": "2021-03-22",
+        "entry_date": "2021-03-23",
+        "exit_date": "2021-04-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "DISCA",
+        "name": "DISCA",
+        "market": "US",
+        "weight_pct": 2.7,
+        "entry_price": 70.01,
+        "exit_price": 38.39,
+        "period_ret_pct": -45.16,
+        "is_active": false,
+        "action": "🟢 買入建倉 (P4高乖離分批低接)"
       }
     ],
     "EXPE": [
@@ -47480,6 +47396,23 @@
         "action": "🟢 買入建倉"
       }
     ],
+    "COF": [
+      {
+        "date": "2021-07-22",
+        "entry_date": "2021-07-23",
+        "exit_date": "2021-08-24",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "COF",
+        "name": "COF",
+        "market": "US",
+        "weight_pct": 34.3,
+        "entry_price": 142.71,
+        "exit_price": 155.57,
+        "period_ret_pct": 9.01,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      }
+    ],
     "GS": [
       {
         "date": "2021-08-23",
@@ -47489,7 +47422,7 @@
         "ticker": "GS",
         "name": "高盛集團",
         "market": "US",
-        "weight_pct": 20.0,
+        "weight_pct": 23.0,
         "entry_price": 355.8,
         "exit_price": 345.84,
         "period_ret_pct": -2.8,
@@ -47591,6 +47524,23 @@
         "action": "🟢 買入建倉 (過熱降權)"
       }
     ],
+    "PFE": [
+      {
+        "date": "2021-12-22",
+        "entry_date": "2021-12-23",
+        "exit_date": "2022-01-25",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "PFE",
+        "name": "PFE",
+        "market": "US",
+        "weight_pct": 17.7,
+        "entry_price": 46.32,
+        "exit_price": 39.77,
+        "period_ret_pct": -14.14,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      }
+    ],
     "XOM": [
       {
         "date": "2022-02-01",
@@ -47615,7 +47565,7 @@
         "ticker": "XOM",
         "name": "埃克森美孚",
         "market": "US",
-        "weight_pct": 2.9,
+        "weight_pct": 3.7,
         "entry_price": 61.74,
         "exit_price": 65.75,
         "period_ret_pct": 6.5,
@@ -47696,6 +47646,23 @@
         "entry_price": 431.61,
         "exit_price": 434.05,
         "period_ret_pct": 0.56,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      }
+    ],
+    "CVX": [
+      {
+        "date": "2022-01-24",
+        "entry_date": "2022-01-25",
+        "exit_date": "2022-02-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "CVX",
+        "name": "雪佛龍",
+        "market": "US",
+        "weight_pct": 2.9,
+        "entry_price": 127.12,
+        "exit_price": 134.33,
+        "period_ret_pct": 5.67,
         "is_active": false,
         "action": "🟢 買入建倉"
       }
@@ -48159,21 +48126,6 @@
       }
     ],
     "ANET": [
-      {
-        "date": "2023-10-02",
-        "entry_date": "2023-10-03",
-        "exit_date": "2023-11-02",
-        "tranche": "A梯隊 (月初調倉)",
-        "ticker": "ANET",
-        "name": "Arista Networks",
-        "market": "US",
-        "weight_pct": 6.3,
-        "entry_price": 46.78,
-        "exit_price": 53.06,
-        "period_ret_pct": 13.42,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      },
       {
         "date": "2023-08-22",
         "entry_date": "2023-08-23",
@@ -48886,7 +48838,7 @@
         "ticker": "PLTR",
         "name": "Palantir",
         "market": "US",
-        "weight_pct": 35.8,
+        "weight_pct": 33.7,
         "entry_price": 182.51,
         "exit_price": 175.45,
         "period_ret_pct": -3.87,
@@ -48901,7 +48853,7 @@
         "ticker": "PLTR",
         "name": "Palantir",
         "market": "US",
-        "weight_pct": 24.2,
+        "weight_pct": 50.9,
         "entry_price": 175.45,
         "exit_price": 160.07,
         "period_ret_pct": -8.76,
@@ -49255,21 +49207,6 @@
         "period_ret_pct": -12.51,
         "is_active": false,
         "action": "🟢 買入建倉 (過熱降權)"
-      },
-      {
-        "date": "2025-10-22",
-        "entry_date": "2025-10-23",
-        "exit_date": "2025-11-25",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "APP",
-        "name": "AppLovin",
-        "market": "US",
-        "weight_pct": 45.0,
-        "entry_price": 560.84,
-        "exit_price": 555.12,
-        "period_ret_pct": -1.02,
-        "is_active": false,
-        "action": "🔄 贏家續抱"
       }
     ],
     "HOOD": [
@@ -49311,7 +49248,7 @@
         "ticker": "HOOD",
         "name": "Robinhood",
         "market": "US",
-        "weight_pct": 30.8,
+        "weight_pct": 32.0,
         "entry_price": 128.28,
         "exit_price": 112.46,
         "period_ret_pct": -12.33,
@@ -49343,7 +49280,7 @@
         "ticker": "WDC",
         "name": "威騰電子",
         "market": "US",
-        "weight_pct": 58.4,
+        "weight_pct": 26.3,
         "entry_price": 149.72,
         "exit_price": 175.33,
         "period_ret_pct": 17.11,
@@ -49373,7 +49310,7 @@
         "ticker": "WDC",
         "name": "威騰電子",
         "market": "US",
-        "weight_pct": 63.2,
+        "weight_pct": 60.1,
         "entry_price": 192.97,
         "exit_price": 279.21,
         "period_ret_pct": 44.7,
@@ -49388,12 +49325,12 @@
         "ticker": "WDC",
         "name": "威騰電子",
         "market": "US",
-        "weight_pct": 64.1,
+        "weight_pct": 54.5,
         "entry_price": 279.21,
         "exit_price": 254.3,
         "period_ret_pct": -8.92,
         "is_active": false,
-        "action": "🔄 贏家續抱"
+        "action": "🔄 贏家續抱 (過熱降權)"
       },
       {
         "date": "2026-03-02",
@@ -49456,6 +49393,68 @@
         "action": "🔄 贏家續抱"
       }
     ],
+    "WBD": [
+      {
+        "date": "2025-12-01",
+        "entry_date": "2025-12-02",
+        "exit_date": "2026-01-05",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "WBD",
+        "name": "WBD",
+        "market": "US",
+        "weight_pct": 26.9,
+        "entry_price": 24.25,
+        "exit_price": 28.56,
+        "period_ret_pct": 17.77,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2025-09-22",
+        "entry_date": "2025-09-23",
+        "exit_date": "2025-10-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "WBD",
+        "name": "WBD",
+        "market": "US",
+        "weight_pct": 24.0,
+        "entry_price": 19.64,
+        "exit_price": 21.0,
+        "period_ret_pct": 6.92,
+        "is_active": false,
+        "action": "🟢 買入建倉 (P4高乖離分批低接)"
+      },
+      {
+        "date": "2025-10-22",
+        "entry_date": "2025-10-23",
+        "exit_date": "2025-11-25",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "WBD",
+        "name": "WBD",
+        "market": "US",
+        "weight_pct": 17.1,
+        "entry_price": 21.0,
+        "exit_price": 22.85,
+        "period_ret_pct": 8.81,
+        "is_active": false,
+        "action": "🔄 贏家續抱 (過熱降權)"
+      },
+      {
+        "date": "2025-11-24",
+        "entry_date": "2025-11-25",
+        "exit_date": "2025-12-23",
+        "tranche": "B梯隊 (月下旬調倉)",
+        "ticker": "WBD",
+        "name": "WBD",
+        "market": "US",
+        "weight_pct": 55.9,
+        "entry_price": 22.85,
+        "exit_price": 28.76,
+        "period_ret_pct": 25.86,
+        "is_active": false,
+        "action": "🔄 贏家續抱"
+      }
+    ],
     "DASH": [
       {
         "date": "2025-06-23",
@@ -49490,23 +49489,6 @@
         "action": "🟢 買入建倉"
       }
     ],
-    "APH": [
-      {
-        "date": "2025-11-24",
-        "entry_date": "2025-11-25",
-        "exit_date": "2025-12-23",
-        "tranche": "B梯隊 (月下旬調倉)",
-        "ticker": "APH",
-        "name": "安費諾",
-        "market": "US",
-        "weight_pct": 23.2,
-        "entry_price": 68.28,
-        "exit_price": 66.49,
-        "period_ret_pct": -2.61,
-        "is_active": false,
-        "action": "🟢 買入建倉"
-      }
-    ],
     "NEM": [
       {
         "date": "2025-12-22",
@@ -49522,6 +49504,36 @@
         "period_ret_pct": 16.05,
         "is_active": false,
         "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2026-01-02",
+        "entry_date": "2026-01-05",
+        "exit_date": "2026-02-03",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "NEM",
+        "name": "NEM",
+        "market": "US",
+        "weight_pct": 19.2,
+        "entry_price": 101.99,
+        "exit_price": 118.03,
+        "period_ret_pct": 15.72,
+        "is_active": false,
+        "action": "🟢 買入建倉"
+      },
+      {
+        "date": "2026-02-02",
+        "entry_date": "2026-02-03",
+        "exit_date": "2026-03-03",
+        "tranche": "A梯隊 (月初調倉)",
+        "ticker": "NEM",
+        "name": "NEM",
+        "market": "US",
+        "weight_pct": 23.7,
+        "entry_price": 118.03,
+        "exit_price": 119.84,
+        "period_ret_pct": 1.54,
+        "is_active": false,
+        "action": "🔄 贏家續抱"
       },
       {
         "date": "2026-01-22",
@@ -49937,8 +49949,8 @@
         "market": "US",
         "weight_pct": 16.6,
         "entry_price": 424.48,
-        "exit_price": 364.09,
-        "period_ret_pct": -14.23,
+        "exit_price": 362.95,
+        "period_ret_pct": -14.5,
         "is_active": false,
         "action": "🟢 買入建倉"
       }

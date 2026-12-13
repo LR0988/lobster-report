@@ -38,6 +38,7 @@ JW_PARQUET_URL = "https://huggingface.co/datasets/jwigginton/timeseries-daily-sp
 JW_CACHE_PATH = os.path.join(PIT_CACHE_DIR, "jw_sp500_daily.parquet") if os.path.exists(os.path.join(PIT_CACHE_DIR, "jw_sp500_daily.parquet")) else "/tmp/jw_sp500_daily.parquet"
 US_PIT_CACHE_PATH = os.path.join(PIT_CACHE_DIR, "us_pit_full_history.pkl")
 US_PIT_TMP_PATH = "/tmp/us_pit_full_history.pkl"
+HF_DELISTED_CACHE_PATH = os.path.join(PIT_CACHE_DIR, "hf_post2020_delisted_us.parquet")
 
 # 經 Yahoo/JW/Qlib 重疊期日報酬相關係數 (corr >= 0.995) 與公司改名紀錄驗證之 S&P 500 代碼更名對映
 SP500_VERIFIED_RENAME_PAIRS = [
@@ -361,7 +362,7 @@ def build_us_pit_database(force_rebuild: bool = False):
         sub_df = sub_df.copy()
         sub_df.index = pd.to_datetime(sub_df.index).tz_localize(None)
         sp_end = sp_max_end_map.get(sym)
-        if sp_end is not None and sp_end < pd.Timestamp("2025-01-01"):
+        if sp_end is not None and sp_end < pd.Timestamp("2026-11-01"):
             if sub_df.index.min() > sp_end + pd.Timedelta(days=10):
                 reuse_blocked.append(sym)
                 continue
@@ -407,6 +408,93 @@ def build_us_pit_database(force_rebuild: bool = False):
         jw_all_map[sym] = grp_s
         if sym not in existing_map and sym not in yf_data:
             jw_map[sym] = grp_s
+
+    # Patch B: 載入 HuggingFace (siddharthmb/stocks-ohlcv, 2011~2026-01) 補齊 2020-11 與 2024-03 截斷之 46 檔 S&P 500 歷史成分/下市股
+    if not os.path.exists(HF_DELISTED_CACHE_PATH):
+        from fetch_hf_delisted_backfill import build_hf_delisted_backfill
+        build_hf_delisted_backfill(force_rebuild=False)
+    hf_delisted_map = {}
+    if os.path.exists(HF_DELISTED_CACHE_PATH):
+        df_hf_all = pd.read_parquet(HF_DELISTED_CACHE_PATH)
+        df_hf_all["date"] = pd.to_datetime(df_hf_all["date"])
+        hf_accepted, hf_rejected = [], []
+        for sym, grp in df_hf_all.groupby("symbol"):
+            g_h = grp.drop_duplicates(subset=["date"]).set_index("date").sort_index()
+            if sym == "CTRA":
+                # CTRA 於 2021-10-04 由 COG 更名而來，2021-10-05 前同代碼屬舊有小型股
+                g_h = g_h[g_h.index >= pd.Timestamp("2021-10-06")]
+            sp_end_lim = sp_max_end_map.get(sym, pd.Timestamp("2099-12-31")) + pd.Timedelta(days=20)
+            g_h = g_h[g_h.index <= sp_end_lim]
+            if len(g_h) < 20:
+                hf_rejected.append((sym, "too_short"))
+                continue
+            # 重疊期日報酬相關性檢驗：對照 Qlib (2018+) 或 JW
+            r_h = g_h["adj_close"].pct_change(fill_method=None).dropna()
+            corr_ok = True
+            if sym in qlib_adj_close and sym != "CTRA":
+                r_q = qlib_adj_close[sym].where(qlib_raw_vol[sym] > 0).pct_change(fill_method=None).dropna()
+                ov = r_q.index.intersection(r_h.index)
+                ov_18 = ov[ov >= pd.Timestamp("2018-01-01")]
+                ov_15 = ov[ov >= pd.Timestamp("2015-01-01")]
+                c_18 = float(r_q.loc[ov_18].corr(r_h.loc[ov_18])) if len(ov_18) >= 40 else np.nan
+                c_15 = float(r_q.loc[ov_15].corr(r_h.loc[ov_15])) if len(ov_15) >= 40 else np.nan
+                c_vals = [v for v in (c_18, c_15) if np.isfinite(v)]
+                c_val = max(c_vals) if c_vals else (float(r_q.loc[ov].corr(r_h.loc[ov])) if len(ov) >= 40 else np.nan)
+                if len(ov) >= 40 and (not np.isfinite(c_val) or c_val < 0.985):
+                        # Fallback: 若因歷史 spin-off 造成 Qlib 較低，改檢查 2020+ vs jw_all_map
+                        if sym in jw_all_map:
+                            r_j = jw_all_map[sym]["adj_close"].pct_change(fill_method=None).dropna()
+                            ov_j = r_j.index.intersection(r_h.index)
+                            ov_j = ov_j[ov_j >= pd.Timestamp("2020-11-10")]
+                            c_j = float(r_j.loc[ov_j].corr(r_h.loc[ov_j])) if len(ov_j) >= 40 else 0.0
+                            if not np.isfinite(c_j) or c_j < 0.94:
+                                corr_ok = False
+                                hf_rejected.append((sym, f"qlib={c_val:.3f},jw={c_j:.3f}"))
+                        else:
+                            corr_ok = False
+                            hf_rejected.append((sym, f"qlib={c_val:.3f}"))
+            elif sym in jw_all_map:
+                r_j = jw_all_map[sym]["adj_close"].pct_change(fill_method=None).dropna()
+                ov_j = r_j.index.intersection(r_h.index)
+                if len(ov_j) >= 40:
+                    c_j = float(r_j.loc[ov_j].corr(r_h.loc[ov_j]))
+                    if not np.isfinite(c_j) or c_j < 0.990:
+                        corr_ok = False
+                        hf_rejected.append((sym, f"jw={c_j:.3f}"))
+            if corr_ok:
+                hf_delisted_map[sym] = g_h
+                hf_accepted.append(sym)
+        print(f"  - 🧩 Patch B (HF 補齊 2020-11/2024-03 下市與移除股): 通過驗證 {len(hf_accepted)} 檔 | 隔離 {len(hf_rejected)} 檔 {hf_rejected[:5]}")
+
+        # 針對已存在於 jw_map 之標的 (2024-03 斷崖群如 WBA/PXD/MRO/DFS/K 等)，以 JW 承接 2020-11~2024-03-11，再於 2024-03-11 等比無縫延續 HF 至下市日！
+        for sym, g_h in hf_delisted_map.items():
+            if sym in jw_map:
+                jg = jw_map[sym].copy()
+                jw_end = jg.index.max()
+                hf_ext = g_h[g_h.index > jw_end]
+                if len(hf_ext) > 0:
+                    ov_idx = jg.index.intersection(g_h.index)
+                    ov_d = ov_idx[-1] if len(ov_idx) > 0 else None
+                    if ov_d is not None and g_h.loc[ov_d, "adj_close"] > 0 and jg.loc[ov_d, "adj_close"] > 0:
+                        # 先將 JW 尺度轉移至 HF 尺度? 不可！反向以 JW 錨點或把 HF 按重疊比例對齊 JW/Qlib，並維持 raw_close * volume 守恆
+                        s_adj = float(jg.loc[ov_d, "adj_close"] / g_h.loc[ov_d, "adj_close"])
+                        rc_j = float(jg.loc[ov_d, "close"]) if jg.loc[ov_d, "close"] > 0 else 1.0
+                        rc_h = float(g_h.loc[ov_d, "close"]) if g_h.loc[ov_d, "close"] > 0 else 1.0
+                        rc_sc = rc_j / rc_h
+                        hf_scaled = pd.DataFrame({
+                            "open": (hf_ext["open"] * rc_sc).astype(np.float32),
+                            "high": (hf_ext["high"] * rc_sc).astype(np.float32),
+                            "low": (hf_ext["low"] * rc_sc).astype(np.float32),
+                            "close": (hf_ext["close"] * rc_sc).astype(np.float32),
+                            "adj_close": (hf_ext["adj_close"] * s_adj).astype(np.float32),
+                            "volume": (hf_ext["volume"] / rc_sc).astype(np.float32),
+                        }, index=hf_ext.index)
+                        jg = pd.concat([jg, hf_scaled]).sort_index()
+                        jg = jg[~jg.index.duplicated(keep="first")]
+                        jw_map[sym] = jg
+            elif sym not in existing_map and sym not in yf_data:
+                # 2020-11 斷崖群 (如 SIVB, SBNY, ATVI, TWTR, XLNX 等): 直接寫入 yf_data / jw_map 結構供 Path 2/3 與 Qlib 縫合
+                jw_map[sym] = g_h[["open", "high", "low", "close", "adj_close", "volume"]].copy()
 
     def _clean_tail_and_patch_vol(sym_k, ac_s, ao_s, ah_s, al_s, rc_s, vv_s):
         # 1. 若 YF 在 2020-2024 期間出現 0 成交量缺口 (如 PARA)，用 jw_all_map 真實成交額與股數補齊
@@ -475,6 +563,27 @@ def build_us_pit_database(force_rebuild: bool = False):
                         rc_scale = (rc_ov / qrc_ov) if (rc_ov > 0 and qrc_ov > 0) else 1.0
                         rc.loc[m_pre] = q_rc_s.loc[m_pre] * rc_scale
                         vv.loc[m_pre] = q_vv_s.loc[m_pre] / rc_scale
+            if sym in hf_delisted_map:
+                # 若 existing_map 出現 2024-03-11 之後的缺口 (如 EA / WBD 僅有 2026 單日殘筆)，用 HF 連續日線補齊至 2026-01
+                ac, ao, ah, al, rc, vv = _clean_tail_and_patch_vol(sym, ac, ao, ah, al, rc, vv)
+                cur_last = ac.last_valid_index()
+                gh = hf_delisted_map[sym].reindex(all_dates)
+                if cur_last is not None:
+                    ov_dts = ac.dropna().index.intersection(gh["adj_close"].dropna().index)
+                    if len(ov_dts) > 0:
+                        ov_d = ov_dts[-1]
+                        s_r = float(ac.loc[ov_d] / gh.loc[ov_d, "adj_close"]) if gh.loc[ov_d, "adj_close"] > 0 else 1.0
+                        rc_ex = float(rc.loc[ov_d]) if pd.notna(rc.loc[ov_d]) and rc.loc[ov_d] > 0 else 1.0
+                        rc_h = float(gh.loc[ov_d, "close"]) if pd.notna(gh.loc[ov_d, "close"]) and gh.loc[ov_d, "close"] > 0 else 1.0
+                        rc_sc = rc_ex / rc_h
+                        m_post_hf = (all_dates > cur_last) & gh["adj_close"].notna().values
+                        if m_post_hf.any():
+                            ac.loc[m_post_hf] = (gh["adj_close"].loc[m_post_hf] * s_r).astype(np.float32)
+                            ao.loc[m_post_hf] = (gh["adj_open"].loc[m_post_hf] * s_r).astype(np.float32)
+                            ah.loc[m_post_hf] = (gh["adj_high"].loc[m_post_hf] * s_r).astype(np.float32)
+                            al.loc[m_post_hf] = (gh["adj_low"].loc[m_post_hf] * s_r).astype(np.float32)
+                            rc.loc[m_post_hf] = (gh["close"].loc[m_post_hf] * rc_sc).astype(np.float32)
+                            vv.loc[m_post_hf] = (gh["volume"].loc[m_post_hf] / rc_sc).astype(np.float32)
             ac, ao, ah, al, rc, vv = _clean_tail_and_patch_vol(sym, ac, ao, ah, al, rc, vv)
             adj_close_dict[sym] = ac
             adj_open_dict[sym] = ao
@@ -556,6 +665,11 @@ def build_us_pit_database(force_rebuild: bool = False):
             overlap = q_ac.dropna().index.intersection(p_ac.dropna().index)
             if len(overlap) > 0:
                 ov_dt = overlap[-1]
+                # 若 sym 屬 JW+HF 雙段延長者，優先取 JW 段末尾做為等比對齊錨點 (免於 HF 早期跨段雜訊)
+                if sym in hf_delisted_map and sym in jw_all_map:
+                    ov_jw_q = q_ac.dropna().index.intersection(jw_all_map[sym].index)
+                    if len(ov_jw_q) > 0:
+                        ov_dt = ov_jw_q[-1]
                 if q_ac.loc[ov_dt] > 0 and p_ac.loc[ov_dt] > 0:
                     s_r = float(p_ac.loc[ov_dt] / q_ac.loc[ov_dt])
                     q_ac = q_ac * s_r

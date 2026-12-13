@@ -2,7 +2,7 @@
   "status": "ok",
   "engine_version": "V7.0",
   "engine_codename": "V7.0-Pure-Runner (Cell A · K=5 淨額主帳本 · Net -9 DOF)",
-  "updated_at": "2026-12-13 18:57:18",
+  "updated_at": "2026-12-13 19:54:00",
   "market_date": "2026-12-11",
   "db_source": "tw_stock.db (commodity_futures_daily: 108,997 筆 + macro_indicators DXY + 19 大主力合約)",
   "macro_regime": {
@@ -1233,59 +1233,59 @@
     "sovereign_barbell_3pillar": {
       "months": 264,
       "cta_spy_corr": -0.027,
-      "cta_titan_corr": 0.155,
+      "cta_titan_corr": 0.142,
       "cta_spy_crash_mean_pct": 2.67,
-      "cta_titan_crash_mean_pct": -0.17,
+      "cta_titan_crash_mean_pct": -0.07,
       "spy_crash_months": 40,
-      "titan_crash_months": 41,
+      "titan_crash_months": 42,
       "portfolios": [
         {
-          "cagr_pct": 42.21,
-          "mdd_monthly_pct": -25.31,
-          "sharpe": 1.25,
-          "sortino": 3.34,
-          "calmar": 1.67,
+          "cagr_pct": 41.07,
+          "mdd_monthly_pct": -26.29,
+          "sharpe": 1.22,
+          "sortino": 3.2,
+          "calmar": 1.56,
           "years": {
             "2008": 8.16,
-            "2020": 79.19,
-            "2022": -1.87,
-            "2026": 156.91
+            "2020": 78.71,
+            "2022": -8.2,
+            "2026": 146.47
           },
           "label": "100% 全球泰坦選股 (Global Titan R26)",
-          "spy_crash_mean_pct": -2.61,
-          "titan_crash_mean_pct": -7.2
+          "spy_crash_mean_pct": -2.8,
+          "titan_crash_mean_pct": -7.29
         },
         {
-          "cagr_pct": 33.09,
-          "mdd_monthly_pct": -13.97,
-          "sharpe": 1.48,
-          "sortino": 4.35,
-          "calmar": 2.37,
+          "cagr_pct": 31.76,
+          "mdd_monthly_pct": -15.3,
+          "sharpe": 1.42,
+          "sortino": 3.99,
+          "calmar": 2.08,
           "years": {
-            "2008": -3.23,
-            "2020": 33.17,
-            "2022": -1.6,
-            "2026": 129.98
+            "2008": -3.61,
+            "2020": 32.28,
+            "2022": -8.4,
+            "2026": 123.46
           },
           "label": "50% Titan + 50% 互補策略 V19 (雙柱純股票槓鈴)",
-          "spy_crash_mean_pct": -2.48,
-          "titan_crash_mean_pct": -3.61
+          "spy_crash_mean_pct": -2.68,
+          "titan_crash_mean_pct": -3.82
         },
         {
-          "cagr_pct": 31.51,
-          "mdd_monthly_pct": -12.38,
-          "sharpe": 1.61,
-          "sortino": 4.87,
-          "calmar": 2.55,
+          "cagr_pct": 30.48,
+          "mdd_monthly_pct": -13.31,
+          "sharpe": 1.56,
+          "sortino": 4.52,
+          "calmar": 2.29,
           "years": {
-            "2008": 16.29,
-            "2020": 35.16,
-            "2022": 2.86,
-            "2026": 111.76
+            "2008": 15.92,
+            "2020": 34.51,
+            "2022": -2.64,
+            "2026": 107.2
           },
           "label": "🏆 40% Titan + 40% 互補 V19 + 20% 原物料 CTA V7.0 (主權三柱槓鈴)",
-          "spy_crash_mean_pct": -1.45,
-          "titan_crash_mean_pct": -2.94
+          "spy_crash_mean_pct": -1.62,
+          "titan_crash_mean_pct": -3.08
         }
       ]
     },
@@ -1450,11 +1450,11 @@
     "delayed_24h_next_close_win_years": "19/22",
     "harsh_12bps_cagr_pct": 19.44,
     "retail_sizing_warning_tickers": [
-      "LE=F",
-      "CC=F",
-      "CT=F",
       "KC=F",
-      "SB=F"
+      "CT=F",
+      "CC=F",
+      "SB=F",
+      "LE=F"
     ]
   },
   "crisis_alpha_periods": [

@@ -1334,10 +1334,10 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       ];
     }
     return [
-      { lbl: 'V19 純現金 0% 含盾旗艦 (10–26)', val: `${core10.cagr ?? 23.60}%`, sub: `${core10.mult ?? 35.98}x ｜ Ex26 ${coreEx26.cagr ?? 20.05}% (純股無盾 ${cochamp10.cagr ?? 27.96}%)`, col: '#34D399' },
-      { lbl: '05–26 全22年 & G1/G2', val: `${core05.cagr ?? 22.63}%`, sub: `G1 ${coreG1.cagr ?? 15.91}% / G2 ${coreG2.cagr ?? 29.97}% (G2≥G1 零衰減)`, col: '#38BDF8' },
-      { lbl: '10–26 mMDD / dMDD', val: `${core10.m_mdd ?? -10.40}% / ${core10.d_mdd ?? -14.49}%`, sub: `dd252＋全球寬幅×流動性雙殺純現金 0% 防守 (達標 MDD < 13%)`, col: '#FBBF24' },
-      { lbl: 'Sharpe / Calmar & 換倉', val: `${core10.sharpe ?? 1.74} / ${core10.calmar ?? 2.27}`, sub: `${core10.win_yrs ?? '14/17'} 正報酬年 ｜ 月均換護盾 ${kpis.v3_core?.shield_switches_per_yr ?? 7.6} 次/年`, col: '#A78BFA' },
+      { lbl: 'V19 純現金 0% 含盾旗艦 (10–26)', val: `${core10.cagr ?? 21.82}%`, sub: `${core10.mult ?? 28.27}x ｜ Ex26 ${coreEx26.cagr ?? 18.32}% (純股無盾 ${cochamp10.cagr ?? 27.60}%)`, col: '#34D399' },
+      { lbl: '05–26 全22年 & G1/G2', val: `${core05.cagr ?? 21.13}%`, sub: `G1 ${coreG1.cagr ?? 15.79}% / G2 ${coreG2.cagr ?? 26.93}% (G2≥G1 零衰減)`, col: '#38BDF8' },
+      { lbl: '10–26 mMDD / dMDD', val: `${core10.m_mdd ?? -13.55}% / ${core10.d_mdd ?? -18.29}%`, sub: `dd252＋全球寬幅×流動性雙殺純現金 0% 防守 (嚴格 +1D 護盾延遲・無隔夜跳空偷看)`, col: '#FBBF24' },
+      { lbl: 'Sharpe / Calmar & 換倉', val: `${core10.sharpe ?? 1.59} / ${core10.calmar ?? 1.61}`, sub: `${core10.win_yrs ?? '14/17'} 正報酬年 ｜ 月均換護盾 ${kpis.v3_core?.shield_switches_per_yr ?? 7.5} 次/年`, col: '#A78BFA' },
       { lbl: 'vs 泰坦嚴格正交度', val: `ExSPY +${kpis.v3_core?.corr_ex_spy_vs_titan ?? 0.290}`, sub: `每日重疊 ${kpis.v3_core?.mean_weight_overlap_pct ?? 0.25}% ｜ 當期 ${kpis.v3_core?.active_overlap_count ?? 0} 檔重疊`, col: '#6EE7B7' },
     ];
   }, [
@@ -1508,7 +1508,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const seriesMeta = [
       { key: 'bb70_q', label: `70/30 泰坦×V18 (${bb70q.cagr ?? 38.59}%)`, color: '#F59E0B', width: 2.1 },
       { key: 'bb50_sa', label: `50/50 泰坦×V18 (${bb50sa.cagr ?? 34.97}%)`, color: '#38BDF8', width: 2.5 },
-      { key: 'v3_core', label: `V19_SV90_CASH0 純現金含盾 (${core10.cagr ?? 23.60}%)`, color: '#34D399', width: 3.0 },
+      { key: 'v3_core', label: `V19_SV90_CASH0 純現金含盾 (${core10.cagr ?? 21.82}%)`, color: '#34D399', width: 3.0 },
       { key: 'v7_lowturn', label: `V19_SV90_ENDO 內源版 (${lowturn10.cagr ?? 23.07}%)`, color: '#FB7185', width: 1.5, dash: '2,2' },
       { key: 'v3_champ', label: `V19_SV90_DEF2 (GLD/IEF/BIL對照 ${champ10.cagr ?? 24.40}%)`, color: '#A78BFA', width: 1.9 },
       { key: 'v7_cochamp', label: `V19_SV90_Unsh 純股無盾 (${cochamp10.cagr ?? 27.96}%)`, color: '#FDE047', width: 2.0, dash: '3,2' },
@@ -1664,7 +1664,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', background: 'rgba(0,0,0,0.35)', padding: '4px', borderRadius: '8px' }}>
             {[
-              { id: 'v3_core', label: `💵 V19_SV90_CASH0 純現金含盾 (${core10.cagr ?? 23.60}% / mMDD ${core10.m_mdd ?? -10.40}%)` },
+              { id: 'v3_core', label: `💵 V19_SV90_CASH0 純現金含盾 (${core10.cagr ?? 21.82}% / mMDD ${core10.m_mdd ?? -13.55}%)` },
               { id: 'v7_cochamp', label: `🚀 V19_SV90_Unsh 純股無盾 (${cochamp10.cagr ?? 27.96}% / Cal ${cochamp10.calmar ?? 1.32})` },
               { id: 'v3_champ', label: `🛡️ V19_SV90_DEF2 GLD/BIL對照 (${champ10.cagr ?? 24.40}% / mMDD ${champ10.m_mdd ?? -9.99}%)` },
               { id: 'barbell_50', label: `⚡ 50/50 泰坦×V18 槓鈴 (${bb50sa.cagr ?? 34.97}% / ${bb50sa.win_yrs ?? '16/17'}勝年)` },
@@ -1762,7 +1762,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           <div><strong style={{ color: '#38BDF8' }}>① 器官移植美台異質因子庫</strong>：美股大盤剔除 <code>PB / Rev21</code> 死權，植入跨世代實證有效的 <code>SHY+NOA</code> 與 <code>Cannibal+NoFIP</code>；台股保留 <code>CbOP/Grw/OpLev</code> 高斜率，雙世代 <code>G1 &amp; G2</code> 全池正顯著。</div>
           <div><strong style={{ color: '#34D399' }}>② Bounded Water-Filling 無自由度降集</strong>：廢除繁瑣規則與 <code>&ge;30 DOF</code> 微調，收斂至 <code>&le;15 DOF</code> 實股水位，並鎖死單股上限 <code>&le;28%</code>、行業上限 <code>&le;40%</code>，杜絕極端押寶。</div>
           <div><strong style={{ color: '#A78BFA' }}>③ 雙梯相移同步 (每月 1號 + 22號)</strong>：兩張各 5 檔（合計 8~10 檔）分別鎖定全球泰坦 <code>A/B</code> 梯同日執行，消滅單日行事曆運氣，全期無任何過渡空窗。</div>
-          <div><strong style={{ color: '#FBBF24' }}>④ 事前 SV≤90% 截尾 × dd252＋全球寬幅×流動性雙殺純現金 0% 護盾</strong>：進場前剔除各市場下行波動最差 10%，於 <code>dd252</code> 內生護盾外疊加 <code>全球寬幅&lt;35% 且 流動性緊縮≥2/3</code> 先行雙殺共振減持至 <code>25%</code>（純現金 0% 防守），將 <code>mMDD</code> 壓低至 <strong>-10.40% (&lt;11%)</strong>、<code>Calmar 2.27</code>、<code>10-26</code> 達 <strong>23.60%</strong>。</div>
+          <div><strong style={{ color: '#FBBF24' }}>④ 事前 SV≤90% 截尾 × dd252＋全球寬幅×流動性雙殺純現金 0% 護盾（嚴格 +1D 因果生效）</strong>：進場前剔除各市場下行波動最差 10%，於 <code>dd252</code> 內生護盾外疊加 <code>全球寬幅&lt;35% 且 流動性緊縮≥2/3</code> 先行雙殺共振減持至 <code>25%</code>（嚴格 <code>STRICT_T_PLUS_1_LAG</code> 收盤切倉、隔日生效，杜絕 0ms 隔夜跳空樂觀偏差），將 <code>mMDD</code> 壓低至 <strong>{core10.m_mdd ?? -13.55}%</strong>、<code>Calmar {core10.calmar ?? 1.61}</code>、<code>10-26</code> 達 <strong>{core10.cagr ?? 21.82}%</strong>。</div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '0.5rem' }}>
