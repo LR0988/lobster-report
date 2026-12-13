@@ -2416,9 +2416,9 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
             diagnostics={[
               { label: '全球寬幅', value: brDisplay, tone: isShield ? 'coral' : 'emerald' },
               { label: '股票曝險', value: `${expPct.toFixed(0)}% / 現金 ${cashPct.toFixed(0)}%`, tone: isShield ? 'amber' : 'cyan' },
-              { label: '下次調倉', value: `${rebalCountdown.nextActionLabel} (剩 ${rebalCountdown.daysUntilNext} 天)`, tone: 'slate' },
+              { label: '下次調倉', value: `${dualTrancheGuide?.nextActionLabel || '-'} (剩 ${dualTrancheGuide?.daysUntilNext ?? '-'} 天)`, tone: 'slate' },
             ]}
-            nextRebalText={`${rebalCountdown.nextTrancheBadge} · ${rebalCountdown.nextActionLabel}`}
+            nextRebalText={`${dualTrancheGuide?.nextTrancheBadge || '雙梯排程'} · ${dualTrancheGuide?.nextActionLabel || ''}`}
             emptyTitle="目前應買清單：0 檔（100% 純現金防守）"
             emptyDesc={macro?.sov3_active_leg || '雙梯目前均為 0% 持股，請抱緊現金等待護盾解除，不買 GLD/IEF/TBF/BIL。'}
             picksTitle={`雙梯當期持股 (${heroPicks.length} 檔)`}

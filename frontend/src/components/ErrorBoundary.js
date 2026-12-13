@@ -17,6 +17,7 @@ class ErrorBoundary extends React.Component {
 
   handleClearCacheAndReload = () => {
     try {
+      localStorage.removeItem('active_tab');
       localStorage.removeItem('market_operations_model_v2');
       localStorage.removeItem('market_operations_mode_v2');
       localStorage.removeItem('market_backtest_model_v2');
