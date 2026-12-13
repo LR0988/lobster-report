@@ -460,4 +460,17 @@
    - **8-Gate Torture Audit + 12+8 Gen-2 Gatekeeper 全通關**：`Grid-A/B/C/D 108/108 (100.0%)`（`Grid-B 27/27 40.92%~47.78% > Base 38.94%`）、`TrueJK3 = 39.24% / JK5 = 34.39%`、`Ex26 = 41.99%`、`Era1 = 24.86% / Era2 = 69.62%`、`Harsh2x = 43.06%`、`LOO: MS 22.63% -> P1 30.35% | P2 45.39% -> Dual 47.78%`、**`Raw-SQL Cutoff 2023-06-30 max_abs_diff = 0.00e+00`**、`ZeroVol = 0`、`ZeroTrough = True`。
    - **實盤訊號 (`2026-11-17`)**：`Exposure = 0.0%`（`tw_br = 15.9%`, `gb = 35.0%`, `wf_active = True` — `100%` 現金護盾）。
 
+---
+
+## 🛢️ 二十二、 2026-12-13 全球原物料期貨 CTA 泰坦 `V7.0-Pure-Runner` (`Cell A` · `K=5` · 淨減 `-9 DOF`) 正式部署上線
+
+1. **三委員對抗式審計與減法純化 (`Net -9 DOF`)**：
+   - 依 Frank 拍板選用 **選項 A (`Cell A: V7.0-Pure-Runner`)** 取代舊版 `V6.0`：導入 **`K=5` 日交錯 `1/5` 淨額主帳本**（徹底歸零星期換倉相位極差 `0.00%`）、修復 **`UNTRAD` 鎖倉預留上限漏洞**（`MaxGross` 嚴控 `<= 1.950x`、`UNTRAD=0`，根除 V6.0 `2.637x` 爆倉破口）、拔除單相位過擬合贅肉與右尾砍傷（`-M6 雙棘輪`, `-M4`, `-m200_b`, `-veto_event_spike`, `ts_entry=0.60`）並加入因果驗證之 **`GLD_Strict`** 黃金動能停泊鎖 (`t=+2.37`)。
+   - **墓碑歸檔 (`🪦 #94 ~ #99`)**：封死 `UNTRAD 2.637x` 漏鎖、單相運氣與單相贅肉、M4 砍右尾 (`-2.42%/年`)、`V7-A` 空槽持有 `-43.66% mMDD`、`top_keep/gld_drift_tol` 死參數、`CS_Carry/RSJ/IO20` 共線因子，並實證 `2016–2019` 頁岩油盤整期 (`+1.84%`) vs `2020–2026 OOS (+28.29%)` 屬實體商品宏觀體制鏡像。
+2. **權威實證成績 (`tw_stock.db 2005-01-03 ~ 2026-12-11`, Strict T+1 Open, 6 bps, 與研發核 `0.00e+00` 差分)**：
+   - **CTA 旗艦表現**：**`CAGR +21.69%` (`74.32x`)**、`Ex-2026 +21.32%`、`G1 +25.55%` / `G2 +17.92%` (**`20–26 OOS +28.29%`**)、**`mMDD -23.19%`** / **`dMDD -23.19%`**、**`Sharpe 0.98`**、**`Calmar 0.94`**、勝年 **`19/22`**；子梯隊勝率 **`44.04%` (`PF 1.82`)**、實質主波段 **`PF 2.16`**。
+   - **10/10 審計全通關**：`Grid-54 = 54/54` 全勝修漏 V6.0；`K=1` 五相均 **`21.29%`** (最低 `19.90%`)；`12bps = 19.44%`；`CME-14 = 16.59%`；`24h T+1 Close = 18.10%`；`JK Drop-Top3 = 17.03% / Top5 = 13.92%`；雙截點 (`2015 & 2025`) 未來投毒 **`0.00e+00`**；`Gate 10` **主權三柱零槓桿槓鈴 (`40% Titan + 40% Comp V19 + 20% CTA V7.0`)** 達 **`31.51% CAGR / -12.38% mMDD / Sharpe 1.61 / Sortino 4.87 / Calmar 2.55`**（`2008 +16.29%`, `2022 +2.86%`, `SPY<-3% CTA +2.67%`）。
+   - **部署檔案與 `2026-12-11` 實盤**：[`commodity_cta_service.py`](file:///Users/huanggin-chen/openclaw_test/commodity_cta_service.py)、[`verify_commodity_cta_v7_torture_suite.py`](file:///Users/huanggin-chen/openclaw_test/verify_commodity_cta_v7_torture_suite.py)、[`CommodityCtaDashboard.js`](file:///Users/huanggin-chen/openclaw_test/frontend/src/components/CommodityCtaDashboard.js)、Supabase 與 `lobster-report.vercel.app`；實盤 `CT=F (+17.0%) / HG=F (-6.8%) / ZW=F (-6.8%) / BIL 95.4%`。
+
+
 

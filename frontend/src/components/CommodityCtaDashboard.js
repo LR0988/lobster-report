@@ -18,7 +18,7 @@ export default function CommodityCtaDashboard() {
   // 子分頁: 'active_sizing' | 'radar' | 'backtest' | 'ledger'
   const [activeSubTab, setActiveSubTab] = useState('active_sizing');
   const [sectorFilter, setSectorFilter] = useState('ALL');
-  const [tradeDirFilter, setTradeDirFilter] = useState('ALL'); // 'ALL' | 'SCALED' | 'LONG' | 'SHORT'
+  const [tradeDirFilter, setTradeDirFilter] = useState('ALL'); // 'ALL' | 'SUBSTANTIVE' | 'WIN' | 'LOSS' | 'LONG' | 'SHORT'
   const [tradeTickerFilter, setTradeTickerFilter] = useState('ALL');
   const [showAllTrades, setShowAllTrades] = useState(false);
   const [capitalUsd, setCapitalUsd] = useState(100000); // 預設 $100,000 USD (約 320 萬台幣)
@@ -180,11 +180,14 @@ export default function CommodityCtaDashboard() {
   };
 
   const fs = data?.flagship_summary || {};
-  const v50 = data?.v50_baseline_summary || {};
+  const v60 = data?.v60_baseline_summary || data?.v50_baseline_summary || {};
   const v41 = data?.v41_baseline_summary || {};
   const macro = data?.macro_regime || {};
   const twStats = data?.trade_win_rate_stats || {};
   const aoAudit = data?.anti_overfit_audit || {};
+  const fpAudit = aoAudit?.five_phase_audit || {};
+  const sb3 = aoAudit?.sovereign_barbell_3pillar || {};
+  const taAudit = data?.tradability_audit || {};
   const activePositions = data?.official_active_positions || [];
   const radarList = data?.term_structure_radar || [];
   const ablationTiers = data?.ablation_tiers || [];
@@ -198,8 +201,7 @@ export default function CommodityCtaDashboard() {
   const filteredTrades = useMemo(() => {
     return recentTrades.filter(t => {
       if (tradeTickerFilter !== 'ALL' && t.ticker !== tradeTickerFilter) return false;
-      if (tradeDirFilter === 'SCALED' && !t.scaled_out) return false;
-      if (tradeDirFilter === 'RATCHET' && !t.ratchet_triggered) return false;
+      if (tradeDirFilter === 'SUBSTANTIVE' && (t.peak_weight_pct || 0) < 8.0) return false;
       if (tradeDirFilter === 'WIN' && (t.return_pct || 0) <= 0) return false;
       if (tradeDirFilter === 'LOSS' && (t.return_pct || 0) > 0) return false;
       if (tradeDirFilter === 'LONG' && !t.direction?.includes('做多')) return false;
@@ -235,7 +237,7 @@ export default function CommodityCtaDashboard() {
     const allVals = [];
     eqCurve.forEach(pt => {
       allVals.push(Math.log10(Math.max(pt.cta_titan || 1, 0.3)));
-      if (pt.cta_v50) allVals.push(Math.log10(Math.max(pt.cta_v50, 0.3)));
+      if (pt.cta_v60 || pt.cta_v50) allVals.push(Math.log10(Math.max(pt.cta_v60 || pt.cta_v50, 0.3)));
       if (pt.cta_v41) allVals.push(Math.log10(Math.max(pt.cta_v41, 0.3)));
       allVals.push(Math.log10(Math.max(pt.carry_atr || 1, 0.3)));
       allVals.push(Math.log10(Math.max(pt.spy || 1, 0.3)));
@@ -286,11 +288,11 @@ export default function CommodityCtaDashboard() {
         {eqCurve[0]?.cta_v41 && (
           <path d={buildPath('cta_v41')} fill="none" stroke="#F472B6" strokeWidth="1.7" strokeDasharray="5,3" />
         )}
-        {/* V5.0 前代旗艦基準線 */}
-        {eqCurve[0]?.cta_v50 && (
-          <path d={buildPath('cta_v50')} fill="none" stroke="#10B981" strokeWidth="2.0" strokeDasharray="6,3" />
+        {/* V6.0 修漏洞五相均值基準線 */}
+        {(eqCurve[0]?.cta_v60 || eqCurve[0]?.cta_v50) && (
+          <path d={buildPath(eqCurve[0]?.cta_v60 ? 'cta_v60' : 'cta_v50')} fill="none" stroke="#10B981" strokeWidth="2.0" strokeDasharray="6,3" />
         )}
-        {/* Tier S++: 全球原物料泰坦 CTA 旗艦 V6.0 */}
+        {/* Tier S++: 全球原物料泰坦 CTA 旗艦 V7.0-Pure-Runner */}
         <path d={buildPath('cta_titan')} fill="none" stroke="#F59E0B" strokeWidth="2.9" />
       </svg>
     );
@@ -319,7 +321,7 @@ export default function CommodityCtaDashboard() {
                 borderRadius: '999px',
                 letterSpacing: '0.5px'
               }}>
-                GLOBAL COMMODITY CTA TITAN V6.0
+                GLOBAL COMMODITY CTA TITAN V7.0
               </span>
               <span style={{
                 background: 'rgba(16, 185, 129, 0.18)',
@@ -330,23 +332,22 @@ export default function CommodityCtaDashboard() {
                 borderRadius: '6px',
                 fontWeight: 'bold'
               }}>
-                🗄️ 統一資料庫 tw_stock.db 直連 (19大主力合約 × M1–M8 八重正交雙棘輪 × 雙27/27參數高原)
+                🗄️ 統一資料庫 tw_stock.db 直連 (19大主力合約 × K=5 日交錯淨額主帳本 × 淨減 -9 DOF × 10/10 審計委員認證)
               </span>
               <span style={{ color: '#94A3B8', fontSize: '0.78rem' }}>
-                最新行情基準日：<strong style={{ color: '#FDE68A' }}>{data?.market_date || '2026-11-06'}</strong>
+                最新行情基準日：<strong style={{ color: '#FDE68A' }}>{data?.market_date || '2026-12-11'}</strong>
               </span>
             </div>
             <h2 style={{ margin: '0.55rem 0 0.35rem 0', fontSize: '1.45rem', fontWeight: 800, color: '#FEF3C7' }}>
-              🛢️ 全球原物料期貨 CTA 泰坦量化引擎 V6.0（雙棘輪鎖利 × 量能機構參與 × 單約 1-ATR 風控版）
+              🛢️ 全球原物料期貨 CTA 泰坦量化引擎 V7.0-Pure-Runner（K=5 零相位運氣 × 極簡右尾複利版）
             </h2>
             <p style={{ margin: 0, fontSize: '0.84rem', color: '#CBD5E1', lineHeight: 1.55 }}>
-              從 <strong style={{ color: '#F472B6' }}>Clean V4.1 ({v41.cagr_pct ?? 18.91}% / {twStats.v41_win_rate_clean_pct ?? 46.52}%)</strong>
-              {' '}➔ <strong style={{ color: '#34D399' }}>V5.0 ({v50.cagr_pct ?? 21.2}% / {twStats.v50_win_rate_clean_pct ?? 52.14}%)</strong>
-              {' '}再升級 V6.0 三大物理增量：
-              <strong style={{ color: '#FDE68A' }}> M6 保本＆超額追蹤雙棘輪護盤</strong>、
-              <strong style={{ color: '#FDE68A' }}> M7 Vol20/120 機構量能參與＋低量禁買 (|ρ|={aoAudit.vol20_120_max_abs_corr ?? 0.0281})</strong> 與
-              <strong style={{ color: '#38BDF8' }}> M8 單契約 1-ATR 風險上限＋VolTarget 預算守恆 (21.5%)</strong>，
-              達成全樣本、Ex-2026、12bps 雙倍滑價、Jackknife 與五重換倉週期全面帕累托超越 V5.0。
+              從 <strong style={{ color: '#34D399' }}>修正後 V6.0 五相均值 ({fpAudit.v6_mean_cagr ?? 18.99}% / 最差月回撤 {fpAudit.v6_worst_mdd ?? -27.22}%)</strong>
+              {' '}升級為審計委員會全票核准之 <strong style={{ color: '#FDE68A' }}>Cell A：V7.0-Pure-Runner (+{fs.cagr_pct ?? 21.69}% / {fs.total_multiple ?? 74.32}x / 淨減 -9 DOF)</strong>：
+              導入 <strong style={{ color: '#FDE68A' }}>K=5 日交錯淨額主帳本</strong> 將星期擇時極差歸零 (0.00%)、
+              修復 <strong style={{ color: '#38BDF8' }}>UNTRAD 鎖倉預留上限漏洞</strong>（MaxGross 嚴控 ≤ {taAudit.max_gross_observed ?? 1.95}x）、
+              拔除單相位過擬合贅肉與砍右尾的 M4/M6，並疊加 <strong style={{ color: '#34D399' }}>GLD_Strict 黃金動能停泊鎖</strong>；
+              與 <code>Global Titan + 互補 V19</code> 組成 <strong style={{ color: '#FBBF24' }}>40/40/20 零槓桿三柱槓鈴</strong> 達 <strong>+{sb3?.portfolios?.[2]?.cagr_pct ?? 31.51}% CAGR / Calmar {sb3?.portfolios?.[2]?.calmar ?? 2.55}</strong>。
             </p>
           </div>
 
@@ -386,7 +387,7 @@ export default function CommodityCtaDashboard() {
           </div>
         )}
 
-        {/* 6 大核心權威回測與宏觀 KPI 卡片 (V6.0 M1-M8 帕累托升級) */}
+        {/* 6 大核心權威回測與宏觀 KPI 卡片 (V7.0-Pure-Runner Cell A) */}
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
@@ -394,42 +395,42 @@ export default function CommodityCtaDashboard() {
           marginTop: '1.1rem'
         }}>
           <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(245, 158, 11, 0.45)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🏆 21.8年年化報酬 (Strict T+1 Open)</div>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🏆 22年年化報酬 (Strict T+1 Open)</div>
             <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#FBBF24', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              +{fs.cagr_pct ?? 23.14}%
+              +{fs.cagr_pct ?? 21.69}%
             </div>
             <div style={{ fontSize: '0.73rem', color: '#34D399' }}>
-              累積 <strong>{fs.total_multiple ?? 94.47}x</strong> ｜ Ex-2026: <strong>+{fs.ex_2026_cagr_pct ?? 23.2}%</strong> (V5 {v50.cagr_pct ?? 21.2}%)
+              累積 <strong>{fs.total_multiple ?? 74.32}x</strong> ｜ Ex-2026: <strong>+{fs.ex_2026_cagr_pct ?? 21.32}%</strong> ｜ 20–26 OOS <strong>+{fs.oos_20_26_cagr_pct ?? 28.29}%</strong>
             </div>
           </div>
 
           <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(52, 211, 153, 0.4)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🎯 逐筆真實單筆勝率 (雙階+M6棘輪)</div>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>⚡ K=5 日交錯主帳本 &amp; 零相位運氣</div>
             <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#34D399', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              {twStats.win_rate_clean_pct ?? fs.single_trade_win_rate_pct ?? 53.99}%
+              Spread {fpAudit.v7_k5_phase_spread ?? 0}% <span style={{ fontSize: '0.88rem', color: '#94A3B8' }}>/ K=5</span>
             </div>
             <div style={{ fontSize: '0.73rem', color: '#CBD5E1' }}>
-              {twStats.win_trades ?? 413}/{twStats.total_trades ?? 765} 筆 ｜ 獲利因子 <strong>{twStats.profit_factor ?? fs.profit_factor ?? 1.98}</strong> (V5 {twStats.v50_win_rate_clean_pct ?? 52.14}%)
+              K=1 五相均 <strong>+{fpAudit.v7_mean_cagr ?? 21.29}%</strong> (最低 {fpAudit.v7_min_cagr ?? 19.9}%) ｜ 年周轉 <strong>{taAudit.ann_turnover_netted ?? 31.0}x</strong>
             </div>
           </div>
 
           <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🛡️ 月度最大回撤 &amp; 風險收益比</div>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🛡️ 月度/日度最大回撤 &amp; 風險收益比</div>
             <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#38BDF8', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              {fs.mdd_monthly_pct ?? -21.09}% <span style={{ fontSize: '0.92rem', color: '#94A3B8' }}>/ Sh {fs.sharpe ?? 1.14}</span>
+              {fs.mdd_monthly_pct ?? -23.19}% <span style={{ fontSize: '0.92rem', color: '#94A3B8' }}>/ Sh {fs.sharpe ?? 0.98}</span>
             </div>
             <div style={{ fontSize: '0.73rem', color: '#CBD5E1' }}>
-              日MDD {fs.mdd_daily_pct ?? -22.96}% ｜ Calmar <strong>{fs.calmar ?? 1.1}</strong> (V5 {v50.calmar ?? 0.95})
+              日MDD {fs.mdd_daily_pct ?? -23.19}% ｜ Calmar <strong>{fs.calmar ?? 0.94}</strong> ｜ 勝年 <strong>{fs.win_years ?? '19/22'}</strong>
             </div>
           </div>
 
           <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(167, 139, 250, 0.35)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🧬 九重防過度擬合高原驗證</div>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🏛️ 10-Gate 審計委員會全通關</div>
             <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#C4B5FD', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              雙 {aoAudit.grid_v6_beat_v5_cagr ?? 27}/{aoAudit.grid_total_cells ?? 27} 全勝
+              {aoAudit.all_10_gates_passed ? '10/10 PASS' : 'AUDITING'} <span style={{ fontSize: '0.85rem', color: '#34D399' }}>({aoAudit.net_dof_delta ?? -9} DOF)</span>
             </div>
             <div style={{ fontSize: '0.73rem', color: '#34D399' }}>
-              2x 12bps: <strong>+{aoAudit.harsh_12bps_cagr_pct ?? 20.84}%</strong> ｜ 五重換倉均 <strong>+{aoAudit.five_phase_audit?.v6_mean_cagr ?? 19.16}%</strong>
+              高原 <strong>{aoAudit.grid_54_beat_v6_cagr ?? 54}/54 全勝</strong> ｜ 2x 12bps <strong>+{aoAudit.harsh_12bps_cagr_pct ?? 19.44}%</strong>
             </div>
           </div>
 
@@ -444,9 +445,9 @@ export default function CommodityCtaDashboard() {
           </div>
 
           <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(148, 163, 184, 0.3)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🧭 當前原物料配置與 BIL 護盾</div>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🧭 當期 K=5 曝險 &amp; GLD_Strict / BIL</div>
             <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#FDE68A', marginTop: '0.2rem' }}>
-              廣度 {macro.breadth_200ma_pct ?? 36.8}% &gt; 年線
+              正選 {activePositions.length} 檔 ｜ 廣度 {macro.breadth_200ma_pct ?? 36.8}% &gt; 年線
             </div>
             <div style={{ fontSize: '0.73rem', color: '#94A3B8' }}>
               期貨 {macro.active_futures_weight_pct ?? 0}% ｜ GLD {macro.gld_reserve_weight_pct ?? 0}% ｜ BIL <strong style={{ color: '#34D399' }}>{macro.bil_shield_weight_pct ?? 100}%</strong>
@@ -574,7 +575,7 @@ export default function CommodityCtaDashboard() {
             </div>
           </div>
 
-          {/* V5.0 嚴格 T+1 開盤成交 × 漲跌停鎖死防呆 × 小資金載具限制稽核面板 */}
+          {/* V7.0-Pure-Runner 嚴格 T+1 開盤成交 × UNTRAD 預留上限鎖 × K=5 小資金載具稽核面板 */}
           <div style={{
             background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.35), rgba(15, 23, 42, 0.9))',
             border: '1px solid rgba(16, 185, 129, 0.45)',
@@ -586,25 +587,25 @@ export default function CommodityCtaDashboard() {
             lineHeight: 1.65
           }}>
             <div style={{ fontWeight: 800, color: '#34D399', fontSize: '0.88rem', marginBottom: '0.35rem' }}>
-              🛡️ V6.0 嚴格 T+1 開盤執行架構 (Strict T+1 Open) × 漲跌停/無量日鎖死防呆 × 未來資料投毒 0.00e+00 驗證通過
+              🛡️ V7.0-Pure-Runner 嚴格 T+1 開盤執行 (Strict T+1 Open) × UNTRAD 預留上限 ≤ {taAudit.max_gross_observed ?? 1.95}x × 雙截點投毒 0.00e+00 通過
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.65rem' }}>
               <div>
-                <strong style={{ color: '#FDE68A' }}>① 嚴格 T+1 開盤成交 (零偷吃隔夜跳空)：</strong>
-                訊號 100% 鎖定於 <code>T-1 收盤</code> 產生，換倉日之<strong>隔夜跳空報酬 (Close[t-1]→Open[t]) 嚴格歸屬舊倉位</strong>，新倉位僅於 <code>Open[t]</code> 開盤價成交。計入雙邊滑價 (6 bps) 後年化 <strong style={{ color: '#34D399' }}>+{fs.cagr_pct ?? 23.14}%</strong>；即使雙倍嚴酷成本 (12 bps) 年化仍達 <strong style={{ color: '#38BDF8' }}>+{aoAudit.harsh_12bps_cagr_pct ?? 20.84}%</strong>，極端延遲滿 24 小時至 <code>T+1 收盤</code> 才成交年化亦達 <strong>+{data?.tradability_audit?.delayed_24h_next_close_cagr_pct ?? 17.49}% ({data?.tradability_audit?.delayed_24h_next_close_win_years ?? '18/22'})</strong>。
+                <strong style={{ color: '#FDE68A' }}>① K=5 日交錯主帳本 + 嚴格 T+1 開盤：</strong>
+                每日僅輪動 <code>1/5</code> 梯隊並於主帳本內部淨額對沖（年周轉降至 <strong>{taAudit.ann_turnover_netted ?? 31.0}x</strong>），徹底消除星期換倉擇時運氣 (Phase Spread <strong>0.00%</strong>)。計入 6 bps 滑價年化 <strong style={{ color: '#34D399' }}>+{fs.cagr_pct ?? 21.69}%</strong>；雙倍成本 (12 bps) 達 <strong style={{ color: '#38BDF8' }}>+{taAudit.harsh_12bps_cagr_pct ?? 19.44}%</strong>，極端延遲滿 24 小時至 <code>T+1 收盤</code> 仍達 <strong>+{taAudit.delayed_24h_next_close_cagr_pct ?? 18.1}% ({taAudit.delayed_24h_next_close_win_years ?? '19/22'})</strong>。
               </div>
               <div>
-                <strong style={{ color: '#38BDF8' }}>② 漲跌停鎖死與無量假日禁買賣保護：</strong>
-                當 <code>Open[t]</code> 出現 CBOT/ICE 漲跌停鎖死 (<code>High == Low</code>)、休市無量 (<code>Volume &lt;= 0</code>) 或超過 <code>max(4.5%, 2.5×NATR)</code> 之極端跳空時，系統強制禁止買進或平倉（22 年共攔截延後 <strong>{data?.tradability_audit?.blocked_limit_or_holiday_trades_22y ?? 347} 筆</strong>異常開盤，違規成交次數 <strong>{aoAudit.untradable_violations ?? 0}</strong>）。
+                <strong style={{ color: '#38BDF8' }}>② UNTRAD 鎖倉預留上限修復 × 無量禁買保護：</strong>
+                當 <code>Open[t]</code> 出現漲跌停鎖死 (<code>High == Low</code>)、休市無量或極端跳空時，先鎖定無法交易之舊倉再縮放可交易部位，22 年最大總曝險嚴守 <strong style={{ color: '#34D399' }}>{taAudit.max_gross_observed ?? 1.95}x ≤ 1.95x</strong>（徹底根除 V6.0 2.637x 漏洞；攔截延後 <strong>{taAudit.blocked_limit_or_holiday_trades_22y ?? 484}</strong> 次異常單，違規成交 <strong>{taAudit.untradable_violations ?? 0}</strong>）。
               </div>
               <div>
-                <strong style={{ color: '#C4B5FD' }}>③ 小資金 (&lt;$30萬 USD)「買不到微型合約」解方與實盤帳本嚴格對齊：</strong>
-                當日實盤訊號 100% 由模擬帳本最新交易日動態輸出（絕不雙重標準）。19 檔中有 <strong>14 檔為 CME 集團品種</strong>（具 <code>MCL, MGC, SIL, MHG, XC, XK</code> 微型合約）；遇到無微型合約之 5 檔 ICE/活牛品種可切換上方 ETF 模式，或採用<strong>「💎 純 CME 14 檔子集」</strong>（V6.0 年化仍達 <strong>+{data?.tradability_audit?.cme_14_subset_cagr_pct ?? 18.75}%、月度 MDD {data?.tradability_audit?.cme_14_subset_mdd_pct ?? -21.31}%、{data?.tradability_audit?.cme_14_subset_win_years ?? '19/22'} 勝年</strong>）。
+                <strong style={{ color: '#C4B5FD' }}>③ 小資金微期/ETF 解方與主帳本 100% 同步：</strong>
+                19 檔中有 <strong>14 檔為 CME 集團品種</strong>（具 <code>MCL, MGC, SIL, MHG, XC, XK</code> 微型合約）；遇到無微型合約之 5 檔 ICE/活牛品種可切換上方 ETF 模式，或採用<strong>「💎 純 CME 14 檔子集」</strong>（V7.0 年化仍達 <strong>+{taAudit.cme_14_subset_cagr_pct ?? 16.59}%、月度 MDD {taAudit.cme_14_subset_mdd_pct ?? -21.95}%、{taAudit.cme_14_subset_win_years ?? '18/22'} 勝年</strong>）。
               </div>
             </div>
           </div>
 
-          {/* 官方當期 Top-5 正選持倉與建議買賣口數表 */}
+          {/* 官方當期 K=5 主帳本正選持倉與建議買賣口數表 */}
           <div style={{
             background: 'rgba(15, 23, 42, 0.85)',
             border: '1px solid rgba(245, 158, 11, 0.4)',
@@ -614,10 +615,10 @@ export default function CommodityCtaDashboard() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.08rem', color: '#FDE68A' }}>
-                🏛️ 全球原物料泰坦 CTA V6.0【當期官方實戰正選部位 &amp; 1/ATR 波動率平價口數建議】
+                🏛️ 全球原物料泰坦 CTA V7.0-Pure-Runner【當期 K=5 主帳本官方部位 &amp; 1/ATR 口數建議】
               </h3>
               <span style={{ fontSize: '0.78rem', color: '#94A3B8' }}>
-                規則：單一板塊上限 2 檔 ｜ 逆價差共鳴順勢做多 × 正價差破線做空 ｜ 閒置保證金停泊 <code style={{ color: '#38BDF8' }}>BIL 短債 + GLD 黃金儲備</code>
+                規則：K=5 淨額對沖 ｜ 單板塊上限 2 檔 ｜ 閒置保證金依 <code style={{ color: '#38BDF8' }}>GLD_Strict (MA60/120 &amp; Ret20&gt;0)</code> 動態停泊黃金或 <code>BIL 短債</code>
               </span>
             </div>
 
@@ -631,11 +632,11 @@ export default function CommodityCtaDashboard() {
                 lineHeight: 1.65
               }}>
                 <div style={{ fontWeight: 900, fontSize: '1.0rem', color: '#38BDF8', marginBottom: '0.35rem' }}>
-                  🛡️ 100% 美元短債 (BIL) 防禦空倉護盾啟動中（當期 0 檔原物料符合 V6.0 嚴格突破進場條件）
+                  🛡️ 100% 美元短債 (BIL) 防禦空倉護盾啟動中（當期 0 檔原物料符合 V7.0 K=5 嚴格進場條件）
                 </div>
                 <div style={{ fontSize: '0.82rem', color: '#CBD5E1' }}>
-                  目前最新基準日（<strong style={{ color: '#FDE68A' }}>{data?.market_date || '2026-11-06'}</strong>）全市場 19 檔原物料僅 <strong style={{ color: '#FBBF24' }}>{macro.breadth_200ma_pct ?? 36.8}%</strong> 位於 200 日年線之上，尚未觸發任何多空雙邊突破與期限結構共鳴條件。
-                  V6.0 秉持<strong>「實盤與模擬帳本 100% 一致」</strong>原則（嚴禁硬編碼湊數），將全部保證金自動停泊於 <strong style={{ color: '#34D399' }}>BIL 美國超短天期公債 ({macro.bil_shield_weight_pct ?? 100}%)</strong> 領取無風險短債殖利率（{macro.tbill_collateral_yield_pct ?? 4.45}%），耐心等待下次共鳴趨勢出現。
+                  目前最新基準日（<strong style={{ color: '#FDE68A' }}>{data?.market_date || '2026-12-11'}</strong>）全市場 19 檔原物料僅 <strong style={{ color: '#FBBF24' }}>{macro.breadth_200ma_pct ?? 36.8}%</strong> 位於 200 日年線之上，尚未觸發任何多空雙邊突破與期限結構共鳴條件。
+                  V7.0 秉持<strong>「實盤與模擬帳本 100% 一致」</strong>原則（嚴禁硬編碼湊數），將全部保證金自動停泊於 <strong style={{ color: '#34D399' }}>BIL 美國超短天期公債 ({macro.bil_shield_weight_pct ?? 100}%)</strong>。
                 </div>
               </div>
             ) : (
@@ -693,9 +694,25 @@ export default function CommodityCtaDashboard() {
                         <td style={{ fontWeight: 900, color: '#FBBF24', fontFamily: 'monospace' }}>#{pos.rank}</td>
                         <td style={{ fontWeight: 800, color: '#F8FAFC' }}>
                           {pos.name_zh} <span style={{ color: '#94A3B8', fontSize: '0.74rem' }}>({pos.ticker})</span>
+                          {pos.active_tranches_label && (
+                            <span style={{
+                              display: 'inline-block',
+                              marginLeft: '0.4rem',
+                              padding: '0.08rem 0.4rem',
+                              borderRadius: '4px',
+                              background: 'rgba(56, 189, 248, 0.18)',
+                              color: '#38BDF8',
+                              fontSize: '0.67rem',
+                              fontWeight: 800
+                            }}>
+                              {pos.active_tranches_label}
+                            </span>
+                          )}
                           <div style={{ fontSize: '0.7rem', color: '#38BDF8', marginTop: '2px' }}>{pos.signal_status}</div>
-                          {pos.scaled_out && (
-                            <div style={{ fontSize: '0.68rem', color: '#34D399', fontWeight: 800, marginTop: '2px' }}>🎯 M4 雙階鎖利 38% 已觸發 ({pos.scale_date})</div>
+                          {pos.official_entry_date && (
+                            <div style={{ fontSize: '0.68rem', color: '#34D399', fontWeight: 700, marginTop: '2px' }}>
+                              📅 建倉 {pos.official_entry_date} @ {pos.official_entry_price} (浮動 {pos.unrealized_return_pct >= 0 ? '+' : ''}{pos.unrealized_return_pct}%)
+                            </div>
                           )}
                           {pos.event_signal_badge && (
                             <div style={{ fontSize: '0.68rem', color: '#FBBF24', marginTop: '2px' }}>{pos.event_signal_badge}</div>
@@ -955,12 +972,12 @@ export default function CommodityCtaDashboard() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#FDE68A' }}>
-                📈 2005–2026 (21.85年) 全球原物料泰坦 CTA 旗艦 vs 各階層基準對數累積淨值曲線
+                📈 2005–2026 (21.95年) 全球原物料泰坦 CTA V7.0 vs 各階層基準對數累積淨值曲線
               </h3>
               <div style={{ display: 'flex', gap: '0.85rem', fontSize: '0.76rem', fontWeight: 700, flexWrap: 'wrap' }}>
-                <span style={{ color: '#F59E0B' }}>━━ 🏆 旗艦 V6.0 CTA ({fs.total_multiple ?? 94.47}x)</span>
-                <span style={{ color: '#10B981' }}>┄┄ 前代 V5.0 ({v50.total_multiple ?? 66.76}x)</span>
-                <span style={{ color: '#F472B6' }}>┄┄ Clean V4.1 ({v41.total_multiple ?? 43.96}x)</span>
+                <span style={{ color: '#F59E0B' }}>━━ 🏆 旗艦 V7.0-Pure-Runner ({fs.total_multiple ?? 74.32}x)</span>
+                <span style={{ color: '#10B981' }}>┄┄ 修正後 V6.0 五相均線 ({v60.total_multiple ?? 47.41}x)</span>
+                <span style={{ color: '#F472B6' }}>┄┄ Clean V4.1 ({v41.total_multiple ?? 44.31}x)</span>
                 <span style={{ color: '#A78BFA' }}>━━ Tier 3: Carry + 1/ATR</span>
                 <span style={{ color: '#38BDF8' }}>━━ 標普 500 SPY</span>
                 <span style={{ color: '#94A3B8' }}>┅┅ 被動原物料</span>
@@ -1024,7 +1041,7 @@ export default function CommodityCtaDashboard() {
             </div>
           </div>
 
-          {/* Panel A: 逐筆單筆勝率、M4 雙階鎖利與 M6 雙棘輪護盾解剖看板 */}
+          {/* Panel A: K=5 主帳本實質波段與子梯隊執行透明度看板 */}
           <div style={{
             background: 'rgba(15, 23, 42, 0.85)',
             border: '1px solid rgba(52, 211, 153, 0.4)',
@@ -1033,47 +1050,46 @@ export default function CommodityCtaDashboard() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#34D399' }}>
-                🎯 逐筆單筆勝率與「M4 雙階鎖利 ＋ M6 雙棘輪獲利護盾」解剖看板
+                🎯 V7.0-Pure-Runner K=5 雙層帳本誠實統計（完整右尾複利，絕不為刷帳面勝率砍斷主升段）
               </h3>
               <span style={{ fontSize: '0.76rem', color: '#CBD5E1' }}>
-                Clean V4.1 <strong>{twStats.v41_win_rate_clean_pct ?? 46.52}%</strong> ({twStats.v41_total_trades ?? 933})
-                {' '}➔ V5.0 <strong>{twStats.v50_win_rate_clean_pct ?? 52.14}%</strong> ({twStats.v50_total_trades ?? 817})
-                {' '}➔ V6.0 <strong style={{ color: '#34D399' }}>{twStats.win_rate_clean_pct ?? 53.99}%</strong> ({twStats.total_trades ?? 765} 筆｜棘輪觸發 <strong style={{ color: '#FBBF24' }}>{twStats.ratchet_exits ?? 73}</strong> 筆)
+                子梯隊執行 WR <strong style={{ color: '#34D399' }}>{twStats.sub_tranche_win_rate_pct ?? 44.04}%</strong> (PF {twStats.sub_tranche_pf ?? 1.82}, {twStats.sub_tranche_trades ?? 4087} 筆)
+                {' '}｜ 實質波段 (Peak ≥8%) PF <strong style={{ color: '#FBBF24' }}>{twStats.substantive_pf ?? 2.16}</strong> ({twStats.substantive_trades ?? 870} 筆, 中位持有 {twStats.median_holding_days ?? 21} 天)
               </span>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.7rem', marginBottom: '0.95rem' }}>
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.65rem 0.85rem', borderRadius: '9px', border: '1px solid rgba(52, 211, 153, 0.3)' }}>
-                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>總平倉勝率 (Clean / Raw)</div>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>K=5 單一梯隊執行勝率</div>
                 <div style={{ fontSize: '1.22rem', fontWeight: 900, color: '#34D399', fontFamily: 'monospace' }}>
-                  {twStats.win_rate_clean_pct ?? 53.99}% <span style={{ fontSize: '0.8rem', color: '#94A3B8' }}>({twStats.win_trades ?? 413}勝/{twStats.loss_trades ?? 352}負)</span>
+                  {twStats.sub_tranche_win_rate_pct ?? 44.04}% <span style={{ fontSize: '0.8rem', color: '#94A3B8' }}>({twStats.sub_tranche_trades ?? 4087} 筆)</span>
                 </div>
-                <div style={{ fontSize: '0.7rem', color: '#CBD5E1' }}>Raw {twStats.win_rate_raw_pct ?? 53.33}% ｜ V5 {twStats.v50_win_rate_clean_pct ?? 52.14}% ｜ V4.1 {twStats.v41_win_rate_clean_pct ?? 46.52}%</div>
-              </div>
-
-              <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.65rem 0.85rem', borderRadius: '9px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>做多 / 做空 分項勝率</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#38BDF8', fontFamily: 'monospace' }}>
-                  多 {twStats.long_win_rate_pct ?? 53.2}% ｜ 空 {twStats.short_win_rate_pct ?? 57.1}%
-                </div>
-                <div style={{ fontSize: '0.7rem', color: '#CBD5E1' }}>多 {twStats.long_trades ?? 611} 筆 ｜ 空 {twStats.short_trades ?? 154} 筆</div>
+                <div style={{ fontSize: '0.7rem', color: '#CBD5E1' }}>子梯隊獲利因子 PF <strong>{twStats.sub_tranche_pf ?? 1.82}</strong>（標準順勢右尾分布）</div>
               </div>
 
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.65rem 0.85rem', borderRadius: '9px', border: '1px solid rgba(251, 191, 36, 0.3)' }}>
-                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>M4 雙階鎖利 &amp; M6 棘輪護盾</div>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>主帳本實質波段 (Peak ≥ 8%)</div>
                 <div style={{ fontSize: '1.22rem', fontWeight: 900, color: '#FBBF24', fontFamily: 'monospace' }}>
-                  {twStats.scaled_out_rate_pct ?? 42.9}% <span style={{ fontSize: '0.8rem', color: '#94A3B8' }}>({twStats.scaled_out_trades ?? 328} 鎖 / {twStats.ratchet_exits ?? 73} 棘)</span>
+                  {twStats.substantive_win_rate_pct ?? 38.62}% <span style={{ fontSize: '0.8rem', color: '#34D399' }}>(PF {twStats.substantive_pf ?? 2.16})</span>
                 </div>
-                <div style={{ fontSize: '0.7rem', color: '#CBD5E1' }}>1.8×NATR 鎖 38% ＋ 0.36/0.65×NATR 棘輪</div>
+                <div style={{ fontSize: '0.7rem', color: '#CBD5E1' }}>剔除 1/5 梯隊微型試單雜訊：{twStats.substantive_trades ?? 870} 筆｜中位持有 {twStats.median_holding_days ?? 21} 天</div>
+              </div>
+
+              <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.65rem 0.85rem', borderRadius: '9px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>主帳本全波段 多 / 空 筆數與勝率</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#38BDF8', fontFamily: 'monospace' }}>
+                  多 {twStats.long_win_rate_pct ?? 34.4}% ｜ 空 {twStats.short_win_rate_pct ?? 38.7}%
+                </div>
+                <div style={{ fontSize: '0.7rem', color: '#CBD5E1' }}>多 {twStats.long_trades ?? 842} 筆 ｜ 空 {twStats.short_trades ?? 243} 筆（共 {twStats.total_trades ?? 1085} 筆）</div>
               </div>
 
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.65rem 0.85rem', borderRadius: '9px', border: '1px solid rgba(167, 139, 250, 0.3)' }}>
-                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>獲利因子 / 賺賠比 / 期望值</div>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>主帳本賺賠比 / 右尾期望值</div>
                 <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#C4B5FD', fontFamily: 'monospace' }}>
-                  PF {twStats.profit_factor ?? 1.98} <span style={{ fontSize: '0.8rem', color: '#34D399' }}>(賠率 {twStats.payoff_ratio ?? 1.68}x)</span>
+                  PF {twStats.profit_factor ?? 1.88} <span style={{ fontSize: '0.8rem', color: '#34D399' }}>(賠率 {twStats.payoff_ratio ?? 3.45}x)</span>
                 </div>
                 <div style={{ fontSize: '0.7rem', color: '#CBD5E1' }}>
-                  均賺 +{twStats.avg_win_pct ?? 5.95}% / 均虧 {twStats.avg_loss_pct ?? -3.53}% ｜ EV +{twStats.expectancy_per_trade_pct ?? 1.59}%
+                  均賺 +{twStats.avg_win_pct ?? 13.8}% / 均虧 {twStats.avg_loss_pct ?? -4.0}% ｜ EV +{twStats.expectancy_per_trade_pct ?? 2.3}%
                 </div>
               </div>
             </div>
@@ -1085,11 +1101,10 @@ export default function CommodityCtaDashboard() {
                     <tr>
                       <th>商品 (代碼)</th>
                       <th>板塊</th>
-                      <th>歷史成交筆數</th>
-                      <th>單筆勝率 (含雙階+棘輪)</th>
-                      <th>雙階鎖利觸發率</th>
+                      <th>主帳本波段數</th>
+                      <th>波段勝率</th>
                       <th>單筆平均報酬</th>
-                      <th>22年累計單筆報酬貢獻</th>
+                      <th>22年主帳本累計損益貢獻 (% 淨值)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1098,15 +1113,14 @@ export default function CommodityCtaDashboard() {
                         <td style={{ fontWeight: 700, color: '#FDE68A' }}>{cs.name_zh} ({cs.ticker})</td>
                         <td style={{ color: '#94A3B8' }}>{cs.sector}</td>
                         <td style={{ fontFamily: 'monospace' }}>{cs.count} 筆</td>
-                        <td style={{ fontFamily: 'monospace', fontWeight: 800, color: cs.win_rate_pct >= 50 ? '#34D399' : '#FCA5A5' }}>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 800, color: cs.win_rate_pct >= 40 ? '#34D399' : '#CBD5E1' }}>
                           {cs.win_rate_pct}%
                         </td>
-                        <td style={{ fontFamily: 'monospace', color: '#FBBF24' }}>{cs.scaled_out_pct}%</td>
                         <td style={{ fontFamily: 'monospace', color: cs.avg_return_pct >= 0 ? '#34D399' : '#F87171' }}>
                           {cs.avg_return_pct >= 0 ? '+' : ''}{cs.avg_return_pct}%
                         </td>
-                        <td style={{ fontFamily: 'monospace', fontWeight: 700, color: cs.sum_return_pct >= 0 ? '#38BDF8' : '#F87171' }}>
-                          {cs.sum_return_pct >= 0 ? '+' : ''}{cs.sum_return_pct}%
+                        <td style={{ fontFamily: 'monospace', fontWeight: 800, color: (cs.port_pnl_pct ?? cs.sum_return_pct) >= 0 ? '#38BDF8' : '#F87171' }}>
+                          {(cs.port_pnl_pct ?? cs.sum_return_pct) >= 0 ? '+' : ''}{cs.port_pnl_pct ?? cs.sum_return_pct}%
                         </td>
                       </tr>
                     ))}
@@ -1116,7 +1130,7 @@ export default function CommodityCtaDashboard() {
             )}
           </div>
 
-          {/* Panel B: 九重防過度擬合嚴刑拷打審計報告 */}
+          {/* Panel B: 十重酷刑審計委員會終審報告 + Gate 10 主權三柱槓鈴 */}
           <div style={{
             background: 'rgba(15, 23, 42, 0.85)',
             border: '1px solid rgba(167, 139, 250, 0.45)',
@@ -1125,63 +1139,119 @@ export default function CommodityCtaDashboard() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#C4B5FD' }}>
-                🧬 九重防過度擬合嚴刑拷打審計報告（9-Gate Anti-Overfitting Torture Suite: {aoAudit.all_9_gates_passed ? '9/9 ALL PASS ✅' : aoAudit.all_8_gates_passed ? 'ALL PASS ✅' : 'AUDITING'}）
+                🏛️ 十重酷刑審計委員會終審報告（10-Gate Committee Audit: {aoAudit.all_10_gates_passed ? '10/10 ALL PASS ✅' : 'AUDITING'} ｜ Net ΔDOF = {aoAudit.net_dof_delta ?? -9}）
               </h3>
               <span style={{ fontSize: '0.75rem', color: '#34D399', fontWeight: 700 }}>
-                VOL20_120 max|ρ| = {aoAudit.vol20_120_max_abs_corr ?? 0.0281} ｜ ER40/DXY max|ρ| = {aoAudit.er_dxy_max_abs_corr ?? 0.1303} ｜ 未來投毒差分 {aoAudit.future_poisoning_max_diff ?? 0.0}
+                VOL20_120 max|ρ| = {aoAudit.vol20_120_max_abs_corr ?? 0.0281} ｜ 雙截點 SQL 投毒差分 {aoAudit.future_poisoning_max_diff ?? 0.0} ｜ MaxGross {aoAudit.max_gross_observed ?? 1.95}x (UNTRAD={aoAudit.untradable_violations ?? 0})
               </span>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: '0.75rem', marginBottom: '0.95rem', fontSize: '0.77rem' }}>
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.7rem 0.9rem', borderRadius: '9px', border: '1px solid rgba(167, 139, 250, 0.35)' }}>
-                <div style={{ color: '#A78BFA', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 3A: 核心 3D ±20% (vs V4.1)</div>
-                <div>CAGR 全勝 V4.1：<strong>{aoAudit.grid_beat_v41_cagr ?? 27}/27</strong> ({aoAudit.grid_cagr_range || '+21.85% / +22.64% / +23.64%'})</div>
-                <div>Sh/Cal/WR/MDD 全勝 V4.1：<strong>{aoAudit.grid_beat_v41_sharpe ?? 27}/{aoAudit.grid_beat_v41_calmar ?? 27}/{aoAudit.grid_beat_v41_wr ?? 27}/{aoAudit.grid_beat_v41_mdd ?? 27}</strong></div>
+                <div style={{ color: '#A78BFA', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 5: 雙 27 宮格 54 格 ±20% 參數高原</div>
+                <div>54/54 全勝修正版 V6.0：<strong style={{ color: '#34D399' }}>{aoAudit.grid_54_beat_v6_cagr ?? 54}/54</strong> (Grid-A {aoAudit.grid_a_beat_v6_cagr ?? 27}/27 · Grid-B {aoAudit.grid_b_beat_v6_cagr ?? 27}/27)</div>
+                <div>Grid-A：{aoAudit.grid_cagr_range || '+20.02% / +21.69% / +23.22%'}</div>
               </div>
 
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.7rem 0.9rem', borderRadius: '9px', border: '1px solid rgba(251, 191, 36, 0.35)' }}>
-                <div style={{ color: '#FBBF24', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 3B: M6×M7×M8 ±20% (vs V5.0)</div>
-                <div>CAGR 全勝 V5.0：<strong>{aoAudit.grid_v6_beat_v5_cagr ?? 27}/27</strong> ({aoAudit.grid_v6_cagr_range || '+22.05% / +22.97% / +23.42%'})</div>
-                <div>Sh/Cal/WR/MDD 全勝 V5.0：<strong>{aoAudit.grid_v6_beat_v5_sharpe ?? 27}/{aoAudit.grid_v6_beat_v5_calmar ?? 27}/{aoAudit.grid_v6_beat_v5_wr ?? 27}/{aoAudit.grid_v6_beat_v5_mdd ?? 27}</strong></div>
+                <div style={{ color: '#FBBF24', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 3: 偽造控制組對決 ({aoAudit.falsification_all_beaten ? '全勝 ✅' : '檢查中'})</div>
+                {Array.isArray(aoAudit.falsification_controls) && aoAudit.falsification_controls.map((fc) => (
+                  <div key={fc.code}>{fc.code}: <strong>+{fc.cagr_pct}%</strong> (Cal {fc.calmar})</div>
+                ))}
               </div>
 
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.7rem 0.9rem', borderRadius: '9px', border: '1px solid rgba(52, 211, 153, 0.35)' }}>
-                <div style={{ color: '#34D399', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 4: 刀切剔除前三大獲利合約</div>
-                <div>剔除：<strong>{(aoAudit.jackknife_excluded_top3 || ['HG=F', 'HO=F', 'RB=F']).join(', ')}</strong></div>
-                <div>V6 剩餘 16 檔：<strong style={{ color: '#34D399' }}>+{aoAudit.jackknife_v6_cagr_pct ?? 18.1}%</strong> (WR {aoAudit.jackknife_v6_wr_pct ?? 51.87}%) &gt; V5 +{aoAudit.jackknife_v5_cagr_pct ?? 16.61}% &gt; V4.1 +{aoAudit.jackknife_v41_cagr_pct ?? 16.21}%</div>
+                <div style={{ color: '#34D399', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 7: 刀切剔除前 3 與前 5 大商品</div>
+                <div>剔除 Top-3 ({(aoAudit.jackknife_excluded_top3 || ['BZ=F', 'HG=F', 'CC=F']).join(', ')})：<strong style={{ color: '#34D399' }}>+{aoAudit.jackknife_v7_cagr_pct ?? 15.72}%</strong> (&gt; V6 +{aoAudit.jackknife_v6_cagr_pct ?? 14.37}%)</div>
+                <div>剔除 Top-5 ({(aoAudit.jackknife_excluded_top5 || []).join(', ')})：<strong>+{aoAudit.jackknife_v7_top5_cagr_pct ?? 11.49}%</strong></div>
               </div>
 
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.7rem 0.9rem', borderRadius: '9px', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
-                <div style={{ color: '#38BDF8', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 5 &amp; 7: 雙紀元與雙倍滑價</div>
-                <div>Ex-2026：<strong style={{ color: '#34D399' }}>+{aoAudit.ex_2026_cagr_pct ?? 23.2}%</strong> (V5 +{aoAudit.v50_ex_2026_cagr_pct ?? 21.38}%)</div>
-                <div>12bps：<strong style={{ color: '#38BDF8' }}>+{aoAudit.harsh_12bps_cagr_pct ?? 20.84}%</strong> (V5 +{aoAudit.v50_harsh_12bps_cagr_pct ?? 18.83}%)</div>
+                <div style={{ color: '#38BDF8', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 8: Ex-2026 &amp; 雙倍 12bps 滑價</div>
+                <div>Ex-2026 (2005–2025)：<strong style={{ color: '#34D399' }}>+{aoAudit.ex_2026_cagr_pct ?? 21.32}%</strong> (V6 +{aoAudit.v60_ex_2026_cagr_pct ?? 19.08}%)</div>
+                <div>12bps 嚴苛成本：<strong style={{ color: '#38BDF8' }}>+{aoAudit.harsh_12bps_cagr_pct ?? 19.44}%</strong> (V6 +{aoAudit.v60_harsh_12bps_cagr_pct ?? 16.92}%)</div>
               </div>
 
               <div style={{ background: 'rgba(30, 41, 59, 0.72)', padding: '0.7rem 0.9rem', borderRadius: '9px', border: '1px solid rgba(244, 114, 182, 0.35)' }}>
-                <div style={{ color: '#F472B6', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 9: 五重換倉日計時偏差審計</div>
-                <div>V6 五相均值/最低：<strong style={{ color: '#34D399' }}>+{aoAudit.five_phase_audit?.v6_mean_cagr ?? 19.16}% / +{aoAudit.five_phase_audit?.v6_min_cagr ?? 17.38}%</strong></div>
-                <div>V5 五相均值/最低：<strong>+{aoAudit.five_phase_audit?.v5_mean_cagr ?? 18.42}% / +{aoAudit.five_phase_audit?.v5_min_cagr ?? 16.63}%</strong></div>
+                <div style={{ color: '#F472B6', fontWeight: 800, marginBottom: '0.25rem' }}>Gate 6: K=1 五相位對稱 &amp; K=5 零極差</div>
+                <div>V7 K=1 均/低：<strong style={{ color: '#34D399' }}>+{fpAudit.v7_mean_cagr ?? 21.29}% / +{fpAudit.v7_min_cagr ?? 19.90}%</strong> (極差 {fpAudit.v7_spread ?? 2.99}%)</div>
+                <div>V6 K=1 均/低：+{fpAudit.v6_mean_cagr ?? 18.99}% / +{fpAudit.v6_min_cagr ?? 17.26}% (極差 {fpAudit.v6_spread ?? 5.37}%)</div>
               </div>
             </div>
+
+            {/* Gate 10: 主權三柱零槓桿全天候槓鈴 (40% Titan + 40% Comp V19 + 20% CTA V7.0) */}
+            {Array.isArray(sb3?.portfolios) && sb3.portfolios.length > 0 && (
+              <div style={{ marginBottom: '1rem', background: 'rgba(6, 78, 59, 0.18)', border: '1px solid rgba(52, 211, 153, 0.35)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.55rem' }}>
+                  <div style={{ fontWeight: 800, color: '#6EE7B7', fontSize: '0.9rem' }}>
+                    🏛️ Gate 10：主權三柱 1.0x 零槓桿全天候槓鈴（{sb3.months ?? 264} 個月季再平衡 · 40% Global Titan + 40% 互補 V19 + 20% 原物料 CTA V7.0）
+                  </div>
+                  <div style={{ fontSize: '0.74rem', color: '#FDE68A', fontFamily: 'monospace' }}>
+                    Corr(CTA,SPY)={sb3.cta_spy_corr ?? -0.03} ｜ SPY&lt;-3%月({sb3.spy_crash_months ?? 40}次) CTA均報酬 <strong>{sb3.cta_spy_crash_mean_pct >= 0 ? '+' : ''}{sb3.cta_spy_crash_mean_pct ?? 2.67}%</strong>
+                  </div>
+                </div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="stock-table" style={{ width: '100%', fontSize: '0.76rem' }}>
+                    <thead>
+                      <tr>
+                        <th>1.0x 零槓桿主權組合 (2005–2026 季再平衡)</th>
+                        <th>CAGR</th>
+                        <th>月度 mMDD</th>
+                        <th>Sharpe</th>
+                        <th>Sortino</th>
+                        <th>Calmar</th>
+                        <th>2008 金融海嘯</th>
+                        <th>2022 升息熊市</th>
+                        <th>SPY &lt; -3% 月均</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sb3.portfolios.map((pf, idx) => {
+                        const is3Pillar = pf.label?.includes('三柱');
+                        return (
+                          <tr key={idx} style={{ background: is3Pillar ? 'rgba(16, 185, 129, 0.14)' : 'transparent' }}>
+                            <td style={{ fontWeight: is3Pillar ? 900 : 700, color: is3Pillar ? '#FDE68A' : '#E2E8F0' }}>{pf.label}</td>
+                            <td style={{ fontFamily: 'monospace', fontWeight: 800, color: '#34D399' }}>+{pf.cagr_pct}%</td>
+                            <td style={{ fontFamily: 'monospace', fontWeight: 800, color: '#38BDF8' }}>{pf.mdd_monthly_pct}%</td>
+                            <td style={{ fontFamily: 'monospace', fontWeight: 800, color: '#FBBF24' }}>{pf.sharpe}</td>
+                            <td style={{ fontFamily: 'monospace', color: '#A78BFA' }}>{pf.sortino}</td>
+                            <td style={{ fontFamily: 'monospace', fontWeight: 900, color: '#34D399' }}>{pf.calmar}</td>
+                            <td style={{ fontFamily: 'monospace', color: (pf.years?.['2008'] ?? 0) >= 0 ? '#34D399' : '#F87171' }}>
+                              {(pf.years?.['2008'] ?? 0) >= 0 ? '+' : ''}{pf.years?.['2008'] ?? 0}%
+                            </td>
+                            <td style={{ fontFamily: 'monospace', color: (pf.years?.['2022'] ?? 0) >= 0 ? '#34D399' : '#F87171' }}>
+                              {(pf.years?.['2022'] ?? 0) >= 0 ? '+' : ''}{pf.years?.['2022'] ?? 0}%
+                            </td>
+                            <td style={{ fontFamily: 'monospace', color: (pf.spy_crash_mean_pct ?? 0) >= 0 ? '#34D399' : '#FCA5A5' }}>
+                              {(pf.spy_crash_mean_pct ?? 0) >= 0 ? '+' : ''}{pf.spy_crash_mean_pct}%
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             {Array.isArray(aoAudit.loo_ablation) && aoAudit.loo_ablation.length > 0 && (
               <div style={{ overflowX: 'auto' }}>
                 <table className="stock-table" style={{ width: '100%', fontSize: '0.76rem' }}>
                   <thead>
                     <tr>
-                      <th>M1–M8 單模組剝離測試 (LOO Ablation)</th>
+                      <th>Gate 4: V7.0 單模組剝離與減法驗證 (LOO &amp; +M4 Ablation)</th>
                       <th>全樣本 CAGR</th>
                       <th>Ex-2026 CAGR</th>
                       <th>月度 MDD</th>
                       <th>Sharpe</th>
                       <th>Calmar</th>
-                      <th>單筆勝率 (Clean)</th>
-                      <th>獲利因子 PF</th>
+                      <th>子梯隊勝率</th>
+                      <th>子梯隊 PF</th>
                     </tr>
                   </thead>
                   <tbody>
                     {aoAudit.loo_ablation.map((row, rIdx) => {
-                      const isFlagshipRow = row.label?.includes('V6.0') || row.label?.includes('完整');
+                      const isFlagshipRow = row.label?.includes('V7.0-Pure-Runner') || row.label?.includes('Flagship');
                       return (
                         <tr key={rIdx} style={{ background: isFlagshipRow ? 'rgba(245, 158, 11, 0.14)' : 'transparent' }}>
                           <td style={{ fontWeight: isFlagshipRow ? 800 : 600, color: isFlagshipRow ? '#FBBF24' : '#E2E8F0' }}>{row.label}</td>
@@ -1209,7 +1279,7 @@ export default function CommodityCtaDashboard() {
             padding: '1.1rem 1.25rem'
           }}>
             <h3 style={{ margin: '0 0 0.8rem 0', fontSize: '1.05rem', color: '#34D399' }}>
-              🛡️ 六大歷史股災與通膨風暴期之 Crisis Alpha 對決（旗艦 CTA V6.0 vs 被動原物料 vs 標普 500）
+              🛡️ 六大歷史股災與通膨風暴期之 Crisis Alpha 對決（旗艦 CTA V7.0 vs 被動原物料 vs 標普 500）
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.8rem' }}>
               {crisisList.map((c) => (
@@ -1239,15 +1309,15 @@ export default function CommodityCtaDashboard() {
             padding: '1.1rem 1.25rem'
           }}>
             <h3 style={{ margin: '0 0 0.8rem 0', fontSize: '1.05rem', color: '#FDE68A' }}>
-              📅 2005–2026 逐年績效全紀錄 (V6.0 勝年 {fs.win_years || '19/22'})
+              📅 2005–2026 逐年績效全紀錄 (V7.0 勝年 {fs.win_years || '19/22'})
             </h3>
             <div style={{ overflowX: 'auto' }}>
               <table className="stock-table" style={{ width: '100%', fontSize: '0.79rem' }}>
                 <thead>
                   <tr>
                     <th>年份</th>
-                    <th>🏆 旗艦 CTA V6.0</th>
-                    <th>V5.0 基準</th>
+                    <th>🏆 旗艦 CTA V7.0</th>
+                    <th>V6.0 修漏洞五相均</th>
                     <th>Tier 3: Carry + 1/ATR</th>
                     <th>Tier 2: 純 1/ATR 動能</th>
                     <th>Tier 0: 被動原物料長抱</th>
@@ -1258,14 +1328,15 @@ export default function CommodityCtaDashboard() {
                 <tbody>
                   {annualList.map((yr) => {
                     const alphaVsPass = +(yr.cta_titan_pct - yr.passive_comm_pct).toFixed(2);
+                    const v6Val = yr.cta_v60_pct !== undefined ? yr.cta_v60_pct : yr.cta_v50_pct;
                     return (
                       <tr key={yr.year}>
                         <td style={{ fontFamily: 'monospace', fontWeight: 800, color: '#FDE68A' }}>{yr.year}</td>
                         <td style={{ fontFamily: 'monospace', fontWeight: 800, color: yr.cta_titan_pct >= 0 ? '#34D399' : '#F87171' }}>
                           {yr.cta_titan_pct >= 0 ? '+' : ''}{yr.cta_titan_pct}%
                         </td>
-                        <td style={{ fontFamily: 'monospace', color: (yr.cta_v50_pct ?? 0) >= 0 ? '#6EE7B7' : '#FCA5A5' }}>
-                          {yr.cta_v50_pct !== undefined ? `${yr.cta_v50_pct >= 0 ? '+' : ''}${yr.cta_v50_pct}%` : '—'}
+                        <td style={{ fontFamily: 'monospace', color: (v6Val ?? 0) >= 0 ? '#6EE7B7' : '#FCA5A5' }}>
+                          {v6Val !== undefined ? `${v6Val >= 0 ? '+' : ''}${v6Val}%` : '—'}
                         </td>
                         <td style={{ fontFamily: 'monospace', color: yr.carry_atr_pct >= 0 ? '#A7F3D0' : '#FCA5A5' }}>
                           {yr.carry_atr_pct >= 0 ? '+' : ''}{yr.carry_atr_pct}%
@@ -1290,7 +1361,7 @@ export default function CommodityCtaDashboard() {
             </div>
           </div>
 
-          {/* 近期與全歷史逐筆波段交易明細 (含現貨價差、轉倉收益拆解、雙階鎖利與 M6 雙棘輪護盤紀錄) */}
+          {/* 近期與全歷史 K=5 主帳本波段戰役明細 */}
           <div style={{
             background: 'rgba(15, 23, 42, 0.85)',
             border: '1px solid rgba(148, 163, 184, 0.25)',
@@ -1299,17 +1370,16 @@ export default function CommodityCtaDashboard() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.85rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#FDE68A' }}>
-                📜 全球原物料泰坦 CTA V6.0 逐筆交易帳本（顯示 {showAllTrades ? filteredTrades.length : Math.min(filteredTrades.length, 60)} / 篩選 {filteredTrades.length} 筆，總計 {recentTrades.length} 筆）
+                📜 全球原物料泰坦 CTA V7.0 K=5 主帳本波段帳本（顯示 {showAllTrades ? filteredTrades.length : Math.min(filteredTrades.length, 60)} / 篩選 {filteredTrades.length} 筆，總計 {recentTrades.length} 筆）
               </h3>
               <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
                 {[
-                  { id: 'ALL', label: '全部方向' },
+                  { id: 'ALL', label: '全部波段' },
+                  { id: 'SUBSTANTIVE', label: '僅看實質主戰役 (Peak ≥8%)' },
                   { id: 'LONG', label: '做多' },
                   { id: 'SHORT', label: '做空' },
                   { id: 'WIN', label: '僅看獲利' },
-                  { id: 'LOSS', label: '僅看虧損' },
-                  { id: 'SCALED', label: '僅看雙階鎖利' },
-                  { id: 'RATCHET', label: '僅看 M6 棘輪護盤' }
+                  { id: 'LOSS', label: '僅看虧損' }
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -1376,10 +1446,11 @@ export default function CommodityCtaDashboard() {
                     <th>出場日期</th>
                     <th>出場價</th>
                     <th>持有天數</th>
-                    <th>現貨價差報酬</th>
-                    <th>轉倉收益貢獻 (Roll Yield)</th>
-                    <th>總報酬率 (含雙階鎖利)</th>
-                    <th>出場與棘輪鎖利狀態</th>
+                    <th>峰值權重</th>
+                    <th>現貨價差</th>
+                    <th>轉倉 Carry 估算</th>
+                    <th>波段報酬 (對組合貢獻)</th>
+                    <th>出場理由與結構狀態</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1395,6 +1466,7 @@ export default function CommodityCtaDashboard() {
                         <td style={{ fontFamily: 'monospace' }}>{t.exit_date}</td>
                         <td style={{ fontFamily: 'monospace' }}>{t.exit_price}</td>
                         <td style={{ fontFamily: 'monospace' }}>{t.holding_days}天</td>
+                        <td style={{ fontFamily: 'monospace', color: '#FBBF24' }}>{t.peak_weight_pct ?? '—'}%</td>
                         <td style={{ fontFamily: 'monospace', color: t.spot_return_pct >= 0 ? '#34D399' : '#F87171' }}>
                           {t.spot_return_pct >= 0 ? '+' : ''}{t.spot_return_pct}%
                         </td>
@@ -1403,43 +1475,13 @@ export default function CommodityCtaDashboard() {
                         </td>
                         <td style={{ fontFamily: 'monospace', fontWeight: 800, color: isWin ? '#34D399' : '#F87171' }}>
                           {isWin ? '+' : ''}{t.return_pct}%
-                          {t.scaled_out && t.raw_total_return_pct !== undefined && (
+                          {t.net_pnl_port_pct !== undefined && (
                             <div style={{ fontSize: '0.67rem', color: '#94A3B8', fontWeight: 400 }}>
-                              未鎖利原值 {t.raw_total_return_pct >= 0 ? '+' : ''}{t.raw_total_return_pct}%
+                              組合 {t.net_pnl_port_pct >= 0 ? '+' : ''}{t.net_pnl_port_pct}%
                             </div>
                           )}
                         </td>
                         <td style={{ fontSize: '0.73rem', color: '#CBD5E1' }}>
-                          {t.scaled_out && (
-                            <span style={{
-                              display: 'inline-block',
-                              marginRight: '0.35rem',
-                              padding: '0.1rem 0.4rem',
-                              borderRadius: '4px',
-                              background: 'rgba(16, 185, 129, 0.2)',
-                              color: '#34D399',
-                              border: '1px solid rgba(16, 185, 129, 0.45)',
-                              fontWeight: 800,
-                              fontSize: '0.68rem'
-                            }}>
-                              🎯 雙階鎖利 38% ({t.scale_date})
-                            </span>
-                          )}
-                          {t.ratchet_triggered && (
-                            <span style={{
-                              display: 'inline-block',
-                              marginRight: '0.35rem',
-                              padding: '0.1rem 0.4rem',
-                              borderRadius: '4px',
-                              background: 'rgba(245, 158, 11, 0.2)',
-                              color: '#FBBF24',
-                              border: '1px solid rgba(245, 158, 11, 0.45)',
-                              fontWeight: 800,
-                              fontSize: '0.68rem'
-                            }}>
-                              🔒 M6 棘輪護盤
-                            </span>
-                          )}
                           {t.exit_reason}
                         </td>
                       </tr>
