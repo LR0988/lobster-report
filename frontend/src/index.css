@@ -1,12 +1,12 @@
+@import './styles/TerminalTheme.css';
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  font-family: var(--lq-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #0F172A;
-  color: #F8FAFC;
+  background-color: #0B1120;
+  color: #E2E8F0;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
 }

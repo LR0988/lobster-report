@@ -6,6 +6,8 @@ import g11PitHistoryData from '../data/g11_pit_yearly_history.json';
 import twStockNamesMap from '../data/tw_stock_names_map.json';
 import { getCurrentUser, apiGetGlobalTitanPortfolio, apiSaveGlobalTitanPortfolio, apiGetGlobalSovereignDashboard, apiGetGlobalTitanRankIc, supabaseDirectFetch } from '../api';
 import { StockChartButton } from './StockChart';
+import ActionSummaryBanner from './quant/ActionSummaryBanner';
+import CollapsibleResearchDrawer from './quant/CollapsibleResearchDrawer';
 
 // 全球泰坦旗艦核心標的中文對照表 (確保所有台股與美股代號如 8996.TW 均能清楚顯示中文名稱)
 export const GLOBAL_TITAN_NAME_MAP = {
@@ -368,6 +370,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
   const isInitialCloudLoad = useRef(true);
   const autoSaveTimerRef = useRef(null);
   const fileInputRef = useRef(null);
+  const ledgerSectionRef = useRef(null);
+  const [heroTrancheTab, setHeroTrancheTab] = useState('all'); // 'all' | 'A' | 'B'
 
   // 美元匯率
   const [usdFx, setUsdFx] = useState(() => {
@@ -2339,7 +2343,119 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         </div>
       )}
 
-      {/* 1. 頂部核心戰情總覽與實盤帳戶 KPI (Unified Header & Account Summary) */}
+      {/* Layer 1 — Conclusion-First 5-Second Executive Banner */}
+      {(() => {
+        const expPct = Number(currentExposurePct ?? 100);
+        const cashPct = Math.max(0, 100 - expPct);
+        const isShield = expPct <= 0.5;
+        const rawBreadth = macro?.global_breadth_pct ?? macro?.breadth_pct ?? macro?.us_breadth_pct;
+        const brDisplay = rawBreadth !== undefined && rawBreadth !== null
+          ? `${(Number(rawBreadth) <= 1.5 ? Number(rawBreadth) * 100 : Number(rawBreadth)).toFixed(1)}%`
+          : '-';
+        const picksA = (officialTrancheA?.picks || []).map((p) => ({
+          ticker: p.ticker,
+          name: formatStockDisplayName(p.ticker, p.name).split(' (')[0],
+          weightPct: Number(p.tranche_weight_pct ?? p.total_portfolio_weight_pct ?? 0),
+          weightLabel: 'A隊(1號)',
+          entryPrice: p.entry_price,
+          currentPrice: p.current_price,
+          retPct: p.period_ret_pct,
+          badge: `🅰️ A梯 #${p.rank || ''}`,
+          badgeTone: 'cyan',
+        }));
+        const picksB = (officialTrancheB?.picks || []).map((p) => ({
+          ticker: p.ticker,
+          name: formatStockDisplayName(p.ticker, p.name).split(' (')[0],
+          weightPct: Number(p.tranche_weight_pct ?? p.total_portfolio_weight_pct ?? 0),
+          weightLabel: 'B隊(22號)',
+          entryPrice: p.entry_price,
+          currentPrice: p.current_price,
+          retPct: p.period_ret_pct,
+          badge: `🅱️ B梯 #${p.rank || ''}`,
+          badgeTone: 'emerald',
+        }));
+        const heroPicks = heroTrancheTab === 'A' ? picksA : heroTrancheTab === 'B' ? picksB : [...picksA, ...picksB];
+        const pitStat = data?.g11_pit_history || g11PitHistoryData || {};
+        return (
+          <ActionSummaryBanner
+            title="全球主權泰坦 2.0 (G12-PIT R26)"
+            statusBadge={
+              isShield
+                ? '🛡️ 護盾全避險 0% · 空倉抱現金'
+                : expPct < 99.5
+                ? `🛡️ 防禦降倉 · 實股 ${expPct.toFixed(0)}% / 現金 ${cashPct.toFixed(0)}%`
+                : '🟢 滿倉進攻 100%'
+            }
+            statusTone={isShield ? 'amber' : expPct < 99.5 ? 'amber' : 'emerald'}
+            kpis={[
+              { label: '最新台/美股', value: `${shortTwDate} / ${shortUsDate}` },
+              { label: '實盤帳戶淨值', value: `NT$ ${Math.round(totalNetAssetsTwd).toLocaleString()}` },
+              { label: '累積總損益', value: `${totalNetProfitPct >= 0 ? '+' : ''}${totalNetProfitPct.toFixed(2)}%` },
+              { label: '22Y CAGR / mMDD', value: `${pitStat.cagr || 42.51}% / ${pitStat.monthly_mdd || -25.31}%` },
+            ]}
+            mode={isShield ? 'shield' : 'offense'}
+            shieldTitle={
+              isShield
+                ? '🛡️ 純現金 0% 護盾全開 — 全數空倉待機，禁止進場'
+                : `🟢 全球泰坦雙梯運行中（總股票曝險 ${expPct.toFixed(0)}% / 純現金 ${cashPct.toFixed(0)}%）`
+            }
+            shieldSummary={
+              macro?.defense_reason ||
+              officialTrancheA?.defense_reason ||
+              officialTrancheB?.defense_reason ||
+              (isShield
+                ? '全球寬幅跌破 30% 空頭警戒線，雙梯全數保留 100% 純現金防守（無避險 ETF 換匯與滑價損耗），靜待下次寬幅轉強或調倉日。'
+                : 'A梯(1號) + B梯(22號) 雙梯各自精選 Top 3 正選持股並依動態宏觀寬幅閥門控制曝險。')
+            }
+            exposurePct={expPct}
+            breakdownBars={[
+              { label: '🅰️ A梯(1號) 實股', pct: Number(officialTrancheA?.exposure_pct ?? expPct) * 0.5, color: '#38BDF8' },
+              { label: '🅱️ B梯(22號) 實股', pct: Number(officialTrancheB?.exposure_pct ?? expPct) * 0.5, color: '#A855F7' },
+              { label: '💵 純現金防守', pct: cashPct, color: '#F59E0B' },
+            ]}
+            diagnostics={[
+              { label: '全球寬幅', value: brDisplay, tone: isShield ? 'coral' : 'emerald' },
+              { label: '股票曝險', value: `${expPct.toFixed(0)}% / 現金 ${cashPct.toFixed(0)}%`, tone: isShield ? 'amber' : 'cyan' },
+              { label: '下次調倉', value: `${rebalCountdown.nextActionLabel} (剩 ${rebalCountdown.daysUntilNext} 天)`, tone: 'slate' },
+            ]}
+            nextRebalText={`${rebalCountdown.nextTrancheBadge} · ${rebalCountdown.nextActionLabel}`}
+            emptyTitle="目前應買清單：0 檔（100% 純現金防守）"
+            emptyDesc={macro?.sov3_active_leg || '雙梯目前均為 0% 持股，請抱緊現金等待護盾解除，不買 GLD/IEF/TBF/BIL。'}
+            picksTitle={`雙梯當期持股 (${heroPicks.length} 檔)`}
+            picks={heroPicks}
+            rightHeaderExtra={
+              <div style={{ display: 'flex', gap: '4px', background: 'rgba(15,23,42,0.75)', padding: '3px', borderRadius: '6px' }}>
+                {[
+                  { id: 'all', label: `全部 ${picksA.length + picksB.length}檔` },
+                  { id: 'A', label: `A梯 ${picksA.length}檔` },
+                  { id: 'B', label: `B梯 ${picksB.length}檔` },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setHeroTrancheTab(t.id)}
+                    style={{
+                      border: 'none',
+                      borderRadius: '4px',
+                      padding: '3px 8px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: heroTrancheTab === t.id ? '#38BDF8' : 'transparent',
+                      color: heroTrancheTab === t.id ? '#0B1120' : '#94A3B8',
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            }
+            onJumpToExecution={() => ledgerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+        );
+      })()}
+
+      {/* 1. 實盤帳戶控制與雙梯總覽 */}
       <div className="glass-card" style={{
         padding: '1rem 1.25rem',
         marginBottom: '1.1rem',
@@ -2347,53 +2463,23 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         border: '1px solid rgba(56, 189, 248, 0.25)',
         borderTop: '3px solid #38BDF8'
       }}>
-        {/* 第一行：主標題、權威回測核心指標與帳本控制 */}
+        {/* 第一行：精簡標題與帳本控制 */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, color: '#60A5FA', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-              👑 全球主權泰坦 2.0 (G12-PIT Sovereign R26-CASH0：純現金 0% 防守版 [無 GLD/IEF/TBF/BIL]｜8/8 全閘門認證 5 大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × 5大嚴選正交因子 × R14[PF-TD/CIE-1/SEC-VOL1] × R13[P1/P2/P4])
+            <h3 style={{ margin: 0, color: '#60A5FA', fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+              👑 實盤帳戶管理與雙梯訊號對照
             </h3>
             <span style={{
-              fontSize: '0.75rem',
-              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(16, 185, 129, 0.2))',
-              border: '1px solid rgba(251, 191, 36, 0.6)',
+              fontSize: '0.74rem',
+              background: 'rgba(245, 158, 11, 0.16)',
+              border: '1px solid rgba(251, 191, 36, 0.45)',
               color: '#FDE047',
-              padding: '0.2rem 0.65rem',
+              padding: '0.18rem 0.6rem',
               borderRadius: '5px',
               fontWeight: 'bold'
             }}>
-              💵 純現金 0% 防守版（空手 0%・不買 GLD/IEF/TBF/BIL）
+              💵 純現金 0% 防守版
             </span>
-            <span style={{
-              fontSize: '0.75rem',
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(59, 130, 246, 0.25))',
-              border: '1px solid rgba(52, 211, 153, 0.55)',
-              color: '#A7F3D0',
-              padding: '0.2rem 0.65rem',
-              borderRadius: '5px',
-              fontWeight: 'bold'
-            }}>
-              1,746檔零偷看真實 PIT (965檔 S&amp;P 500官方入選日PIT[現任503/503 100%覆蓋・根除拆股成交額未來函數] + 781檔台灣0050∪0051純上市 + 8/8 全閘門認證 R26-CASH0 5 大族群正交支柱 × 5大嚴選正交因子 + 純現金0%防守 + R14正交防護 + R13[P1/P2/P4]) 2005–2026 (22年零遺漏) 回測 <strong style={{ color: '#FDE047' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍 (CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}%)</strong> ｜ 月MDD <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%</strong> (日MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%) ｜ Calmar <strong style={{ color: '#38BDF8' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}</strong> ｜ Sharpe <strong style={{ color: '#67E8F9' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}</strong> ｜ Sortino <strong style={{ color: '#67E8F9' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}</strong> ｜ G1(05-15) <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.g1_cagr || 28.59}%</strong> / G2(16-26) <strong style={{ color: '#34D399' }}>{(data?.g11_pit_history || g11PitHistoryData)?.g2_cagr || 58.35}%</strong> ｜ 勝年 <strong style={{ color: '#FCD34D' }}>{(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const el = document.getElementById('g11-pit-history-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              style={{
-                fontSize: '0.75rem',
-                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(234, 179, 8, 0.2))',
-                border: '1px solid rgba(250, 204, 21, 0.65)',
-                color: '#FDE047',
-                padding: '0.2rem 0.65rem',
-                borderRadius: '5px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
-            >
-              📅 點此查看 2005–2026 歷年績效與購買股票種類 ↓
-            </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
@@ -2695,32 +2781,6 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
             </button>
           </div>
         </div>
-
-        {/* 底部：四大實戰核心紀律精簡條 (G12-PIT Sovereign R26-CASH0 引擎) */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: '0.6rem',
-          fontSize: '0.74rem',
-          color: '#CBD5E1',
-          background: 'rgba(0, 0, 0, 0.28)',
-          padding: '0.55rem 0.8rem',
-          borderRadius: '6px',
-          border: '1px solid rgba(255, 255, 255, 0.06)'
-        }}>
-          <div>
-            <strong style={{ color: '#38BDF8' }}>① 三冠王信念權重 + M5 真龍頭 4% 解鎖</strong>：依王牌領先度、良性半方差 (+5%) 與三冠王條件動態配賦 <strong style={{ color: '#FDE047' }}>45%~65% 王牌權重</strong>（當前 A隊 {(officialTrancheA?.picks || []).length > 0 ? (officialTrancheA.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}、B隊 {(officialTrancheB?.picks || []).length > 0 ? (officialTrancheB.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}），一般股設 12% 漂移帶、真龍頭解鎖至 4%。
-          </div>
-          <div>
-            <strong style={{ color: '#A78BFA' }}>② 真實 S&amp;P 500 PIT (現任 503/503) × 台灣 0050∪0051 + R26-CASH0 五大族群正交支柱</strong>：美股鎖定 <strong>S&amp;P 500 歷史成交額 Top 100</strong>，台股雙否決 <strong>TW_MRG_VETO / TW_US_PEER_VETO</strong>；疊加 <strong>F1d 防禦高營益回歸 (×0.80)</strong>、<strong>F2c 金融消費 52W 高點否決</strong>、<strong>R25_P1 防禦急漲回歸 (×0.80)</strong> 與 <strong>R25_P2 複利好量買盤 (×1.06)</strong>。
-          </div>
-          <div>
-            <strong style={{ color: '#34D399' }}>③ R26_P1 爆量滯漲二階降級 (×0.82) × 嚴選正交二階三雄 × SEC-VOL1 × 主帥扶正 (M1)</strong>：Rank #2~#5 疊加 <strong>R26_P1 (VS&ge;1.28 &amp; IO20&le;1.5% ➔ ×0.82)</strong>、<strong>R21_VF_DN (×0.90)</strong>、<strong>R20_NMT_DN (×0.928)</strong>、<strong>R17_EA_ME_B (×1.045)</strong> 與內生 <strong>SEC-VOL1</strong>，維持純 4 期任期上限。
-          </div>
-          <div>
-            <strong style={{ color: '#FBBF24' }}>④ 純現金 0% 防守模式 (空頭留現金・無 GLD/IEF/TBF/BIL) × R14 正交防護 (PF-TD / CIE-1) × R13[P1/P2/P4]</strong>：空頭降倉直接保留 0% 純現金、無避險 ETF 換匯與滑價負擔，1,746 檔全成分零偷看 22 年實證 <strong style={{ color: '#34D399' }}>CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}% ({Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍)・月 MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%・日 MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%・Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}・Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}・Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}・勝年 {(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</strong>！
-          </div>
-        </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
@@ -2995,7 +3055,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
           {/* =====================================================================
               🎯 2. 您的跟單買賣建議（A隊 / B隊 同一列並列・簡化表頭無卷軸）
              ===================================================================== */}
-          <div className="glass-card" style={{
+          <div ref={ledgerSectionRef} className="glass-card" style={{
             padding: '1.1rem',
             borderTop: '4px solid #10B981',
             background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(6, 78, 59, 0.18))',
@@ -3990,6 +4050,218 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
             </div>
           )}
 
+          {/* 3. 最底下紀錄所有進出紀錄 (Complete Transaction History Ledger) */}
+          <div className="glass-card" style={{ padding: '1.2rem', borderTop: '3px solid #6366F1' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.6rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+                <div>
+                  <h4 style={{ margin: 0, color: '#A5B4FC', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    📜 所有進出歷史紀錄帳簿（共 {txHistory.length} 筆流水明細）
+                  </h4>
+                  <p style={{ margin: '0.2rem 0 0 0', color: '#94A3B8', fontSize: '0.78rem' }}>
+                    每次買入、加碼、減持、賣出與資金存入皆完整記錄扣款、入帳、稅費與已實現淨利。
+                  </p>
+                </div>
+                <button
+                  onClick={handleOpenAddTx}
+                  style={{
+                    background: 'linear-gradient(135deg, #6366F1, #4F46E5)',
+                    border: 'none',
+                    color: '#FFFFFF',
+                    borderRadius: '6px',
+                    padding: '0.32rem 0.75rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    boxShadow: '0 2px 6px rgba(99, 102, 241, 0.4)'
+                  }}
+                >
+                  ➕ 新增歷史交易紀錄
+                </button>
+              </div>
+
+              <div style={{ fontSize: '0.76rem', color: '#CBD5E1', display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                  已實現獲利: <strong style={{ color: totalRealizedPnlTwd >= 0 ? '#34D399' : '#F87171' }}>{totalRealizedPnlTwd >= 0 ? '+' : ''}NT$ {Math.round(totalRealizedPnlTwd).toLocaleString()}</strong>
+                </span>
+                <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                  累計稅費: <strong style={{ color: '#FCA5A5' }}>NT$ {Math.round(totalTaxesPaidTwd).toLocaleString()}</strong>
+                </span>
+                <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                  平倉勝率: <strong style={{ color: '#FBBF24' }}>{winRate.toFixed(1)}%</strong>
+                </span>
+              </div>
+            </div>
+
+            {txHistory.length === 0 ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.88rem' }}>
+                尚無進出紀錄。
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="custom-table" style={{ width: '100%', fontSize: '0.82rem' }}>
+                  <thead>
+                    <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+                      <th style={{ textAlign: 'center', width: '95px' }}>日期</th>
+                      <th style={{ textAlign: 'center', width: '70px' }}>動作</th>
+                      <th>標的代碼與名稱</th>
+                      <th style={{ textAlign: 'right' }}>成交股數</th>
+                      <th style={{ textAlign: 'right' }}>成交價格</th>
+                      <th style={{ textAlign: 'right' }}>稅金/手續費</th>
+                      <th style={{ textAlign: 'right' }}>現金流變動 (NT$)</th>
+                      <th style={{ textAlign: 'right' }}>實現淨損益</th>
+                      <th>備註原因</th>
+                      <th style={{ textAlign: 'center', width: '110px' }}>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {txHistory.map((tx) => {
+                      const isUsd = tx.currency === 'USD';
+                      const curr = isUsd ? 'US$ ' : 'NT$ ';
+                      const isWin = tx.realized_pnl_twd !== null && tx.realized_pnl_twd >= 0;
+
+                      return (
+                        <tr key={tx.id} style={{ background: 'rgba(255,255,255,0.015)' }}>
+                          <td style={{ textAlign: 'center', color: '#94A3B8', fontFamily: 'monospace' }}>
+                            {tx.date}
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <span style={{
+                              fontSize: '0.72rem',
+                              padding: '0.15rem 0.4rem',
+                              borderRadius: '3px',
+                              fontWeight: 'bold',
+                              background: tx.action === '買入' ? 'rgba(16, 185, 129, 0.2)' : (
+                                tx.action === '加碼' ? 'rgba(56, 189, 248, 0.2)' : (
+                                  tx.action === '減持' ? 'rgba(245, 158, 11, 0.2)' : (
+                                    tx.action === '賣出' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(168, 85, 247, 0.2)'
+                                  )
+                                )
+                              ),
+                              color: tx.action === '買入' ? '#34D399' : (
+                                tx.action === '加碼' ? '#38BDF8' : (
+                                  tx.action === '減持' ? '#FBBF24' : (
+                                    tx.action === '賣出' ? '#F87171' : '#C084FC'
+                                  )
+                                )
+                              )
+                            }}>
+                              {tx.action}
+                            </span>
+                          </td>
+                          <td>
+                            <strong style={{ color: '#F1F5F9' }}>{formatStockDisplayName(tx.ticker, tx.name)}</strong>
+                            {tx.ticker !== '-' && (
+                              <span style={{ fontSize: '0.72rem', color: '#94A3B8', marginLeft: '0.3rem', fontFamily: 'monospace' }}>
+                                ({tx.ticker})
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                            {tx.shares > 0 ? `${tx.shares.toLocaleString()} 股` : '-'}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                            {tx.price > 0 ? `${curr}${tx.price.toLocaleString()}` : '-'}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FCA5A5' }}>
+                            {tx.tax_fee > 0 ? `${curr}${tx.tax_fee}` : '-'}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: tx.cash_flow_twd >= 0 ? '#34D399' : '#F87171' }}>
+                            {tx.cash_flow_twd >= 0 ? '+' : ''}NT$ {Math.round(tx.cash_flow_twd).toLocaleString()}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: isWin ? '#34D399' : '#F87171' }}>
+                            {tx.realized_pnl_twd !== null && tx.realized_pnl_twd !== undefined ? (
+                              <span>
+                                {tx.realized_pnl_twd >= 0 ? '+' : ''}NT$ {Math.round(tx.realized_pnl_twd).toLocaleString()}
+                                {tx.realized_return_pct !== null && (
+                                  <span style={{ fontSize: '0.7rem', display: 'block', color: isWin ? '#6EE7B7' : '#FCA5A5' }}>
+                                    ({tx.realized_return_pct >= 0 ? '+' : ''}{tx.realized_return_pct.toFixed(1)}%)
+                                  </span>
+                                )}
+                              </span>
+                            ) : '-'}
+                          </td>
+                          <td style={{ color: '#94A3B8', fontSize: '0.76rem' }}>
+                            {tx.note}
+                          </td>
+                          <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <button
+                              onClick={() => handleOpenEditTx(tx)}
+                              style={{
+                                background: 'rgba(99, 102, 241, 0.15)',
+                                border: '1px solid rgba(99, 102, 241, 0.4)',
+                                color: '#A5B4FC',
+                                borderRadius: '4px',
+                                padding: '2px 7px',
+                                fontSize: '0.74rem',
+                                cursor: 'pointer',
+                                marginRight: '4px'
+                              }}
+                              title="編輯修正此筆紀錄"
+                            >
+                              ✏️ 編輯
+                            </button>
+                            <button
+                              onClick={() => handleDeleteTx(tx.id, tx.ticker, tx.name, tx.action)}
+                              style={{
+                                background: 'rgba(239, 68, 68, 0.15)',
+                                border: '1px solid rgba(239, 68, 68, 0.4)',
+                                color: '#F87171',
+                                borderRadius: '4px',
+                                padding: '2px 7px',
+                                fontSize: '0.74rem',
+                                cursor: 'pointer'
+                              }}
+                              title="刪除此筆紀錄"
+                            >
+                              🗑️ 刪除
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+        {/* Layer 3 — 深度研究、策略介紹與 22 年歷史回測（預設收合） */}
+        <CollapsibleResearchDrawer
+          title="深度研究、策略紀律、22 年歷史回測與 Rank IC 檢驗"
+          subtitle="包含 R26-CASH0 四大核心紀律、2005–2026 歷年績效與雙梯買賣明細、以及 Rank IC 因子檢驗專區"
+          badges={['四大核心紀律', '22 年歷史回測', 'Rank IC 動態檢驗']}
+          defaultOpen={false}
+        >
+        {/* 四大實戰核心紀律 (G12-PIT Sovereign R26-CASH0 引擎) */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gap: '0.6rem',
+          fontSize: '0.74rem',
+          color: '#CBD5E1',
+          background: 'rgba(15, 23, 42, 0.6)',
+          padding: '0.75rem 0.9rem',
+          borderRadius: '8px',
+          border: '1px solid rgba(148, 163, 184, 0.16)'
+        }}>
+          <div>
+            <strong style={{ color: '#38BDF8' }}>① 三冠王信念權重 + M5 真龍頭 4% 解鎖</strong>：依王牌領先度、良性半方差 (+5%) 與三冠王條件動態配賦 <strong style={{ color: '#FDE047' }}>45%~65% 王牌權重</strong>（當前 A隊 {(officialTrancheA?.picks || []).length > 0 ? (officialTrancheA.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}、B隊 {(officialTrancheB?.picks || []).length > 0 ? (officialTrancheB.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}），一般股設 12% 漂移帶、真龍頭解鎖至 4%。
+          </div>
+          <div>
+            <strong style={{ color: '#A78BFA' }}>② 真實 S&amp;P 500 PIT (現任 503/503) × 台灣 0050∪0051 + R26-CASH0 五大族群正交支柱</strong>：美股鎖定 <strong>S&amp;P 500 歷史成交額 Top 100</strong>，台股雙否決 <strong>TW_MRG_VETO / TW_US_PEER_VETO</strong>；疊加 <strong>F1d 防禦高營益回歸 (×0.80)</strong>、<strong>F2c 金融消費 52W 高點否決</strong>、<strong>R25_P1 防禦急漲回歸 (×0.80)</strong> 與 <strong>R25_P2 複利好量買盤 (×1.06)</strong>。
+          </div>
+          <div>
+            <strong style={{ color: '#34D399' }}>③ R26_P1 爆量滯漲二階降級 (×0.82) × 嚴選正交二階三雄 × SEC-VOL1 × 主帥扶正 (M1)</strong>：Rank #2~#5 疊加 <strong>R26_P1 (VS&ge;1.28 &amp; IO20&le;1.5% ➔ ×0.82)</strong>、<strong>R21_VF_DN (×0.90)</strong>、<strong>R20_NMT_DN (×0.928)</strong>、<strong>R17_EA_ME_B (×1.045)</strong> 與內生 <strong>SEC-VOL1</strong>，維持純 4 期任期上限。
+          </div>
+          <div>
+            <strong style={{ color: '#FBBF24' }}>④ 純現金 0% 防守模式 (空頭留現金・無 GLD/IEF/TBF/BIL) × R14 正交防護 (PF-TD / CIE-1) × R13[P1/P2/P4]</strong>：空頭降倉直接保留 0% 純現金、無避險 ETF 換匯與滑價負擔，1,746 檔全成分零偷看 22 年實證 <strong style={{ color: '#34D399' }}>CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}% ({Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍)・月 MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%・日 MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%・Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}・Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}・Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}・勝年 {(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</strong>！
+          </div>
+        </div>
+
           {/* 📅 2.8 G11-PIT 歷年績效與歷年購買股票種類全景明細 (2005–2026・1,738 檔真實無生存者偏誤 S&P 500 [503/503全覆蓋] PIT + 台灣 0050∪0051 純上市 PIT) */}
           {(() => {
             const pitHistoryObj = data?.g11_pit_history || g11PitHistoryData || {};
@@ -4621,184 +4893,6 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
             );
           })()}
 
-          {/* 3. 最底下紀錄所有進出紀錄 (Complete Transaction History Ledger) */}
-          <div className="glass-card" style={{ padding: '1.2rem', borderTop: '3px solid #6366F1' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.6rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
-                <div>
-                  <h4 style={{ margin: 0, color: '#A5B4FC', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    📜 所有進出歷史紀錄帳簿（共 {txHistory.length} 筆流水明細）
-                  </h4>
-                  <p style={{ margin: '0.2rem 0 0 0', color: '#94A3B8', fontSize: '0.78rem' }}>
-                    每次買入、加碼、減持、賣出與資金存入皆完整記錄扣款、入帳、稅費與已實現淨利。
-                  </p>
-                </div>
-                <button
-                  onClick={handleOpenAddTx}
-                  style={{
-                    background: 'linear-gradient(135deg, #6366F1, #4F46E5)',
-                    border: 'none',
-                    color: '#FFFFFF',
-                    borderRadius: '6px',
-                    padding: '0.32rem 0.75rem',
-                    fontSize: '0.78rem',
-                    fontWeight: 'bold',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    boxShadow: '0 2px 6px rgba(99, 102, 241, 0.4)'
-                  }}
-                >
-                  ➕ 新增歷史交易紀錄
-                </button>
-              </div>
-
-              <div style={{ fontSize: '0.76rem', color: '#CBD5E1', display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
-                  已實現獲利: <strong style={{ color: totalRealizedPnlTwd >= 0 ? '#34D399' : '#F87171' }}>{totalRealizedPnlTwd >= 0 ? '+' : ''}NT$ {Math.round(totalRealizedPnlTwd).toLocaleString()}</strong>
-                </span>
-                <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
-                  累計稅費: <strong style={{ color: '#FCA5A5' }}>NT$ {Math.round(totalTaxesPaidTwd).toLocaleString()}</strong>
-                </span>
-                <span style={{ background: 'rgba(255,255,255,0.06)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
-                  平倉勝率: <strong style={{ color: '#FBBF24' }}>{winRate.toFixed(1)}%</strong>
-                </span>
-              </div>
-            </div>
-
-            {txHistory.length === 0 ? (
-              <div style={{ padding: '2rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.88rem' }}>
-                尚無進出紀錄。
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table className="custom-table" style={{ width: '100%', fontSize: '0.82rem' }}>
-                  <thead>
-                    <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
-                      <th style={{ textAlign: 'center', width: '95px' }}>日期</th>
-                      <th style={{ textAlign: 'center', width: '70px' }}>動作</th>
-                      <th>標的代碼與名稱</th>
-                      <th style={{ textAlign: 'right' }}>成交股數</th>
-                      <th style={{ textAlign: 'right' }}>成交價格</th>
-                      <th style={{ textAlign: 'right' }}>稅金/手續費</th>
-                      <th style={{ textAlign: 'right' }}>現金流變動 (NT$)</th>
-                      <th style={{ textAlign: 'right' }}>實現淨損益</th>
-                      <th>備註原因</th>
-                      <th style={{ textAlign: 'center', width: '110px' }}>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {txHistory.map((tx) => {
-                      const isUsd = tx.currency === 'USD';
-                      const curr = isUsd ? 'US$ ' : 'NT$ ';
-                      const isWin = tx.realized_pnl_twd !== null && tx.realized_pnl_twd >= 0;
-
-                      return (
-                        <tr key={tx.id} style={{ background: 'rgba(255,255,255,0.015)' }}>
-                          <td style={{ textAlign: 'center', color: '#94A3B8', fontFamily: 'monospace' }}>
-                            {tx.date}
-                          </td>
-                          <td style={{ textAlign: 'center' }}>
-                            <span style={{
-                              fontSize: '0.72rem',
-                              padding: '0.15rem 0.4rem',
-                              borderRadius: '3px',
-                              fontWeight: 'bold',
-                              background: tx.action === '買入' ? 'rgba(16, 185, 129, 0.2)' : (
-                                tx.action === '加碼' ? 'rgba(56, 189, 248, 0.2)' : (
-                                  tx.action === '減持' ? 'rgba(245, 158, 11, 0.2)' : (
-                                    tx.action === '賣出' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(168, 85, 247, 0.2)'
-                                  )
-                                )
-                              ),
-                              color: tx.action === '買入' ? '#34D399' : (
-                                tx.action === '加碼' ? '#38BDF8' : (
-                                  tx.action === '減持' ? '#FBBF24' : (
-                                    tx.action === '賣出' ? '#F87171' : '#C084FC'
-                                  )
-                                )
-                              )
-                            }}>
-                              {tx.action}
-                            </span>
-                          </td>
-                          <td>
-                            <strong style={{ color: '#F1F5F9' }}>{formatStockDisplayName(tx.ticker, tx.name)}</strong>
-                            {tx.ticker !== '-' && (
-                              <span style={{ fontSize: '0.72rem', color: '#94A3B8', marginLeft: '0.3rem', fontFamily: 'monospace' }}>
-                                ({tx.ticker})
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
-                            {tx.shares > 0 ? `${tx.shares.toLocaleString()} 股` : '-'}
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
-                            {tx.price > 0 ? `${curr}${tx.price.toLocaleString()}` : '-'}
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FCA5A5' }}>
-                            {tx.tax_fee > 0 ? `${curr}${tx.tax_fee}` : '-'}
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: tx.cash_flow_twd >= 0 ? '#34D399' : '#F87171' }}>
-                            {tx.cash_flow_twd >= 0 ? '+' : ''}NT$ {Math.round(tx.cash_flow_twd).toLocaleString()}
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: isWin ? '#34D399' : '#F87171' }}>
-                            {tx.realized_pnl_twd !== null && tx.realized_pnl_twd !== undefined ? (
-                              <span>
-                                {tx.realized_pnl_twd >= 0 ? '+' : ''}NT$ {Math.round(tx.realized_pnl_twd).toLocaleString()}
-                                {tx.realized_return_pct !== null && (
-                                  <span style={{ fontSize: '0.7rem', display: 'block', color: isWin ? '#6EE7B7' : '#FCA5A5' }}>
-                                    ({tx.realized_return_pct >= 0 ? '+' : ''}{tx.realized_return_pct.toFixed(1)}%)
-                                  </span>
-                                )}
-                              </span>
-                            ) : '-'}
-                          </td>
-                          <td style={{ color: '#94A3B8', fontSize: '0.76rem' }}>
-                            {tx.note}
-                          </td>
-                          <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                            <button
-                              onClick={() => handleOpenEditTx(tx)}
-                              style={{
-                                background: 'rgba(99, 102, 241, 0.15)',
-                                border: '1px solid rgba(99, 102, 241, 0.4)',
-                                color: '#A5B4FC',
-                                borderRadius: '4px',
-                                padding: '2px 7px',
-                                fontSize: '0.74rem',
-                                cursor: 'pointer',
-                                marginRight: '4px'
-                              }}
-                              title="編輯修正此筆紀錄"
-                            >
-                              ✏️ 編輯
-                            </button>
-                            <button
-                              onClick={() => handleDeleteTx(tx.id, tx.ticker, tx.name, tx.action)}
-                              style={{
-                                background: 'rgba(239, 68, 68, 0.15)',
-                                border: '1px solid rgba(239, 68, 68, 0.4)',
-                                color: '#F87171',
-                                borderRadius: '4px',
-                                padding: '2px 7px',
-                                fontSize: '0.74rem',
-                                cursor: 'pointer'
-                              }}
-                              title="刪除此筆紀錄"
-                            >
-                              🗑️ 刪除
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
 
         {/* 🔬 全球泰坦 Rank IC (Information Coefficient) 動態因子檢驗專區 */}
         <div className="glass-card" style={{
@@ -5819,6 +5913,8 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
             若年化 ICIR 高於 <strong style={{ color: '#FDE68A' }}>0.5</strong> 且勝率高於 <strong style={{ color: '#FDE68A' }}>55%</strong>，即可保證透過長期雙梯隊輪動累積驚人的複合超額 Alpha。
           </div>
         </div>
+
+        </CollapsibleResearchDrawer>
       </div>
 
       {/* 資金存入 / 調整彈窗 Modal */}

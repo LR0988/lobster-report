@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import defaultCtaData from '../data/defaultCommodityCtaData.json';
 import {
   apiGetCommodityCtaDashboard,
@@ -8,6 +8,8 @@ import {
   apiDeleteCommodityCtaTrade
 } from '../api';
 import { StockChartButton } from './StockChart';
+import ActionSummaryBanner from './quant/ActionSummaryBanner';
+import CollapsibleResearchDrawer from './quant/CollapsibleResearchDrawer';
 
 export default function CommodityCtaDashboard() {
   const [data, setData] = useState(defaultCtaData);
@@ -15,8 +17,9 @@ export default function CommodityCtaDashboard() {
   const [rescanning, setRescanning] = useState(false);
   const [notice, setNotice] = useState('');
 
-  // 子分頁: 'active_sizing' | 'radar' | 'backtest' | 'ledger'
+  // 子分頁: 'active_sizing' | 'radar' | 'ledger'
   const [activeSubTab, setActiveSubTab] = useState('active_sizing');
+  const subTabSectionRef = useRef(null);
   const [sectorFilter, setSectorFilter] = useState('ALL');
   const [tradeDirFilter, setTradeDirFilter] = useState('ALL'); // 'ALL' | 'SUBSTANTIVE' | 'WIN' | 'LOSS' | 'LONG' | 'SHORT'
   const [tradeTickerFilter, setTradeTickerFilter] = useState('ALL');
@@ -300,55 +303,103 @@ export default function CommodityCtaDashboard() {
 
   return (
     <div style={{ color: '#F8FAFC', paddingBottom: '2.5rem' }}>
-      {/* 頂部旗艦戰情橫幅 */}
+      {/* Layer 1 — Conclusion-First 5-Second Executive Banner */}
+      {(() => {
+        const futPct = Number(macro.active_futures_weight_pct ?? 0);
+        const gldPct = Number(macro.gld_reserve_weight_pct ?? 0);
+        const bilPct = Number(macro.bil_shield_weight_pct ?? 100);
+        const isOffense = futPct > 0.5 && bilPct < 99;
+        const heroPicks = isOffense
+          ? activePositions.map((p) => {
+              const isShort = String(p.signal_dir || p.direction || '').toUpperCase().includes('SHORT') || String(p.direction || '').includes('空');
+              return {
+                ticker: p.ticker,
+                name: `${p.name_zh || p.ticker} (${p.active_tranches_label || 'CTA'})`,
+                weightPct: Number(p.target_weight_pct ?? 0),
+                weightLabel: p.sector?.split(' ')[0] || '目標權重',
+                entryPrice: p.official_entry_price ?? p.front_price,
+                currentPrice: p.front_price,
+                retPct: p.unrealized_return_pct,
+                badge: isShort ? '做空 SHORT' : '做多 LONG',
+                badgeTone: isShort ? 'coral' : 'emerald',
+              };
+            })
+          : [];
+        return (
+          <ActionSummaryBanner
+            title="全球原物料期貨 CTA V7.0"
+            statusBadge={
+              isOffense
+                ? `🔥 CTA 趨勢巡航 · 期貨 ${futPct.toFixed(1)}% (${activePositions.length} 檔)`
+                : `🛡️ BIL 純現金防禦 ${bilPct.toFixed(1)}% · 0 檔期貨`
+            }
+            statusTone={isOffense ? 'emerald' : 'amber'}
+            kpis={[
+              { label: '最新行情日期', value: data?.market_date || '2026-12-11' },
+              { label: 'DXY 美元體制', value: `${macro.dxy_spot ?? '-'} (${macro.dxy_ret20_pct >= 0 ? '+' : ''}${macro.dxy_ret20_pct ?? 0}%)` },
+              { label: '22Y 回測 CAGR', value: `+${fs.cagr_pct ?? 21.69}%` },
+              { label: '累積倍數 / mMDD', value: `${fs.total_multiple ?? 74.32}x / ${fs.mdd_monthly_pct ?? -23.19}%` },
+            ]}
+            mode={isOffense ? 'offense' : 'shield'}
+            shieldTitle={
+              isOffense
+                ? `🔥 K=5 多空順勢運作中（當期正選 ${activePositions.length} 檔 · 期貨 ${futPct.toFixed(1)}%）`
+                : '🛡️ 原物料空窗／震盪過濾啟動 — 100% 保留 T-Bill (BIL) 停泊待機'
+            }
+            shieldSummary={
+              macro.regime_title ||
+              (isOffense
+                ? `19 大商品 200MA 廣度 ${macro.breadth_200ma_pct ?? '-'}%，K=5 交錯淨額帳本運作中（保證金占用外剩餘資金停泊 BIL 收息 ${macro.tbill_collateral_yield_pct ?? 4.45}%）。`
+                : '目前未達 CTA 正選動能進場門檻或處於雙邊震盪區間，資金全數停泊 BIL 國庫券防禦。')
+            }
+            exposurePct={futPct}
+            breakdownBars={[
+              { label: '🛢️ 期貨順勢部位', pct: Math.min(100, futPct), color: '#10B981' },
+              ...(gldPct > 0.1 ? [{ label: '🪙 GLD_Strict 停泊', pct: gldPct, color: '#F59E0B' }] : []),
+              { label: '💵 BIL 現金擔保品', pct: Math.min(100, bilPct), color: '#38BDF8' },
+            ]}
+            diagnostics={[
+              { label: '年線廣度', value: `${macro.breadth_200ma_pct ?? '-'}%`, tone: Number(macro.breadth_200ma_pct ?? 0) < 30 ? 'amber' : 'cyan' },
+              { label: 'M5 波動倍率', value: `${macro.portfolio_vol_scalar ?? 1.0}x`, tone: 'slate' },
+              { label: '美元體制', value: (macro.dxy_regime_label || '').split('(')[0].trim() || '平衡', tone: Number(macro.dxy_ret20_pct ?? 0) > 1.5 ? 'amber' : 'slate' },
+            ]}
+            nextRebalText="K=5 日交錯動能調倉 · 依 1/ATR 風控口數下單"
+            emptyTitle="目前應買清單：0 檔（BIL 100% 停泊）"
+            emptyDesc="無符合趨勢門檻的原物料合約，暫不進場交易。"
+            picksTitle={`官方正選期貨合約 (${heroPicks.length} 檔)`}
+            picks={heroPicks}
+            onJumpToExecution={() => {
+              setActiveSubTab('ledger');
+              setTimeout(() => subTabSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+            }}
+          />
+        );
+      })()}
+
+      {/* 頂部精簡操作與訊號重算條 */}
       <div style={{
-        background: 'linear-gradient(135deg, rgba(120, 53, 15, 0.45) 0%, rgba(15, 23, 42, 0.95) 60%, rgba(6, 78, 59, 0.35) 100%)',
-        border: '1px solid rgba(245, 158, 11, 0.45)',
-        borderRadius: '14px',
-        padding: '1.25rem 1.5rem',
-        marginBottom: '1.2rem',
-        boxShadow: '0 10px 30px rgba(0,0,0,0.35)'
+        background: 'rgba(15, 23, 42, 0.85)',
+        border: '1px solid rgba(245, 158, 11, 0.3)',
+        borderRadius: '12px',
+        padding: '0.85rem 1.15rem',
+        marginBottom: '1rem',
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <span style={{
-                background: 'linear-gradient(90deg, #F59E0B, #EA580C)',
-                color: '#0F172A',
-                fontWeight: 900,
-                fontSize: '0.76rem',
-                padding: '0.2rem 0.65rem',
-                borderRadius: '999px',
-                letterSpacing: '0.5px'
-              }}>
-                GLOBAL COMMODITY CTA TITAN V7.0
-              </span>
-              <span style={{
-                background: 'rgba(16, 185, 129, 0.18)',
-                color: '#34D399',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
-                fontSize: '0.75rem',
-                padding: '0.18rem 0.6rem',
-                borderRadius: '6px',
-                fontWeight: 'bold'
-              }}>
-                🗄️ 統一資料庫 tw_stock.db 直連 (19大主力合約 × K=5 日交錯淨額主帳本 × 淨減 -9 DOF × 10/10 審計委員認證)
-              </span>
-              <span style={{ color: '#94A3B8', fontSize: '0.78rem' }}>
-                最新行情基準日：<strong style={{ color: '#FDE68A' }}>{data?.market_date || '2026-12-11'}</strong>
-              </span>
-            </div>
-            <h2 style={{ margin: '0.55rem 0 0.35rem 0', fontSize: '1.45rem', fontWeight: 800, color: '#FEF3C7' }}>
-              🛢️ 全球原物料期貨 CTA 泰坦量化引擎 V7.0-Pure-Runner（K=5 零相位運氣 × 極簡右尾複利版）
-            </h2>
-            <p style={{ margin: 0, fontSize: '0.84rem', color: '#CBD5E1', lineHeight: 1.55 }}>
-              從 <strong style={{ color: '#34D399' }}>修正後 V6.0 五相均值 ({fpAudit.v6_mean_cagr ?? 18.99}% / 最差月回撤 {fpAudit.v6_worst_mdd ?? -27.22}%)</strong>
-              {' '}升級為審計委員會全票核准之 <strong style={{ color: '#FDE68A' }}>Cell A：V7.0-Pure-Runner (+{fs.cagr_pct ?? 21.69}% / {fs.total_multiple ?? 74.32}x / 淨減 -9 DOF)</strong>：
-              導入 <strong style={{ color: '#FDE68A' }}>K=5 日交錯淨額主帳本</strong> 將星期擇時極差歸零 (0.00%)、
-              修復 <strong style={{ color: '#38BDF8' }}>UNTRAD 鎖倉預留上限漏洞</strong>（MaxGross 嚴控 ≤ {taAudit.max_gross_observed ?? 1.95}x）、
-              拔除單相位過擬合贅肉與砍右尾的 M4/M6，並疊加 <strong style={{ color: '#34D399' }}>GLD_Strict 黃金動能停泊鎖</strong>；
-              與 <code>Global Titan + 互補 V19</code> 組成 <strong style={{ color: '#FBBF24' }}>40/40/20 零槓桿三柱槓鈴</strong> 達 <strong>+{sb3?.portfolios?.[2]?.cagr_pct ?? 31.51}% CAGR / Calmar {sb3?.portfolios?.[2]?.calmar ?? 2.55}</strong>。
-            </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <span style={{
+              background: 'rgba(16, 185, 129, 0.16)',
+              color: '#34D399',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              fontSize: '0.75rem',
+              padding: '0.22rem 0.65rem',
+              borderRadius: '6px',
+              fontWeight: 'bold'
+            }}>
+              🗄️ tw_stock.db 直連 (19大商品 K=5 淨額帳本)
+            </span>
+            <span style={{ color: '#CBD5E1', fontSize: '0.78rem' }}>
+              {macro.dxy_regime_label || 'DXY 美元體制監控中'}
+            </span>
           </div>
 
           <button
@@ -360,11 +411,10 @@ export default function CommodityCtaDashboard() {
               color: '#0F172A',
               fontWeight: 800,
               border: 'none',
-              borderRadius: '10px',
-              padding: '0.65rem 1.1rem',
+              borderRadius: '8px',
+              padding: '0.45rem 0.95rem',
               cursor: rescanning ? 'wait' : 'pointer',
-              fontSize: '0.85rem',
-              boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)',
+              fontSize: '0.8rem',
               whiteSpace: 'nowrap'
             }}
           >
@@ -374,94 +424,25 @@ export default function CommodityCtaDashboard() {
 
         {notice && (
           <div style={{
-            marginTop: '0.8rem',
-            padding: '0.55rem 0.9rem',
+            marginTop: '0.65rem',
+            padding: '0.5rem 0.85rem',
             borderRadius: '8px',
             background: 'rgba(16, 185, 129, 0.18)',
             border: '1px solid rgba(16, 185, 129, 0.45)',
             color: '#A7F3D0',
-            fontSize: '0.83rem',
+            fontSize: '0.82rem',
             fontWeight: 600
           }}>
             {notice}
           </div>
         )}
-
-        {/* 6 大核心權威回測與宏觀 KPI 卡片 (V7.0-Pure-Runner Cell A) */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-          gap: '0.8rem',
-          marginTop: '1.1rem'
-        }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(245, 158, 11, 0.45)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🏆 22年年化報酬 (Strict T+1 Open)</div>
-            <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#FBBF24', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              +{fs.cagr_pct ?? 21.69}%
-            </div>
-            <div style={{ fontSize: '0.73rem', color: '#34D399' }}>
-              累積 <strong>{fs.total_multiple ?? 74.32}x</strong> ｜ Ex-2026: <strong>+{fs.ex_2026_cagr_pct ?? 21.32}%</strong> ｜ 20–26 OOS <strong>+{fs.oos_20_26_cagr_pct ?? 28.29}%</strong>
-            </div>
-          </div>
-
-          <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(52, 211, 153, 0.4)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>⚡ K=5 日交錯主帳本 &amp; 零相位運氣</div>
-            <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#34D399', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              Spread {fpAudit.v7_k5_phase_spread ?? 0}% <span style={{ fontSize: '0.88rem', color: '#94A3B8' }}>/ K=5</span>
-            </div>
-            <div style={{ fontSize: '0.73rem', color: '#CBD5E1' }}>
-              K=1 五相均 <strong>+{fpAudit.v7_mean_cagr ?? 21.29}%</strong> (最低 {fpAudit.v7_min_cagr ?? 19.9}%) ｜ 年周轉 <strong>{taAudit.ann_turnover_netted ?? 31.0}x</strong>
-            </div>
-          </div>
-
-          <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🛡️ 月度/日度最大回撤 &amp; 風險收益比</div>
-            <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#38BDF8', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              {fs.mdd_monthly_pct ?? -23.19}% <span style={{ fontSize: '0.92rem', color: '#94A3B8' }}>/ Sh {fs.sharpe ?? 0.98}</span>
-            </div>
-            <div style={{ fontSize: '0.73rem', color: '#CBD5E1' }}>
-              日MDD {fs.mdd_daily_pct ?? -23.19}% ｜ Calmar <strong>{fs.calmar ?? 0.94}</strong> ｜ 勝年 <strong>{fs.win_years ?? '19/22'}</strong>
-            </div>
-          </div>
-
-          <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(167, 139, 250, 0.35)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🏛️ 10-Gate 審計委員會全通關</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#C4B5FD', fontFamily: 'monospace', marginTop: '0.15rem' }}>
-              {aoAudit.all_10_gates_passed ? '10/10 PASS' : 'AUDITING'} <span style={{ fontSize: '0.85rem', color: '#34D399' }}>({aoAudit.net_dof_delta ?? -9} DOF)</span>
-            </div>
-            <div style={{ fontSize: '0.73rem', color: '#34D399' }}>
-              高原 <strong>{aoAudit.grid_54_beat_v6_cagr ?? 54}/54 全勝</strong> ｜ 2x 12bps <strong>+{aoAudit.harsh_12bps_cagr_pct ?? 19.44}%</strong>
-            </div>
-          </div>
-
-          <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(251, 146, 60, 0.35)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>💵 DXY 美元體制 &amp; M5/M8 閘門</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#FB923C', fontFamily: 'monospace', marginTop: '0.2rem' }}>
-              DXY {macro.dxy_spot ?? '—'} ({macro.dxy_ret20_pct >= 0 ? '+' : ''}{macro.dxy_ret20_pct ?? '0'}%)
-            </div>
-            <div style={{ fontSize: '0.73rem', color: '#CBD5E1' }}>
-              {macro.dxy_regime_label ?? '美元體制平衡'} ｜ M5 倍率 <strong>{macro.portfolio_vol_scalar ?? 1.0}x</strong>
-            </div>
-          </div>
-
-          <div style={{ background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(148, 163, 184, 0.3)', borderRadius: '10px', padding: '0.75rem 0.9rem' }}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>🧭 當期 K=5 曝險 &amp; GLD_Strict / BIL</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#FDE68A', marginTop: '0.2rem' }}>
-              正選 {activePositions.length} 檔 ｜ 廣度 {macro.breadth_200ma_pct ?? 36.8}% &gt; 年線
-            </div>
-            <div style={{ fontSize: '0.73rem', color: '#94A3B8' }}>
-              期貨 {macro.active_futures_weight_pct ?? 0}% ｜ GLD {macro.gld_reserve_weight_pct ?? 0}% ｜ BIL <strong style={{ color: '#34D399' }}>{macro.bil_shield_weight_pct ?? 100}%</strong>
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* 四大功能導覽子分頁 */}
-      <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '1.2rem' }}>
+      {/* Layer 2 — 三大實戰執行子分頁 */}
+      <div ref={subTabSectionRef} style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '1.2rem' }}>
         {[
           { id: 'active_sizing', label: `🎯 官方當期正選部位 & 1/ATR 口數計算機 (${activePositions.length}檔)` },
           { id: 'radar', label: `📡 19大原物料期限結構與動能全雷達 (${radarList.length}檔)` },
-          { id: 'backtest', label: '📊 22年五階消融實證、Crisis Alpha 與交易明細' },
           { id: 'ledger', label: `💼 我的海期/ETF實戰跟單帳本 (${userTrades.length}筆)` },
         ].map(tab => {
           const active = activeSubTab === tab.id;
@@ -960,8 +941,278 @@ export default function CommodityCtaDashboard() {
         </div>
       )}
 
-      {/* ================= 子分頁 3: 22年五階消融實證、Crisis Alpha 與交易明細 ================= */}
-      {activeSubTab === 'backtest' && (
+      {/* ================= 子分頁 4: 我的海期/ETF 實戰跟單帳本 ================= */}
+      {activeSubTab === 'ledger' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          {/* 手動新增海期/ETF 部位表單 */}
+          <form onSubmit={handleManualAddTrade} style={{
+            background: 'rgba(15, 23, 42, 0.85)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            borderRadius: '12px',
+            padding: '1rem 1.25rem'
+          }}>
+            <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '1rem', color: '#38BDF8' }}>
+              ➕ 新增原物料海期 / 微型期貨 / ETF 實戰部位（直接寫入 tw_stock.db `commodity_cta_user_trades`）
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.65rem', alignItems: 'end' }}>
+              <div>
+                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>選擇商品</label>
+                <select
+                  value={newTradeForm.ticker}
+                  onChange={e => {
+                    const tk = e.target.value;
+                    const r = radarMap[tk];
+                    if (r) {
+                      setNewTradeForm(prev => ({
+                        ...prev,
+                        ticker: tk,
+                        name_zh: r.name_zh,
+                        sector: r.sector,
+                        symbol_used: r.micro_symbol,
+                        multiplier: String(r.micro_multiplier || 100),
+                        entry_price: String(r.front_price || '')
+                      }));
+                    }
+                  }}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
+                >
+                  {radarList.map(r => (
+                    <option key={r.ticker} value={r.ticker}>{r.name_zh} ({r.ticker})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>多空方向</label>
+                <select
+                  value={newTradeForm.direction}
+                  onChange={e => setNewTradeForm(prev => ({ ...prev, direction: e.target.value }))}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
+                >
+                  <option value="做多 (Long)">做多 (Long)</option>
+                  <option value="做空 (Short)">做空 (Short)</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>交易代碼 (如 MCL/MGC)</label>
+                <input
+                  type="text"
+                  value={newTradeForm.symbol_used}
+                  onChange={e => setNewTradeForm(prev => ({ ...prev, symbol_used: e.target.value }))}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#FDE68A', border: '1px solid rgba(148,163,184,0.3)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>口數 / 股數</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={newTradeForm.contracts}
+                  onChange={e => setNewTradeForm(prev => ({ ...prev, contracts: e.target.value }))}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>每點乘數 (Multiplier)</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={newTradeForm.multiplier}
+                  onChange={e => setNewTradeForm(prev => ({ ...prev, multiplier: e.target.value }))}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>進場價格</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={newTradeForm.entry_price}
+                  onChange={e => setNewTradeForm(prev => ({ ...prev, entry_price: e.target.value }))}
+                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
+                />
+              </div>
+              <button
+                type="submit"
+                style={{
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #38BDF8, #0284C7)',
+                  color: '#0F172A',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                💾 寫入 tw_stock.db
+              </button>
+            </div>
+          </form>
+
+          {/* 已登錄部位清單 */}
+          <div style={{
+            background: 'rgba(15, 23, 42, 0.85)',
+            border: '1px solid rgba(148, 163, 184, 0.25)',
+            borderRadius: '12px',
+            padding: '1.1rem 1.25rem'
+          }}>
+            <h3 style={{ margin: '0 0 0.8rem 0', fontSize: '1.05rem', color: '#FDE68A' }}>
+              💼 我的原物料期貨 CTA 實戰部位與歷史結算帳本
+            </h3>
+            {userTrades.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '2rem', color: '#94A3B8', fontSize: '0.88rem' }}>
+                目前尚無自訂實盤部位，您可從「🎯 官方當期正選部位」點擊「⚡ 記帳跟單」一鍵帶入，或由上方表單新增。
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="stock-table" style={{ width: '100%', fontSize: '0.8rem' }}>
+                  <thead>
+                    <tr>
+                      <th>狀態</th>
+                      <th>商品 (執行代碼)</th>
+                      <th>方向</th>
+                      <th>口數 × 乘數</th>
+                      <th>進場日期 / 價格</th>
+                      <th>最新價 / 平倉價</th>
+                      <th>損益點數 / 報酬率</th>
+                      <th>預估美元損益 (USD)</th>
+                      <th>備註 / 操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {userTrades.map(ut => {
+                      const isOpen = ut.status === 'OPEN';
+                      const livePx = radarMap[ut.ticker]?.front_price || ut.entry_price;
+                      const refPx = isOpen ? livePx : (ut.exit_price || ut.entry_price);
+                      const dSign = ut.direction?.includes('做多') ? 1 : -1;
+                      const ptDiff = (refPx - ut.entry_price) * dSign;
+                      const retPct = ut.entry_price > 0 ? (ptDiff / ut.entry_price) * 100.0 : 0.0;
+                      const pnlUsd = ptDiff * (ut.contracts || 1) * (ut.multiplier || 1);
+
+                      return (
+                        <tr key={ut.trade_id}>
+                          <td>
+                            <span style={{
+                              padding: '0.15rem 0.45rem',
+                              borderRadius: '4px',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              background: isOpen ? 'rgba(56, 189, 248, 0.2)' : 'rgba(148, 163, 184, 0.2)',
+                              color: isOpen ? '#38BDF8' : '#94A3B8'
+                            }}>
+                              {isOpen ? '持倉中 OPEN' : '已平倉 CLOSED'}
+                            </span>
+                          </td>
+                          <td style={{ fontWeight: 700, color: '#FDE68A' }}>
+                            {ut.name_zh} <code style={{ color: '#38BDF8' }}>({ut.symbol_used})</code>
+                          </td>
+                          <td style={{ color: dSign > 0 ? '#34D399' : '#FCA5A5', fontWeight: 700 }}>{ut.direction}</td>
+                          <td style={{ fontFamily: 'monospace' }}>{ut.contracts} 口 × {ut.multiplier}</td>
+                          <td style={{ fontFamily: 'monospace' }}>{ut.entry_date} @ {ut.entry_price}</td>
+                          <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{refPx}</td>
+                          <td style={{ fontFamily: 'monospace', fontWeight: 700, color: retPct >= 0 ? '#34D399' : '#F87171' }}>
+                            {retPct >= 0 ? '+' : ''}{retPct.toFixed(2)}%
+                          </td>
+                          <td style={{ fontFamily: 'monospace', fontWeight: 800, color: pnlUsd >= 0 ? '#34D399' : '#F87171' }}>
+                            {pnlUsd >= 0 ? '+' : ''}${Math.round(pnlUsd).toLocaleString()}
+                          </td>
+                          <td>
+                            {isOpen ? (
+                              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                                <input
+                                  type="number"
+                                  step="any"
+                                  placeholder={String(livePx)}
+                                  value={closeInputs[ut.trade_id]?.exit_price ?? ''}
+                                  onChange={e => setCloseInputs(prev => ({
+                                    ...prev,
+                                    [ut.trade_id]: { ...(prev[ut.trade_id] || {}), exit_price: e.target.value }
+                                  }))}
+                                  style={{ width: '75px', padding: '0.22rem', borderRadius: '4px', background: '#0F172A', color: '#FDE68A', border: '1px solid rgba(148,163,184,0.3)', fontSize: '0.75rem' }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleCloseTrade(ut.trade_id, livePx)}
+                                  style={{ padding: '0.22rem 0.5rem', borderRadius: '4px', background: '#F59E0B', color: '#0F172A', border: 'none', fontWeight: 700, fontSize: '0.72rem', cursor: 'pointer' }}
+                                >
+                                  平倉
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTrade(ut.trade_id)}
+                                  style={{ padding: '0.22rem 0.45rem', borderRadius: '4px', background: 'rgba(239,68,68,0.2)', color: '#FCA5A5', border: '1px solid rgba(239,68,68,0.4)', fontSize: '0.72rem', cursor: 'pointer' }}
+                                >
+                                  刪除
+                                </button>
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.73rem', color: '#94A3B8' }}>
+                                <span>{ut.exit_reason || ut.notes}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTrade(ut.trade_id)}
+                                  style={{ padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'rgba(239,68,68,0.15)', color: '#FCA5A5', border: 'none', fontSize: '0.7rem', cursor: 'pointer' }}
+                                >
+                                  🗑️
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {/* ===== Layer 3: 深度研究、策略原理與 22 年五階消融實證（預設收合） ===== */}
+      <div style={{ marginTop: '1.35rem' }}>
+        <CollapsibleResearchDrawer
+          title="深度研究、V7.0-Pure-Runner 架構與 22 年五階消融回測"
+          subtitle="包含 K=5 零相位主帳本設計、10-Gate 審計指標、2005–2026 對數淨值曲線與逐筆交易明細"
+          badges={[`+${fs.cagr_pct ?? 21.69}% CAGR`, `${fs.total_multiple ?? 74.32}x 累積`, '10/10 審計認證', 'K=5 消融明細']}
+          defaultOpen={false}
+        >
+          <div style={{
+            background: 'rgba(15, 23, 42, 0.78)',
+            border: '1px solid rgba(245, 158, 11, 0.28)',
+            borderRadius: '10px',
+            padding: '1rem 1.15rem',
+            marginBottom: '0.5rem'
+          }}>
+            <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.82rem', color: '#CBD5E1', lineHeight: 1.6 }}>
+              從 <strong style={{ color: '#34D399' }}>修正後 V6.0 五相均值 ({fpAudit.v6_mean_cagr ?? 18.99}% / 最差月回撤 {fpAudit.v6_worst_mdd ?? -27.22}%)</strong>
+              {' '}升級為審計委員會全票核准之 <strong style={{ color: '#FDE68A' }}>Cell A：V7.0-Pure-Runner (+{fs.cagr_pct ?? 21.69}% / {fs.total_multiple ?? 74.32}x / 淨減 -9 DOF)</strong>：
+              導入 <strong style={{ color: '#FDE68A' }}>K=5 日交錯淨額主帳本</strong> 將星期擇時極差歸零 (0.00%)、
+              修復 <strong style={{ color: '#38BDF8' }}>UNTRAD 鎖倉預留上限漏洞</strong>（MaxGross 嚴控 ≤ {taAudit.max_gross_observed ?? 1.95}x）、
+              拔除單相位過擬合贅肉與砍右尾的 M4/M6，並疊加 <strong style={{ color: '#34D399' }}>GLD_Strict 黃金動能停泊鎖</strong>；
+              與 <code>Global Titan + 互補 V19</code> 組成 <strong style={{ color: '#FBBF24' }}>40/40/20 零槓桿三柱槓鈴</strong> 達 <strong>+{sb3?.portfolios?.[2]?.cagr_pct ?? 31.51}% CAGR / Calmar {sb3?.portfolios?.[2]?.calmar ?? 2.55}</strong>。
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.75rem' }}>
+              <div style={{ background: 'rgba(0,0,0,0.28)', borderRadius: '8px', padding: '0.65rem 0.8rem' }}>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>🏆 22年年化 (Strict T+1 Open)</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#FBBF24', fontFamily: 'monospace' }}>+{fs.cagr_pct ?? 21.69}%</div>
+                <div style={{ fontSize: '0.71rem', color: '#34D399' }}>累積 {fs.total_multiple ?? 74.32}x · 20–26 +{fs.oos_20_26_cagr_pct ?? 28.29}%</div>
+              </div>
+              <div style={{ background: 'rgba(0,0,0,0.28)', borderRadius: '8px', padding: '0.65rem 0.8rem' }}>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>⚡ K=5 零相位運氣</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#34D399', fontFamily: 'monospace' }}>Spread {fpAudit.v7_k5_phase_spread ?? 0}%</div>
+                <div style={{ fontSize: '0.71rem', color: '#CBD5E1' }}>五相均 +{fpAudit.v7_mean_cagr ?? 21.29}% · 年周轉 {taAudit.ann_turnover_netted ?? 31.0}x</div>
+              </div>
+              <div style={{ background: 'rgba(0,0,0,0.28)', borderRadius: '8px', padding: '0.65rem 0.8rem' }}>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>🛡️ 回撤 &amp; 風險比</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#38BDF8', fontFamily: 'monospace' }}>{fs.mdd_monthly_pct ?? -23.19}% / Sh {fs.sharpe ?? 0.98}</div>
+                <div style={{ fontSize: '0.71rem', color: '#CBD5E1' }}>Calmar {fs.calmar ?? 0.94} · 勝年 {fs.win_years ?? '19/22'}</div>
+              </div>
+              <div style={{ background: 'rgba(0,0,0,0.28)', borderRadius: '8px', padding: '0.65rem 0.8rem' }}>
+                <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>🏛️ 10-Gate 審計</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#C4B5FD', fontFamily: 'monospace' }}>{aoAudit.all_10_gates_passed ? '10/10 PASS' : 'AUDITING'}</div>
+                <div style={{ fontSize: '0.71rem', color: '#34D399' }}>高原 {aoAudit.grid_54_beat_v6_cagr ?? 54}/54 · 2x 12bps +{aoAudit.harsh_12bps_cagr_pct ?? 19.44}%</div>
+              </div>
+            </div>
+          </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* 對數淨值走勢圖 */}
           <div style={{
@@ -1492,234 +1743,9 @@ export default function CommodityCtaDashboard() {
             </div>
           </div>
         </div>
-      )}
+        </CollapsibleResearchDrawer>
+      </div>
 
-      {/* ================= 子分頁 4: 我的海期/ETF 實戰跟單帳本 ================= */}
-      {activeSubTab === 'ledger' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-          {/* 手動新增海期/ETF 部位表單 */}
-          <form onSubmit={handleManualAddTrade} style={{
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(56, 189, 248, 0.35)',
-            borderRadius: '12px',
-            padding: '1rem 1.25rem'
-          }}>
-            <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '1rem', color: '#38BDF8' }}>
-              ➕ 新增原物料海期 / 微型期貨 / ETF 實戰部位（直接寫入 tw_stock.db `commodity_cta_user_trades`）
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.65rem', alignItems: 'end' }}>
-              <div>
-                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>選擇商品</label>
-                <select
-                  value={newTradeForm.ticker}
-                  onChange={e => {
-                    const tk = e.target.value;
-                    const r = radarMap[tk];
-                    if (r) {
-                      setNewTradeForm(prev => ({
-                        ...prev,
-                        ticker: tk,
-                        name_zh: r.name_zh,
-                        sector: r.sector,
-                        symbol_used: r.micro_symbol,
-                        multiplier: String(r.micro_multiplier || 100),
-                        entry_price: String(r.front_price || '')
-                      }));
-                    }
-                  }}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
-                >
-                  {radarList.map(r => (
-                    <option key={r.ticker} value={r.ticker}>{r.name_zh} ({r.ticker})</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>多空方向</label>
-                <select
-                  value={newTradeForm.direction}
-                  onChange={e => setNewTradeForm(prev => ({ ...prev, direction: e.target.value }))}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
-                >
-                  <option value="做多 (Long)">做多 (Long)</option>
-                  <option value="做空 (Short)">做空 (Short)</option>
-                </select>
-              </div>
-              <div>
-                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>交易代碼 (如 MCL/MGC)</label>
-                <input
-                  type="text"
-                  value={newTradeForm.symbol_used}
-                  onChange={e => setNewTradeForm(prev => ({ ...prev, symbol_used: e.target.value }))}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#FDE68A', border: '1px solid rgba(148,163,184,0.3)' }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>口數 / 股數</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={newTradeForm.contracts}
-                  onChange={e => setNewTradeForm(prev => ({ ...prev, contracts: e.target.value }))}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>每點乘數 (Multiplier)</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={newTradeForm.multiplier}
-                  onChange={e => setNewTradeForm(prev => ({ ...prev, multiplier: e.target.value }))}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: '0.73rem', color: '#94A3B8', display: 'block', marginBottom: '3px' }}>進場價格</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={newTradeForm.entry_price}
-                  onChange={e => setNewTradeForm(prev => ({ ...prev, entry_price: e.target.value }))}
-                  style={{ width: '100%', padding: '0.4rem', borderRadius: '6px', background: '#0F172A', color: '#F8FAFC', border: '1px solid rgba(148,163,184,0.3)' }}
-                />
-              </div>
-              <button
-                type="submit"
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #38BDF8, #0284C7)',
-                  color: '#0F172A',
-                  fontWeight: 800,
-                  cursor: 'pointer'
-                }}
-              >
-                💾 寫入 tw_stock.db
-              </button>
-            </div>
-          </form>
-
-          {/* 已登錄部位清單 */}
-          <div style={{
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(148, 163, 184, 0.25)',
-            borderRadius: '12px',
-            padding: '1.1rem 1.25rem'
-          }}>
-            <h3 style={{ margin: '0 0 0.8rem 0', fontSize: '1.05rem', color: '#FDE68A' }}>
-              💼 我的原物料期貨 CTA 實戰部位與歷史結算帳本
-            </h3>
-            {userTrades.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '2rem', color: '#94A3B8', fontSize: '0.88rem' }}>
-                目前尚無自訂實盤部位，您可從「🎯 官方當期正選部位」點擊「⚡ 記帳跟單」一鍵帶入，或由上方表單新增。
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table className="stock-table" style={{ width: '100%', fontSize: '0.8rem' }}>
-                  <thead>
-                    <tr>
-                      <th>狀態</th>
-                      <th>商品 (執行代碼)</th>
-                      <th>方向</th>
-                      <th>口數 × 乘數</th>
-                      <th>進場日期 / 價格</th>
-                      <th>最新價 / 平倉價</th>
-                      <th>損益點數 / 報酬率</th>
-                      <th>預估美元損益 (USD)</th>
-                      <th>備註 / 操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {userTrades.map(ut => {
-                      const isOpen = ut.status === 'OPEN';
-                      const livePx = radarMap[ut.ticker]?.front_price || ut.entry_price;
-                      const refPx = isOpen ? livePx : (ut.exit_price || ut.entry_price);
-                      const dSign = ut.direction?.includes('做多') ? 1 : -1;
-                      const ptDiff = (refPx - ut.entry_price) * dSign;
-                      const retPct = ut.entry_price > 0 ? (ptDiff / ut.entry_price) * 100.0 : 0.0;
-                      const pnlUsd = ptDiff * (ut.contracts || 1) * (ut.multiplier || 1);
-
-                      return (
-                        <tr key={ut.trade_id}>
-                          <td>
-                            <span style={{
-                              padding: '0.15rem 0.45rem',
-                              borderRadius: '4px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              background: isOpen ? 'rgba(56, 189, 248, 0.2)' : 'rgba(148, 163, 184, 0.2)',
-                              color: isOpen ? '#38BDF8' : '#94A3B8'
-                            }}>
-                              {isOpen ? '持倉中 OPEN' : '已平倉 CLOSED'}
-                            </span>
-                          </td>
-                          <td style={{ fontWeight: 700, color: '#FDE68A' }}>
-                            {ut.name_zh} <code style={{ color: '#38BDF8' }}>({ut.symbol_used})</code>
-                          </td>
-                          <td style={{ color: dSign > 0 ? '#34D399' : '#FCA5A5', fontWeight: 700 }}>{ut.direction}</td>
-                          <td style={{ fontFamily: 'monospace' }}>{ut.contracts} 口 × {ut.multiplier}</td>
-                          <td style={{ fontFamily: 'monospace' }}>{ut.entry_date} @ {ut.entry_price}</td>
-                          <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{refPx}</td>
-                          <td style={{ fontFamily: 'monospace', fontWeight: 700, color: retPct >= 0 ? '#34D399' : '#F87171' }}>
-                            {retPct >= 0 ? '+' : ''}{retPct.toFixed(2)}%
-                          </td>
-                          <td style={{ fontFamily: 'monospace', fontWeight: 800, color: pnlUsd >= 0 ? '#34D399' : '#F87171' }}>
-                            {pnlUsd >= 0 ? '+' : ''}${Math.round(pnlUsd).toLocaleString()}
-                          </td>
-                          <td>
-                            {isOpen ? (
-                              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                                <input
-                                  type="number"
-                                  step="any"
-                                  placeholder={String(livePx)}
-                                  value={closeInputs[ut.trade_id]?.exit_price ?? ''}
-                                  onChange={e => setCloseInputs(prev => ({
-                                    ...prev,
-                                    [ut.trade_id]: { ...(prev[ut.trade_id] || {}), exit_price: e.target.value }
-                                  }))}
-                                  style={{ width: '75px', padding: '0.22rem', borderRadius: '4px', background: '#0F172A', color: '#FDE68A', border: '1px solid rgba(148,163,184,0.3)', fontSize: '0.75rem' }}
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => handleCloseTrade(ut.trade_id, livePx)}
-                                  style={{ padding: '0.22rem 0.5rem', borderRadius: '4px', background: '#F59E0B', color: '#0F172A', border: 'none', fontWeight: 700, fontSize: '0.72rem', cursor: 'pointer' }}
-                                >
-                                  平倉
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteTrade(ut.trade_id)}
-                                  style={{ padding: '0.22rem 0.45rem', borderRadius: '4px', background: 'rgba(239,68,68,0.2)', color: '#FCA5A5', border: '1px solid rgba(239,68,68,0.4)', fontSize: '0.72rem', cursor: 'pointer' }}
-                                >
-                                  刪除
-                                </button>
-                              </div>
-                            ) : (
-                              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.73rem', color: '#94A3B8' }}>
-                                <span>{ut.exit_reason || ut.notes}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteTrade(ut.trade_id)}
-                                  style={{ padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'rgba(239,68,68,0.15)', color: '#FCA5A5', border: 'none', fontSize: '0.7rem', cursor: 'pointer' }}
-                                >
-                                  🗑️
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

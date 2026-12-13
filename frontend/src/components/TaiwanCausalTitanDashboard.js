@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import defaultTitanData from '../data/taiwan_causal_titan_data.json';
 import { getCurrentUser, apiGetCausalTitanDashboard } from '../api';
 import { StockChartButton } from './StockChart';
+import ActionSummaryBanner from './quant/ActionSummaryBanner';
+import CollapsibleResearchDrawer from './quant/CollapsibleResearchDrawer';
 
 // ==========================================
 // 👑 台股因果泰坦 (上限1億) · 全球泰坦 G12-PIT 邏輯 × 台股 0050∪0051 PIT 宇宙 (無倖存者偏差) × 1 億資金容量約束
@@ -65,7 +67,8 @@ export default function TaiwanCausalTitanDashboard() {
   const currentUsername = currentUser?.username || 'hotpotlu';
   const storageKeys = useMemo(() => getTaiwanTitanStorageKeys(currentUsername), [currentUsername]);
 
-  const [activeTabSub, setActiveTabSub] = useState('portfolio'); // 'portfolio', 'curve', 'yearly', 'alphas', 'trades', 'rules'
+  const [activeTabSub, setActiveTabSub] = useState('curve'); // 'curve', 'yearly', 'alphas', 'trades', 'rules' (inside Layer 3 drawer)
+  const ledgerSectionRef = useRef(null);
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const triggerNotice = (msg) => {
     setFeedbackMsg(msg);
@@ -1208,198 +1211,113 @@ export default function TaiwanCausalTitanDashboard() {
         </div>
       )}
 
-      {/* ===== 頂部策略橫幅 ===== */}
+      {/* ===== Layer 1 — Conclusion-First 5-Second Executive Banner ===== */}
+      {(() => {
+        const sig = data?.live_signal || {};
+        const twExp = Number(sig.exposure_pct ?? 0);
+        const motherPct = Number(sig.etf_mother_ship_pct ?? 0);
+        const assaultPct = Number(sig.assault_ship_pct ?? 0);
+        const cashPct = Math.max(0, 100 - twExp);
+        const isShield = twExp <= 0.5;
+        const posArr = Array.isArray(data?.current_positions) ? data.current_positions : [];
+        const heroPicks = [
+          ...(motherPct > 0.5
+            ? [{
+                ticker: '0050.TW',
+                name: '元大台灣50母艦',
+                weightPct: motherPct,
+                weightLabel: '母艦配置',
+                badge: '0050母艦',
+                badgeTone: 'amber',
+              }]
+            : []),
+          ...posArr.map((p) => ({
+            ticker: p.ticker || p.stock_id,
+            name: p.name,
+            weightPct: Number(p.weight_pct ?? 0),
+            weightLabel: p.pod_badge || '突擊艦',
+            entryPrice: p.entry_price,
+            currentPrice: p.current_price,
+            retPct: p.period_ret_pct ?? p.return_pct,
+            badge: p.action || '持有中',
+            badgeTone: 'emerald',
+          })),
+        ];
+        return (
+          <ActionSummaryBanner
+            title="台股因果泰坦 v11.0"
+            statusBadge={
+              isShield
+                ? `🛡️ 瀑布/寬幅護盾啟動 · 現金 100%`
+                : `🟢 母子艦隊巡航 · 總曝險 ${twExp.toFixed(0)}%`
+            }
+            statusTone={isShield ? 'amber' : 'emerald'}
+            kpis={[
+              { label: '最新行情日期', value: strategy_info.latest_data_date || '-' },
+              { label: '實盤帳戶淨值', value: `NT$ ${Math.round(totalNetAssetsTwd).toLocaleString()}` },
+              { label: '累積總投報', value: `${totalNetProfitPct >= 0 ? '+' : ''}${totalNetProfitPct.toFixed(2)}%` },
+              { label: '11Y 回測 CAGR', value: `+${kpis.cagr ?? 48}%` },
+            ]}
+            mode={isShield ? 'shield' : 'offense'}
+            shieldTitle={
+              isShield
+                ? '🛡️ P+D 瀑布鎖存／寬幅護盾啟動 — 100% 純現金待機'
+                : `🟢 雙引擎突擊艦 + 0050 母艦運行中（總曝險 ${twExp.toFixed(0)}%）`
+            }
+            shieldSummary={
+              sig.shield ||
+              sig.global_regime ||
+              (isShield
+                ? '全球複合寬幅或台股中線寬幅低於門檻，母艦與突擊艦次日開盤全面撤退至現金避險。'
+                : '全球寬幅與台股趨勢通過門檻，依權重執行 0050 母艦與 Pod 1/Pod 2 突擊艦配置。')
+            }
+            exposurePct={twExp}
+            breakdownBars={[
+              { label: '🛸 0050 母艦', pct: motherPct, color: '#F59E0B' },
+              { label: '🚀 雙引擎突擊艦', pct: assaultPct, color: '#10B981' },
+              { label: '💵 現金防守', pct: cashPct, color: '#64748B' },
+            ]}
+            diagnostics={[
+              { label: '全球寬幅', value: `${sig.breadth_pct ?? '-'}%`, tone: Number(sig.breadth_pct ?? 0) < 35 ? 'coral' : 'emerald' },
+              { label: '台股中線寬幅', value: `${sig.tw_breadth_pct ?? '-'}% (5日 ${(sig.tw_br_chg5_pct ?? 0) >= 0 ? '+' : ''}${sig.tw_br_chg5_pct ?? 0}%)`, tone: Number(sig.tw_breadth_pct ?? 0) < 35 ? 'amber' : 'cyan' },
+              { label: '執行動能', value: sig.v_thrust_active ? 'Zweig V轉' : (sig.wf_active ? 'P+D 瀑布鎖存' : '日收盤掃描'), tone: 'slate' },
+            ]}
+            nextRebalText={strategy_info.rebalance_freq || '每日 13:30 收盤掃描 · 次日開盤執行'}
+            emptyTitle="目前應買清單：0 檔（100% 現金避險）"
+            emptyDesc="母艦與突擊艦目前全數空倉保留現金，待全球/台股寬幅回升或 Zweig V 轉觸發再行進場。"
+            picksTitle={`母子艦隊當期配置 (${heroPicks.length} 項)`}
+            picks={heroPicks}
+            onJumpToExecution={() => ledgerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+        );
+      })()}
+
+      {/* ===== 精簡連線狀態與即時掃描操作列 ===== */}
       <div style={{
-        background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%)',
-        border: '1px solid rgba(59, 130, 246, 0.4)',
-        borderRadius: '16px',
-        padding: '1.5rem',
-        marginBottom: '1.5rem',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.4)'
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem',
+        background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.25)',
+        borderRadius: '10px', padding: '0.65rem 1rem', marginBottom: '1rem'
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <span style={{
-                background: 'linear-gradient(135deg, #F59E0B, #D97706)',
-                color: '#000',
-                fontWeight: '900',
-                padding: '0.2rem 0.6rem',
-                borderRadius: '6px',
-                fontSize: '0.78rem'
-              }}>
-                👑 Titan-PIT v11.0 Gen-2 純獲利雙引擎 × 季線/法人大波段棘輪 × P+D/Zweig 0050 母艦 (13:30收盤鎖定·零偷看)
-              </span>
-              <span
-                onClick={() => liveStatus.state !== 'loading' && loadLiveData(true)}
-                title="點擊以本機資料庫重新計算最新訊號"
-                style={{
-                  cursor: liveStatus.state === 'loading' ? 'default' : 'pointer',
-                  background: liveStatus.state === 'live' ? 'rgba(16,185,129,0.2)' : (liveStatus.state === 'loading' ? 'rgba(59,130,246,0.2)' : 'rgba(245,158,11,0.2)'),
-                  color: liveStatus.state === 'live' ? '#34D399' : (liveStatus.state === 'loading' ? '#60A5FA' : '#FBBF24'),
-                  padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 'bold'
-                }}
-              >
-                {liveStatus.msg} · 🔄 重算
-              </span>
-              <h2 style={{ margin: 0, fontSize: '1.65rem', fontWeight: 'bold', color: '#F8FAFC' }}>
-                👑 台股因果泰坦 — 純產品 GICS 雙引擎動能鎖碼母子艦隊
-              </h2>
-            </div>
-            <p style={{ margin: '0.5rem 0 0 0', color: '#94A3B8', fontSize: '0.86rem' }}>
-              v11.0 純獲利雙引擎·季線法人長波段棘輪 (⚡ Pod 1 大型高毛利機構鎖碼 Top-30·38% · 🚀 Pod 2 純產品 Top-45×GM≥15%×FIP雙軌主升 S48%/A40%×+11%鎖+4%×+45%季線大波段 · 🛸 P+D 瀑布鎖存＋Zweig V轉 0050 母艦 ≤100% 零槓桿) × 全球泰坦 Gen-2 合規 · <strong>11 年擊敗 0050 共 {kpis.beat_market_years ?? 9} 年 · 勝率 {kpis.win_rate ?? 74.4}%</strong>
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{
-              background: 'rgba(0, 0, 0, 0.4)',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              borderRadius: '8px',
-              padding: '0.4rem 0.8rem',
-              fontSize: '0.78rem'
-            }}>
-              <span style={{ color: '#94A3B8' }}>執行機制：</span>
-              <strong style={{ color: '#FDE68A' }}>{strategy_info.rebalance_freq || '每日收盤掃描 · 次日開盤執行'}</strong>
-            </div>
-            {(() => {
-              const motherShipActive = (data?.live_signal?.base_exposure_pct ?? ((data?.live_signal?.breadth_pct ?? 50) >= 35 ? 100 : 0)) > 0;
-              const wfActive = Boolean(data?.live_signal?.wf_active);
-              const vThrustActive = Boolean(data?.live_signal?.v_thrust_active);
-              const badgeStatusText = !motherShipActive
-                ? (wfActive ? 'P+D 瀑布鎖存撤退 (100%現金)' : '<35% 母艦撤退 (100%現金)')
-                : (vThrustActive && (data?.live_signal?.breadth_pct ?? 50) < 35 ? 'Zweig V轉推進巡航' : '≥35% 巡航');
-              return (
-                <div style={{
-                  background: 'rgba(0, 0, 0, 0.4)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  borderRadius: '8px',
-                  padding: '0.4rem 0.8rem',
-                  fontSize: '0.78rem'
-                }}>
-                  <span style={{ color: '#94A3B8' }}>母艦/瀑布護盾：</span>
-                  <strong style={{ color: motherShipActive ? '#34D399' : '#F87171' }}>
-                    {data?.live_signal?.breadth_pct ?? '-'}% ({badgeStatusText})
-                  </strong>
-                </div>
-              );
-            })()}
-            <div style={{
-              background: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              borderRadius: '8px',
-              padding: '0.4rem 0.8rem',
-              fontSize: '0.78rem'
-            }}>
-              <span style={{ color: '#6EE7B7' }}>最新行情日期：</span>
-              <strong style={{ color: '#34D399' }}>{strategy_info.latest_data_date || '2026-11-06'}</strong>
-            </div>
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <span
+            onClick={() => liveStatus.state !== 'loading' && loadLiveData(true)}
+            title="點擊以本機資料庫重新計算最新訊號"
+            style={{
+              cursor: liveStatus.state === 'loading' ? 'default' : 'pointer',
+              background: liveStatus.state === 'live' ? 'rgba(16,185,129,0.2)' : (liveStatus.state === 'loading' ? 'rgba(59,130,246,0.2)' : 'rgba(245,158,11,0.2)'),
+              color: liveStatus.state === 'live' ? '#34D399' : (liveStatus.state === 'loading' ? '#60A5FA' : '#FBBF24'),
+              padding: '0.25rem 0.65rem', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 'bold'
+            }}
+          >
+            {liveStatus.msg} · 🔄 重算訊號
+          </span>
+          <span style={{ fontSize: '0.78rem', color: '#94A3B8' }}>
+            執行機制：<strong style={{ color: '#FDE68A' }}>{strategy_info.rebalance_freq || '每日收盤掃描 · 次日開盤執行'}</strong>
+          </span>
         </div>
-
-        {/* 策略核心 KPI 方塊 */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-          gap: '0.8rem',
-          marginTop: '1.2rem',
-          paddingTop: '1.2rem',
-          borderTop: '1px solid rgba(255, 255, 255, 0.1)'
-        }}>
-          <div>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>11年回測倍數 (2016-2026)</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#FDE68A', fontFamily: 'monospace' }}>{(kpis.total_multiple ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}x</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>年化報酬率 CAGR</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#34D399', fontFamily: 'monospace' }}>+{kpis.cagr}%</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>夏普比率 Sharpe</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#38BDF8', fontFamily: 'monospace' }}>{kpis.sharpe}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>最大回撤 MDD</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#F472B6', fontFamily: 'monospace' }}>{kpis.max_drawdown}%</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>卡瑪比率 Calmar</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#C084FC', fontFamily: 'monospace' }}>{kpis.calmar}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>擊敗 0050 年度勝率</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#60A5FA', fontFamily: 'monospace' }}>
-              {kpis.total_years ? ((kpis.beat_market_years / kpis.total_years) * 100).toFixed(1) : '81.8'}% ({kpis.beat_market_years ?? 9}/{kpis.total_years ?? 11}勝)
-            </div>
-          </div>
-        </div>
-
-        {/* Global Titan Gen-2 8-Gate Torture Audit 面板 */}
-        {data?.torture_audit && (
-          <div style={{
-            marginTop: '1rem',
-            paddingTop: '0.9rem',
-            borderTop: '1px dashed rgba(56, 189, 248, 0.25)',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: '0.65rem'
-          }}>
-            <div style={{ background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
-              <div style={{ fontSize: '0.7rem', color: '#6EE7B7', fontWeight: 'bold' }}>🛡️ Gen-2 PIT 宇宙 + 未來洩漏檢查</div>
-              <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
-                {data.torture_audit.gen2_12gates_passed ? '12-Gate PASS' : 'CHECK'} · LeakDiff: {data.torture_audit.future_poison_max_diff}
-              </div>
-              <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
-                0% TPEx · 零停牌成交 ({data.torture_audit.zero_vol_violations}) · 100% GICS
-              </div>
-            </div>
-
-            <div style={{ background: 'rgba(56, 189, 248, 0.10)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
-              <div style={{ fontSize: '0.7rem', color: '#7DD3FC', fontWeight: 'bold' }}>
-                {data.torture_audit.grid_d_passed
-                  ? '🌋 四重 3D ±20% (108格) 參數高原'
-                  : (data.torture_audit.grid_c_passed
-                    ? '🌋 三重 3D ±20% (81格) 參數高原'
-                    : (data.torture_audit.grid_b_passed ? '🌋 雙重 3D ±20% (54格) 參數高原' : '🌋 3D ±20% 27格參數高原'))}
-              </div>
-              <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
-                Grid-A {data.torture_audit.plateau_passed}/{data.torture_audit.plateau_total}
-                {data.torture_audit.grid_b_passed ? ` · B ${data.torture_audit.grid_b_passed}/${data.torture_audit.grid_b_total}` : ` (${data.torture_audit.plateau_pass_rate}%)`}
-                {data.torture_audit.grid_c_passed ? ` · C ${data.torture_audit.grid_c_passed}/${data.torture_audit.grid_c_total}` : ''}
-                {data.torture_audit.grid_d_passed ? ` · D ${data.torture_audit.grid_d_passed}/${data.torture_audit.grid_d_total}` : ''} PASS
-              </div>
-              <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
-                {data.torture_audit.grid_d_passed
-                  ? `A +${data.torture_audit.plateau_min_cagr}%~${data.torture_audit.plateau_max_cagr}% · B +${data.torture_audit.grid_b_min_cagr}%~${data.torture_audit.grid_b_max_cagr}% · C +${data.torture_audit.grid_c_min_cagr}%~${data.torture_audit.grid_c_max_cagr}% · D +${data.torture_audit.grid_d_min_cagr}%~${data.torture_audit.grid_d_max_cagr}%`
-                  : (data.torture_audit.grid_c_passed
-                    ? `A +${data.torture_audit.plateau_min_cagr}%~${data.torture_audit.plateau_max_cagr}% · B +${data.torture_audit.grid_b_min_cagr}%~${data.torture_audit.grid_b_max_cagr}% · C +${data.torture_audit.grid_c_min_cagr}%~${data.torture_audit.grid_c_max_cagr}%`
-                    : (data.torture_audit.grid_b_passed
-                      ? `A區間 +${data.torture_audit.plateau_min_cagr}%~+${data.torture_audit.plateau_max_cagr}% · B區間 +${data.torture_audit.grid_b_min_cagr}%~+${data.torture_audit.grid_b_max_cagr}%`
-                      : `低谷 +${data.torture_audit.plateau_min_cagr}% / 中位 +${data.torture_audit.plateau_med_cagr}% / 高峰 +${data.torture_audit.plateau_max_cagr}%`))}
-              </div>
-            </div>
-
-            <div style={{ background: 'rgba(245, 158, 11, 0.10)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
-              <div style={{ fontSize: '0.7rem', color: '#FDE68A', fontWeight: 'bold' }}>🔪 真・重跑組合 Jackknife</div>
-              <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
-                拔Top3 +{data.torture_audit.jackknife_drop3_cagr}% · 拔Top5 +{data.torture_audit.jackknife_drop5_cagr}%
-              </div>
-              <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
-                均仍打贏 0050 (+{data.torture_audit.bench_0050_cagr}%) · 勝0050筆數 {data.torture_audit.beat_0050_trade_wr}%
-              </div>
-            </div>
-
-            <div style={{ background: 'rgba(168, 85, 247, 0.10)', border: '1px solid rgba(168, 85, 247, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
-              <div style={{ fontSize: '0.7rem', color: '#E9D5FF', fontWeight: 'bold' }}>⚙️ LOO 雙引擎邊際貢獻 (N={data.torture_audit.total_trades})</div>
-              <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
-                母艦 {data.torture_audit.loo_mothership_cagr}% → P1 {data.torture_audit.loo_pod1_only_cagr}% / P2 {data.torture_audit.loo_pod2_only_cagr}%
-              </div>
-              <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
-                Ex26 +{data.torture_audit.ex26_cagr}% · 2x摩擦 +{data.torture_audit.harsh_2x_cagr}% · P1={data.torture_audit.pod1_trades} / P2={data.torture_audit.pod2_trades}筆
-              </div>
-            </div>
-          </div>
-        )}
+        <span style={{ fontSize: '0.78rem', color: '#6EE7B7' }}>
+          最新行情日期：<strong style={{ color: '#34D399' }}>{strategy_info.latest_data_date || '2026-11-06'}</strong>
+        </span>
       </div>
 
       {/* ===== 第二行：5 個帳戶資產數據方塊 (100% 由歷史進出 txHistory 即時推導) ===== */}
@@ -1516,39 +1434,8 @@ export default function TaiwanCausalTitanDashboard() {
         </div>
       </div>
 
-      {/* ===== 標籤導航列 ===== */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.2rem', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', paddingBottom: '0.5rem', flexWrap: 'wrap' }}>
-        {[
-          { id: 'portfolio', label: '🎯 實盤跟單與調倉指揮部' },
-          { id: 'curve', label: `📈 11年 ${kpis.total_multiple?.toLocaleString()}x 淨值曲線 (Log)` },
-          { id: 'yearly', label: `🏆 歷年 vs 0050 報酬對比 (${kpis.beat_market_years || 9}/${kpis.total_years || 11}勝 · ${kpis.total_years ? ((kpis.beat_market_years / kpis.total_years) * 100).toFixed(1) : '81.8'}%)` },
-          { id: 'alphas', label: '🔬 六大因果支柱與 8重PIT驗證' },
-          { id: 'trades', label: `📋 回測歷史全交易紀錄 (${trades.length}筆)` },
-          { id: 'rules', label: '📖 策略 SOP 與 8重PIT風控法典' }
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTabSub(tab.id)}
-            style={{
-              padding: '0.55rem 1rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: activeTabSub === tab.id ? 'linear-gradient(135deg, #3B82F6, #1D4ED8)' : 'rgba(255, 255, 255, 0.05)',
-              color: activeTabSub === tab.id ? '#FFF' : '#94A3B8',
-              fontWeight: activeTabSub === tab.id ? 'bold' : 'normal',
-              cursor: 'pointer',
-              fontSize: '0.86rem',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ===== TAB 1: 實盤跟單與調倉指揮部 (完全對齊全球主權泰坦模式) ===== */}
-      {activeTabSub === 'portfolio' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {/* ===== Layer 2: 實盤跟單與調倉指揮部 (永遠顯示) ===== */}
+      <div ref={ledgerSectionRef} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginBottom: '1.5rem' }}>
 
           {/* 0. 母子艦隊雙引擎即時雷達與全球寬幅/P+D瀑布護盾狀態 */}
           {(() => {
@@ -2430,8 +2317,131 @@ export default function TaiwanCausalTitanDashboard() {
               </table>
             </div>
           </div>
+      </div>
+
+      {/* ===== Layer 3: 深度研究、策略介紹與 11 年歷史回測（預設收合） ===== */}
+      <CollapsibleResearchDrawer
+        title="深度研究、11 年回測表現與 8 重機構壓力稽核"
+        subtitle="包含母子艦隊核心 KPI、8 重壓力測試、11 年淨值曲線、歷年 vs 0050 對比、回測明細與策略 SOP 法典"
+        badges={[`${(kpis.total_multiple ?? 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}x 累積`, `CAGR +${kpis.cagr}%`, `${trades.length} 筆回測明細`, '8 重 PIT 法典']}
+        defaultOpen={false}
+      >
+        {/* 策略核心 KPI 與 Torture Audit 總覽 */}
+        <div style={{
+          background: 'rgba(15, 23, 42, 0.78)',
+          border: '1px solid rgba(59, 130, 246, 0.3)',
+          borderRadius: '12px',
+          padding: '1.1rem 1.25rem'
+        }}>
+          <p style={{ margin: '0 0 0.85rem 0', color: '#CBD5E1', fontSize: '0.82rem', lineHeight: 1.55 }}>
+            v11.0 純獲利雙引擎·季線法人長波段棘輪 (⚡ Pod 1 大型高毛利機構鎖碼 Top-30·38% · 🚀 Pod 2 純產品 Top-45×GM≥15%×FIP雙軌主升 S48%/A40%×+11%鎖+4%×+45%季線大波段 · 🛸 P+D 瀑布鎖存＋Zweig V轉 0050 母艦 ≤100% 零槓桿) × 全球泰坦 Gen-2 合規 · <strong>11 年擊敗 0050 共 {kpis.beat_market_years ?? 9} 年 · 勝率 {kpis.win_rate ?? 74.4}%</strong>
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.8rem' }}>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>11年回測倍數 (2016-2026)</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#FDE68A', fontFamily: 'monospace' }}>{(kpis.total_multiple ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}x</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>年化報酬率 CAGR</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#34D399', fontFamily: 'monospace' }}>+{kpis.cagr}%</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>夏普比率 Sharpe</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#38BDF8', fontFamily: 'monospace' }}>{kpis.sharpe}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>最大回撤 MDD</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#F472B6', fontFamily: 'monospace' }}>{kpis.max_drawdown}%</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>卡瑪比率 Calmar</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#C084FC', fontFamily: 'monospace' }}>{kpis.calmar}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>擊敗 0050 年度勝率</div>
+              <div style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#60A5FA', fontFamily: 'monospace' }}>
+                {kpis.total_years ? ((kpis.beat_market_years / kpis.total_years) * 100).toFixed(1) : '81.8'}% ({kpis.beat_market_years ?? 9}/{kpis.total_years ?? 11}勝)
+              </div>
+            </div>
+          </div>
+
+          {data?.torture_audit && (
+            <div style={{
+              marginTop: '0.9rem',
+              paddingTop: '0.85rem',
+              borderTop: '1px dashed rgba(56, 189, 248, 0.25)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: '0.65rem'
+            }}>
+              <div style={{ background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
+                <div style={{ fontSize: '0.7rem', color: '#6EE7B7', fontWeight: 'bold' }}>🛡️ Gen-2 PIT 宇宙 + 未來洩漏檢查</div>
+                <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
+                  {data.torture_audit.gen2_12gates_passed ? '12-Gate PASS' : 'CHECK'} · LeakDiff: {data.torture_audit.future_poison_max_diff}
+                </div>
+                <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
+                  0% TPEx · 零停牌成交 ({data.torture_audit.zero_vol_violations}) · 100% GICS
+                </div>
+              </div>
+              <div style={{ background: 'rgba(56, 189, 248, 0.10)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
+                <div style={{ fontSize: '0.7rem', color: '#7DD3FC', fontWeight: 'bold' }}>🌋 參數高原驗證</div>
+                <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
+                  Grid-A {data.torture_audit.plateau_passed}/{data.torture_audit.plateau_total} PASS
+                </div>
+                <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
+                  低谷 +{data.torture_audit.plateau_min_cagr}% / 高峰 +{data.torture_audit.plateau_max_cagr}%
+                </div>
+              </div>
+              <div style={{ background: 'rgba(245, 158, 11, 0.10)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
+                <div style={{ fontSize: '0.7rem', color: '#FDE68A', fontWeight: 'bold' }}>🔪 真・重跑組合 Jackknife</div>
+                <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
+                  拔Top3 +{data.torture_audit.jackknife_drop3_cagr}% · 拔Top5 +{data.torture_audit.jackknife_drop5_cagr}%
+                </div>
+                <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
+                  均仍打贏 0050 (+{data.torture_audit.bench_0050_cagr}%)
+                </div>
+              </div>
+              <div style={{ background: 'rgba(168, 85, 247, 0.10)', border: '1px solid rgba(168, 85, 247, 0.3)', borderRadius: '8px', padding: '0.55rem 0.75rem' }}>
+                <div style={{ fontSize: '0.7rem', color: '#E9D5FF', fontWeight: 'bold' }}>⚙️ LOO 雙引擎邊際貢獻 (N={data.torture_audit.total_trades})</div>
+                <div style={{ fontSize: '0.84rem', color: '#F8FAFC', fontFamily: 'monospace', marginTop: '0.18rem' }}>
+                  母艦 {data.torture_audit.loo_mothership_cagr}% → P1 {data.torture_audit.loo_pod1_only_cagr}% / P2 {data.torture_audit.loo_pod2_only_cagr}%
+                </div>
+                <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '0.1rem' }}>
+                  Ex26 +{data.torture_audit.ex26_cagr}% · 2x摩擦 +{data.torture_audit.harsh_2x_cagr}%
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+
+        {/* 深度研究分頁切換列 */}
+        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+          {[
+            { id: 'curve', label: `📈 11年 ${kpis.total_multiple?.toLocaleString()}x 淨值曲線 (Log)` },
+            { id: 'yearly', label: `🏆 歷年 vs 0050 報酬對比 (${kpis.beat_market_years || 9}/${kpis.total_years || 11}勝)` },
+            { id: 'alphas', label: '🔬 六大因果支柱與 8重PIT驗證' },
+            { id: 'trades', label: `📋 回測歷史全交易紀錄 (${trades.length}筆)` },
+            { id: 'rules', label: '📖 策略 SOP 與 8重PIT風控法典' }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTabSub(tab.id)}
+              style={{
+                padding: '0.45rem 0.85rem',
+                borderRadius: '7px',
+                border: '1px solid rgba(148,163,184,0.2)',
+                background: activeTabSub === tab.id ? 'linear-gradient(135deg, #3B82F6, #1D4ED8)' : 'rgba(15, 23, 42, 0.7)',
+                color: activeTabSub === tab.id ? '#FFF' : '#94A3B8',
+                fontWeight: activeTabSub === tab.id ? 'bold' : 'normal',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
       {/* ===== TAB 2: 11 年累積淨值走勢曲線 (Log) ===== */}
       {activeTabSub === 'curve' && (
@@ -2777,6 +2787,7 @@ export default function TaiwanCausalTitanDashboard() {
           </div>
         </div>
       )}
+      </CollapsibleResearchDrawer>
 
       {/* ===== 彈窗 1: 存入 / 調整資金 Modal ===== */}
       {cashModalOpen && (

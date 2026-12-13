@@ -8,6 +8,8 @@ import {
   apiSaveComplementaryV3Portfolio,
 } from '../api';
 import { StockChartButton } from './StockChart';
+import ActionSummaryBanner from './quant/ActionSummaryBanner';
+import CollapsibleResearchDrawer from './quant/CollapsibleResearchDrawer';
 
 const STORAGE_PREFIX = 'comp_v3_state_v1';
 
@@ -105,6 +107,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
   const [chartHoverIdx, setChartHoverIdx] = useState(null);
   const svgRef = useRef(null);
   const fileInputRef = useRef(null);
+  const ledgerSectionRef = useRef(null);
+  const [heroTrancheTab, setHeroTrancheTab] = useState('merged'); // 'merged' | 'tranche_a' | 'tranche_b'
 
   // History Explorer States
   const [histYearFilter, setHistYearFilter] = useState('ALL');
@@ -1603,9 +1607,123 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       )}
 
       {/* =================================================================
-          1. 頂部戰情總覽與雙重 KPI (Strategy Backtest + Live User Account)
+          Layer 1 — Conclusion-First 5-Second Executive Banner
          ================================================================= */}
-      <div className="glass-card" style={{ padding: '1.1rem 1.3rem', borderTop: '3px solid #10B981' }}>
+      {(() => {
+        const expPct = Number(shieldStatus.exposure_pct ?? 100);
+        const cashPct = Number(shieldStatus.cash_bil_pct ?? Math.max(0, 100 - expPct));
+        const macroKill = Boolean(shieldStatus.macro_double_kill_active);
+        const isFullShield = expPct <= 1;
+        const heroMode = isFullShield ? 'shield' : 'offense';
+        const heroPicksRaw =
+          heroTrancheTab === 'tranche_a'
+            ? trancheA?.picks || []
+            : heroTrancheTab === 'tranche_b'
+            ? trancheB?.picks || []
+            : mergedHoldings;
+        const heroPicks = heroPicksRaw.map((p) => {
+          const wPct =
+            heroTrancheTab === 'merged'
+              ? Number(p.actual_mtm_weight_pct ?? p.total_weight_pct ?? 0)
+              : Number(p.actual_mtm_weight_pct ?? p.tranche_weight_pct ?? 0);
+          return {
+            ticker: p.ticker,
+            name: resolveDisplayName(p.ticker, p.name),
+            weightPct: wPct,
+            weightLabel: heroTrancheTab === 'merged' ? '含盾實佔' : p.pod_tag || heroTrancheTab,
+            entryPrice: p.entry_price ?? p.avg_entry_price,
+            currentPrice: p.current_price,
+            retPct: p.period_ret_pct ?? p.price_ret_pct,
+            badge: p.action || (p.tranche_codes?.length === 2 ? 'A+B共用' : p.tranche_code ? `${p.tranche_code}梯` : '持有'),
+            badgeTone: String(p.action || '').includes('新進') ? 'emerald' : 'cyan',
+          };
+        });
+        return (
+          <ActionSummaryBanner
+            title="全球互補戰艦 V19_SV90"
+            statusBadge={
+              isFullShield
+                ? '🛡️ 護盾全避險 0%'
+                : macroKill
+                ? `⚠️ 雙殺共振降倉 · 實股 ${expPct.toFixed(1)}% / 現金 ${cashPct.toFixed(1)}%`
+                : `🟢 攻防運行中 · 實股 ${expPct.toFixed(1)}%`
+            }
+            statusTone={isFullShield ? 'amber' : macroKill ? 'amber' : 'emerald'}
+            kpis={[
+              { label: '最新美/台股', value: `${data?.latest_us_date || '-'} / ${data?.latest_tw_date || '-'}` },
+              { label: '實盤帳戶淨值', value: fmtTwd(totalNetAssetsTwd) },
+              { label: '累積損益', value: fmtPct(totalNetProfitPct) },
+              { label: '10-26 回測 CAGR', value: `${core10.cagr ?? 21.82}%` },
+            ]}
+            mode={heroMode}
+            shieldTitle={
+              isFullShield
+                ? '🛡️ dd252 + 宏觀雙殺護盾全開 — 0% 持股 / 100% 現金待機'
+                : macroKill
+                ? `⚠️ 宏觀雙殺共振限倉（實股壓低至 ${expPct.toFixed(1)}%，保留 ${cashPct.toFixed(1)}% 現金）`
+                : `🟢 互補雙梯正常運行中（實股 ${expPct.toFixed(1)}% / 現金 ${cashPct.toFixed(1)}%）`
+            }
+            shieldSummary={
+              macroKill
+                ? `全球寬幅 ${fmtNum(shieldStatus.global_breadth_pct ?? 0, 1)}% (<35%) 且流動性緊縮 ${shieldStatus.lt5_count ?? 0}/3，觸發 +1D 雙殺鎖倉至 ${expPct.toFixed(1)}%（A梯 + B梯 共 ${mergedHoldings.length} 檔，與泰坦 0 重疊）。`
+                : `dd252 ${fmtNum(shieldStatus.dd252_pct, 2)}% ・ sv10 ${fmtNum(shieldStatus.sv10_pct, 2)}% ・ VIX ${fmtNum(shieldStatus.vix_latest, 2)}，雙梯同步持股 ${mergedHoldings.length} 檔。`
+            }
+            exposurePct={expPct}
+            breakdownBars={[
+              { label: '🅰️ 1號 A梯實股', pct: Number(trancheA?.exposure_pct ?? 0), color: '#38BDF8' },
+              { label: '🅱️ 22號 B梯實股', pct: Number(trancheB?.exposure_pct ?? 0), color: '#10B981' },
+              { label: '💵 純現金護盾', pct: cashPct, color: '#F59E0B' },
+            ]}
+            diagnostics={[
+              { label: 'dd252 / dd63', value: `${fmtNum(shieldStatus.dd252_pct, 1)}% / ${fmtNum(shieldStatus.dd63_pct, 1)}%`, tone: Number(shieldStatus.dd252_pct) < -9 ? 'amber' : 'slate' },
+              { label: '全球寬幅', value: `${fmtNum(shieldStatus.global_breadth_pct ?? 0, 1)}%`, tone: Number(shieldStatus.global_breadth_pct ?? 100) < 35 ? 'coral' : 'emerald' },
+              { label: '緊縮因子', value: `${shieldStatus.lt5_count ?? 0}/3 · VIX ${fmtNum(shieldStatus.vix_latest ?? 0, 1)}`, tone: Number(shieldStatus.lt5_count ?? 0) >= 2 ? 'amber' : 'slate' },
+            ]}
+            nextRebalText={`A梯 1號(${nextRebalCountdown.nextA}) / B梯 22號(${nextRebalCountdown.nextB}) · 最近倒數 ${nextRebalCountdown.days} 天`}
+            picksTitle={
+              heroTrancheTab === 'tranche_a'
+                ? `🅰️ A梯 1號當期持股 (${trancheA?.entry_date || '-'})`
+                : heroTrancheTab === 'tranche_b'
+                ? `🅱️ B梯 22號當期持股 (${trancheB?.entry_date || '-'})`
+                : `目前應買／實戰合併持股清單 (${mergedHoldings.length} 檔)`
+            }
+            picks={heroPicks}
+            rightHeaderExtra={
+              <div style={{ display: 'flex', gap: '4px', background: 'rgba(15,23,42,0.75)', padding: '3px', borderRadius: '6px' }}>
+                {[
+                  { id: 'merged', label: `合併 ${mergedHoldings.length}檔` },
+                  { id: 'tranche_a', label: 'A梯 1號' },
+                  { id: 'tranche_b', label: 'B梯 22號' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setHeroTrancheTab(t.id)}
+                    style={{
+                      border: 'none',
+                      borderRadius: '4px',
+                      padding: '3px 8px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: heroTrancheTab === t.id ? '#10B981' : 'transparent',
+                      color: heroTrancheTab === t.id ? '#FFF' : '#94A3B8',
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            }
+            onJumpToExecution={() => ledgerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+        );
+      })()}
+
+      {/* =================================================================
+          1. 帳戶操作工具與實盤概況 (Strategy Backtest + Live User Account)
+         ================================================================= */}
+      <div className="glass-card" style={{ padding: '1rem 1.25rem', borderTop: '3px solid #10B981' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.8rem', marginBottom: '0.85rem' }}>
           <div style={{ flex: '1 1 520px' }}>
             <h3 style={{ margin: 0, color: '#34D399', fontSize: '1.22rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
@@ -1756,13 +1874,6 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               ⚡ 宏觀雙殺共振監控：全球寬幅 {fmtNum(shieldStatus.global_breadth_pct ?? 0, 1)}%（門檻 &lt;35%）｜ 流動性緊縮 {shieldStatus.lt5_count ?? 0}/3（10Y Δ20D {fmtNum(shieldStatus.us10y_chg20_bps ?? 0, 1)}bps ・ DXY Δ20D {fmtNum(shieldStatus.dxy_chg20_pct ?? 0, 2)}% ・ VIX {fmtNum(shieldStatus.vix_latest ?? 0, 2)}）｜ {shieldStatus.macro_double_kill_active ? '🚨 雙殺觸發(鎖25%)' : '🟢 未觸發'}
             </span>
           </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(235px, 1fr))', gap: '0.55rem', fontSize: '0.73rem', color: '#CBD5E1', background: 'rgba(0,0,0,0.28)', padding: '0.6rem 0.85rem', borderRadius: '6px', marginBottom: '0.55rem' }}>
-          <div><strong style={{ color: '#38BDF8' }}>① 器官移植美台異質因子庫</strong>：美股大盤剔除 <code>PB / Rev21</code> 死權，植入跨世代實證有效的 <code>SHY+NOA</code> 與 <code>Cannibal+NoFIP</code>；台股保留 <code>CbOP/Grw/OpLev</code> 高斜率，雙世代 <code>G1 &amp; G2</code> 全池正顯著。</div>
-          <div><strong style={{ color: '#34D399' }}>② Bounded Water-Filling 無自由度降集</strong>：廢除繁瑣規則與 <code>&ge;30 DOF</code> 微調，收斂至 <code>&le;15 DOF</code> 實股水位，並鎖死單股上限 <code>&le;28%</code>、行業上限 <code>&le;40%</code>，杜絕極端押寶。</div>
-          <div><strong style={{ color: '#A78BFA' }}>③ 雙梯相移同步 (每月 1號 + 22號)</strong>：兩張各 5 檔（合計 8~10 檔）分別鎖定全球泰坦 <code>A/B</code> 梯同日執行，消滅單日行事曆運氣，全期無任何過渡空窗。</div>
-          <div><strong style={{ color: '#FBBF24' }}>④ 事前 SV≤90% 截尾 × dd252＋全球寬幅×流動性雙殺純現金 0% 護盾（嚴格 +1D 因果生效）</strong>：進場前剔除各市場下行波動最差 10%，於 <code>dd252</code> 內生護盾外疊加 <code>全球寬幅&lt;35% 且 流動性緊縮≥2/3</code> 先行雙殺共振減持至 <code>25%</code>（嚴格 <code>STRICT_T_PLUS_1_LAG</code> 收盤切倉、隔日生效，杜絕 0ms 隔夜跳空樂觀偏差），將 <code>mMDD</code> 壓低至 <strong>{core10.m_mdd ?? -13.55}%</strong>、<code>Calmar {core10.calmar ?? 1.61}</code>、<code>10-26</code> 達 <strong>{core10.cagr ?? 21.82}%</strong>。</div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '0.5rem' }}>
@@ -2135,6 +2246,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           🎯 2. 您的跟單買賣建議（🅰️ A隊 vs 🅱️ B隊 同一列並列・輸入我買的價位直接記帳）
          ================================================================= */}
       <div
+        ref={ledgerSectionRef}
         className="glass-card"
         style={{
           padding: '1.1rem',
@@ -2978,6 +3090,22 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       </div>
 
       {/* =================================================================
+          Layer 3 — 深度研究、策略介紹與 22 年歷史回測（預設收合）
+         ================================================================= */}
+      <CollapsibleResearchDrawer
+        title="深度研究、策略原理與 22 年歷史回測"
+        subtitle="包含 V19_SV90 四大核心架構、互動式淨值曲線、526 期雙梯換倉帳本與檢察官紅隊審計"
+        badges={['四大核心設計', '22 年淨值曲線', `${pa?.gatekeeper_b1_b5_report?.rebalance_periods_checked ?? 526} 期歷史帳本`, '紅隊審計']}
+        defaultOpen={false}
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(235px, 1fr))', gap: '0.55rem', fontSize: '0.76rem', color: '#CBD5E1', background: 'rgba(15,23,42,0.55)', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.16)' }}>
+          <div><strong style={{ color: '#38BDF8' }}>① 器官移植美台異質因子庫</strong>：美股大盤剔除 <code>PB / Rev21</code> 死權，植入跨世代實證有效的 <code>SHY+NOA</code> 與 <code>Cannibal+NoFIP</code>；台股保留 <code>CbOP/Grw/OpLev</code> 高斜率，雙世代 <code>G1 &amp; G2</code> 全池正顯著。</div>
+          <div><strong style={{ color: '#34D399' }}>② Bounded Water-Filling 無自由度降集</strong>：廢除繁瑣規則與 <code>&ge;30 DOF</code> 微調，收斂至 <code>&le;15 DOF</code> 實股水位，並鎖死單股上限 <code>&le;28%</code>、行業上限 <code>&le;40%</code>，杜絕極端押寶。</div>
+          <div><strong style={{ color: '#A78BFA' }}>③ 雙梯相移同步 (每月 1號 + 22號)</strong>：兩張各 5 檔（合計 8~10 檔）分別鎖定全球泰坦 <code>A/B</code> 梯同日執行，消滅單日行事曆運氣，全期無任何過渡空窗。</div>
+          <div><strong style={{ color: '#FBBF24' }}>④ 事前 SV≤90% 截尾 × dd252＋全球寬幅×流動性雙殺純現金 0% 護盾（嚴格 +1D 因果生效）</strong>：進場前剔除各市場下行波動最差 10%，於 <code>dd252</code> 內生護盾外疊加 <code>全球寬幅&lt;35% 且 流動性緊縮≥2/3</code> 先行雙殺共振減持至 <code>25%</code>（嚴格 <code>STRICT_T_PLUS_1_LAG</code> 收盤切倉、隔日生效，杜絕 0ms 隔夜跳空樂觀偏差），將 <code>mMDD</code> 壓低至 <strong>{core10.m_mdd ?? -13.55}%</strong>、<code>Calmar {core10.calmar ?? 1.61}</code>、<code>10-26</code> 達 <strong>{core10.cagr ?? 21.82}%</strong>。</div>
+        </div>
+
+      {/* =================================================================
           5. 📈 互動式多策略累積淨值曲線與泰坦×V16 槓鈴壓力比較
          ================================================================= */}
       <div className="glass-card" style={{ padding: '1.15rem', borderTop: '3px solid #A855F7' }}>
@@ -3800,6 +3928,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           </div>
         )}
       </div>
+      </CollapsibleResearchDrawer>
 
       {/* =================================================================
           Modals: 資金調整 & 手動賣出 & 交易明細編輯

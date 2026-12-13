@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { StockChartButton } from './StockChart';
+import ActionSummaryBanner from './quant/ActionSummaryBanner';
+import CollapsibleResearchDrawer from './quant/CollapsibleResearchDrawer';
 import defaultOversoldSniperData from '../data/defaultOversoldSniperData.json';
 import defaultSniperBacktestData from '../data/sniper_backtest_data.json';
 import {
@@ -11,7 +13,9 @@ import {
 } from '../api';
 
 export default function OversoldSniperDashboard() {
-  const [activeSubTab, setActiveSubTab] = useState('radar'); // 'radar' | 'tracker' | 'history' | 'audit'
+  const [activeSubTab, setActiveSubTab] = useState('radar'); // 'radar' | 'tracker'
+  const [researchSubTab, setResearchSubTab] = useState('history'); // 'history' | 'audit'
+  const trackerRef = useRef(null);
   const [radarFilter, setRadarFilter] = useState('strict_buy'); // 'strict_buy' | 'watchlist' | 'all'
   const [tradeFilter, setTradeFilter] = useState('all'); // 'all' | 'win' | 'loss'
   const [tradeSearch, setTradeSearch] = useState('');
@@ -322,49 +326,93 @@ export default function OversoldSniperDashboard() {
 
   return (
     <div style={{ color: '#F1F5F9', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {/* 1. 頂部標題與操作列 */}
+      {/* Layer 1 — Conclusion-First 5-Second Executive Banner */}
+      {(() => {
+        const hasTriggers = strictBuyTriggers.length > 0;
+        const heroMode = hasTriggers ? 'offense' : 'idle';
+        const heroPicks = strictBuyTriggers.map((p) => ({
+          ticker: p.ticker,
+          name: p.name,
+          weightPct: Number(p.slot_weight_pct ?? 33.3),
+          weightLabel: `Tier ${p.tier || 'A'} · Z ${p.z_score}`,
+          entryPrice: p.rod_buy_limit_price ?? p.tomorrow_sniper_price,
+          currentPrice: p.close,
+          badge: 'Tonight 20:00 ROD+3%',
+          badgeTone: 'emerald',
+        }));
+        return (
+          <ActionSummaryBanner
+            title="台股恐慌錯殺快打 4.1"
+            statusBadge={
+              hasTriggers
+                ? `🎯 嚴選擊發 ${strictBuyTriggers.length} 檔 · 今晚 20:00 可掛單`
+                : `⏸ 暫無嚴選擊發 · 觀察池 ${watchList.length} 檔`
+            }
+            statusTone={hasTriggers ? 'emerald' : 'slate'}
+            kpis={[
+              { label: '最新交易日', value: liveData?.market_date || '-' },
+              { label: '60MA 廣度', value: `${regime.br_ma60_pct ?? 0}%` },
+              { label: '5 日均跌', value: `${regime.mkt_r5_pct > 0 ? '+' : ''}${regime.mkt_r5_pct ?? 0}%` },
+              { label: '16–26 淨年化', value: `+${summary.g2_cagr ?? 6.96}%` },
+            ]}
+            mode={heroMode}
+            shieldTitle={
+              hasTriggers
+                ? `🎯 恐慌錯殺狙擊啟動 — 今晚 20:00 掛買 ${strictBuyTriggers.length} 檔`
+                : '⏸ 待機空倉狀態 — 目前 0 檔符合嚴格狙擊條件'
+            }
+            shieldSummary={
+              regime.active_mode_desc ||
+              (hasTriggers
+                ? '已觸發 Z_MA10 ≤ -1.8 且 IBS ≤ 0.25 之高流動性超跌標的，請依建議金額預掛 ROD 買單。'
+                : '尚無同時通過流動性 ≥3 億、60D 動能與超跌雙門檻之標的，保留現金靜待恐慌錯殺。')
+            }
+            exposurePct={Math.min(100, strictBuyTriggers.reduce((s, x) => s + Number(x.slot_weight_pct || 0), 0))}
+            diagnostics={[
+              { label: '市場模式', value: regime.is_panic_day ? '⚡ 系統性恐慌啟動' : regime.is_bull_breadth ? '🟢 多頭廣度許可' : '🛑 弱廣度保護', tone: regime.is_panic_day ? 'amber' : regime.is_bull_breadth ? 'emerald' : 'coral' },
+              { label: '觀察名單', value: `${watchList.length} 檔待機`, tone: 'slate' },
+              { label: '實盤持倉 / 平倉', value: `${activeHoldings.length} 檔 / ${tradeHistory.length} 筆`, tone: 'cyan' },
+            ]}
+            nextRebalText="每日盤後掃描 · 20:00 元大預約單"
+            emptyTitle="目前應買清單：0 檔"
+            emptyDesc={`目前無符合全部過濾門檻之嚴選超跌股（下方觀察名單共 ${watchList.length} 檔接近門檻），請保留現金待機。`}
+            picksTitle={`今晚 20:00 可掛單標的 (${strictBuyTriggers.length} 檔)`}
+            picks={heroPicks}
+            onJumpToExecution={() => {
+              setActiveSubTab('tracker');
+              setTimeout(() => trackerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+            }}
+          />
+        );
+      })()}
+
+      {/* 1. 精簡操作列（本金試算與即時重算） */}
       <div
         style={{
-          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 58, 138, 0.35))',
-          border: '1px solid rgba(56, 189, 248, 0.35)',
-          borderRadius: '14px',
-          padding: '1.15rem 1.35rem',
+          background: 'rgba(15, 23, 42, 0.85)',
+          border: '1px solid rgba(56, 189, 248, 0.28)',
+          borderRadius: '12px',
+          padding: '0.8rem 1.15rem',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '1rem'
+          gap: '0.8rem'
         }}
       >
-        <div style={{ flex: '1 1 500px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0, fontSize: '1.35rem', color: '#38BDF8', fontWeight: 800 }}>
-              🎯 台股恐慌錯殺快打 4.1 — 元大實戰耐滑價版
-            </h2>
-            <span style={{ background: 'rgba(16, 185, 129, 0.18)', border: '1px solid rgba(16, 185, 129, 0.45)', color: '#34D399', padding: '0.18rem 0.6rem', borderRadius: '999px', fontSize: '0.76rem', fontWeight: 700 }}>
-              日均量 ≥ 3 億｜20MA / 20日出場
-            </span>
-            <span style={{ background: 'rgba(245, 158, 11, 0.16)', border: '1px solid rgba(245, 158, 11, 0.45)', color: '#FCD34D', padding: '0.18rem 0.6rem', borderRadius: '999px', fontSize: '0.76rem', fontWeight: 700 }}>
-              已內建 {summary.avg_real_friction_pct ?? 1.13}% 元大真實滑價＋稅費
-            </span>
-          </div>
-          <p style={{ margin: '0.45rem 0 0', fontSize: '0.84rem', color: '#CBD5E1', lineHeight: 1.55 }}>
-            經自我反方檢察官嚴審後全面升級！將流動性拉高至 <strong>日均成交值 ≥ 3 億台幣</strong>、停利拉長至 <strong>站上 20MA / 滿 20 交易日</strong>，並把<strong>0.30% 證交稅 + 元大6折 + 進出場各1整檔離散Tick + 500萬09:00競價衝擊 + 20:00 ROD+3%逆向選擇 + 零股價差</strong>全數寫入基準回測！近十年 (2016–2026) 扣完所有實戰摩擦仍穩拿 <strong>+{summary.g2_cagr ?? 6.96}% 年化（元大 2.8 折 +{summary.yuanta_28_g2_cagr ?? 8.56}%）</strong>。
-          </p>
-          <div style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: '#94A3B8', display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
-            <span>📅 最新交易日：<strong style={{ color: '#E2E8F0' }}>{liveData?.market_date || '2026-12-04'}</strong></span>
-            <span>🗄️ {dbInfo.sync_status_badge || '✅ Gen-2 純上市 0050∪0051 PIT'}</span>
-            <span>📱 每月僅約 1~1.5 次 20:00 下單，上班零盯盤</span>
-          </div>
+        <div style={{ fontSize: '0.79rem', color: '#94A3B8', display: 'flex', gap: '0.85rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ color: '#E2E8F0', fontWeight: 700 }}>{regime.active_mode_badge || '🛑 空頭弱廣度保護狀態'}</span>
+          <span>🗄️ {dbInfo.sync_status_badge || '✅ Gen-2 純上市 0050∪0051 PIT'}</span>
+          <span>摩擦基準：<strong style={{ color: '#FCD34D' }}>{summary.avg_real_friction_pct ?? 1.13}%</strong></span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(15,23,42,0.7)', padding: '0.4rem 0.7rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.12)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(15,23,42,0.7)', padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.12)' }}>
             <span style={{ fontSize: '0.78rem', color: '#94A3B8' }}>實盤本金(TWD):</span>
             <select
               value={totalCapitalTwd}
               onChange={(e) => setTotalCapitalTwd(Number(e.target.value))}
-              style={{ background: '#0F172A', color: '#FCD34D', border: '1px solid rgba(255,255,255,0.18)', borderRadius: '6px', padding: '0.25rem 0.45rem', fontSize: '0.82rem', fontWeight: 700 }}
+              style={{ background: '#0F172A', color: '#FCD34D', border: '1px solid rgba(255,255,255,0.18)', borderRadius: '6px', padding: '0.22rem 0.45rem', fontSize: '0.82rem', fontWeight: 700 }}
             >
               <option value={1000000}>100 萬</option>
               <option value={3000000}>300 萬</option>
@@ -376,14 +424,14 @@ export default function OversoldSniperDashboard() {
             onClick={() => loadDashboardData(true)}
             disabled={loading}
             style={{
-              padding: '0.5rem 1rem',
+              padding: '0.45rem 0.95rem',
               borderRadius: '8px',
               border: 'none',
               background: loading ? '#334155' : 'linear-gradient(135deg, #0284C7, #2563EB)',
               color: '#FFF',
               fontWeight: 700,
               cursor: loading ? 'wait' : 'pointer',
-              fontSize: '0.84rem'
+              fontSize: '0.82rem'
             }}
           >
             {loading ? '⏳ 重算實戰微結構...' : '🔄 重算 4.1 雷達與同步'}
@@ -397,83 +445,11 @@ export default function OversoldSniperDashboard() {
         </div>
       )}
 
-      {/* 2. 核心實戰績效條 (全部為扣完 1.13% 真實摩擦後之實得淨值) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem' }}>
-        {[
-          { label: '近十年 G2 實得年化 (16–26)', val: `+${summary.g2_cagr ?? 6.96}%`, sub: `元大2.8折 +${summary.yuanta_28_g2_cagr ?? 8.56}%｜23-26連4年大賺`, color: '#34D399' },
-          { label: '22年全實戰淨年化 (含1.13%費滑)', val: `+${summary.cagr ?? 6.42}%`, sub: `元大2.8折 +${summary.yuanta_28_cagr ?? 7.99}%｜G1 +${summary.g1_cagr ?? 5.87}%`, color: '#38BDF8' },
-          { label: '月度 MDD / 勝年比例', val: `${summary.mdd ?? -20.95}%`, sub: `勝年 ${summary.win_years ?? 16}/${summary.total_years ?? 22} 年｜Sharpe ${summary.sharpe ?? 0.51}`, color: '#FBBF24' },
-          { label: 'PIT 樣本數 / 個股勝率', val: `${summary.total_trades ?? 388} 筆｜${summary.win_rate ?? 68.0}%`, sub: `扣費後均賺 +${summary.avg_return_pct ?? 1.29}%｜PF ${summary.profit_factor ?? 1.43}`, color: '#A78BFA' },
-          { label: '均倉天數 / 現金待命', val: `${summary.avg_holding_days ?? 9.5} 天`, sub: `平均閒置台幣現金 ${summary.avg_idle_cash_pct ?? 75.7}%`, color: '#F472B6' },
-          { label: '元大實戰摩擦計提紀錄', val: `${summary.avg_real_friction_pct ?? 1.13}% / 筆`, sub: `零股 ${summary.odd_lot_trades ?? 12}筆｜停牌順延 ${summary.lock_delays ?? 24}日`, color: '#2DD4BF' }
-        ].map((k, idx) => (
-          <div key={idx} style={cardStyle}>
-            <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>{k.label}</div>
-            <div style={{ fontSize: '1.16rem', fontWeight: 800, color: k.color, marginTop: '0.25rem' }}>{k.val}</div>
-            <div style={{ fontSize: '0.71rem', color: '#CBD5E1', marginTop: '0.2rem' }}>{k.sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* 3. 即時市場境況 + 元大投資先生 20:00 零盯盤實戰 SOP + 泰坦/V18 協同 */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.85rem' }}>
-        <div
-          style={{
-            ...cardStyle,
-            borderColor: regime.is_panic_day ? '#F59E0B' : regime.is_bull_breadth ? '#10B981' : '#EF4444',
-            background: regime.is_panic_day
-              ? 'rgba(120, 53, 15, 0.25)'
-              : regime.is_bull_breadth
-              ? 'rgba(6, 78, 59, 0.22)'
-              : 'rgba(127, 29, 29, 0.2)'
-          }}
-        >
-          <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#F8FAFC' }}>
-            {regime.active_mode_badge || '🛑 空頭弱廣度保護狀態'}
-          </div>
-          <p style={{ margin: '0.45rem 0 0.6rem', fontSize: '0.79rem', color: '#CBD5E1', lineHeight: 1.5 }}>
-            {regime.active_mode_desc}
-          </p>
-          <div style={{ display: 'flex', gap: '0.9rem', fontSize: '0.76rem', flexWrap: 'wrap' }}>
-            <span>60MA 廣度：<strong style={{ color: (regime.br_ma60_pct ?? 0) >= 40 ? '#34D399' : '#F87171' }}>{regime.br_ma60_pct ?? 0}%</strong> (≥40%)</span>
-            <span>5日均跌：<strong style={{ color: (regime.mkt_r5_pct ?? 0) <= -5.5 ? '#FBBF24' : '#E2E8F0' }}>{regime.mkt_r5_pct > 0 ? `+${regime.mkt_r5_pct}` : regime.mkt_r5_pct}%</strong> (≤-5.5%)</span>
-            <span>≥3億池：<strong>{regime.eligible_liquid_count ?? '-'}</strong> 檔</span>
-          </div>
-        </div>
-
-        <div style={{ ...cardStyle, borderColor: 'rgba(251, 191, 36, 0.4)' }}>
-          <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#FCD34D', marginBottom: '0.35rem' }}>
-            📱 元大投資先生 20:00 零盯盤標準實戰 SOP
-          </div>
-          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: '#E2E8F0', lineHeight: 1.58 }}>
-            <li><strong>買進</strong>：訊號日晚間 20:00 預掛 <strong>ROD 限價買單 = 昨收×1.03</strong>（設開盤跌逾 -6% 不觸發條件單），將於 09:00 集合競價單一價成交。</li>
-            <li><strong>賣出</strong>：收盤站上 <strong>20MA</strong> 或滿 <strong>20 交易日</strong>，當晚掛 <strong>昨收×0.95</strong> 預約賣單於明日 09:00 單一價全數出清。</li>
-            <li><strong>千金股注意</strong>：若「單張價格 &gt; 槽位預算(166萬)」，請於 <strong>09:10 盤中零股</strong>下單（回測已預扣 15bps 價差）。</li>
-          </ul>
-        </div>
-
-        <div style={{ ...cardStyle, borderColor: 'rgba(45, 212, 191, 0.35)' }}>
-          <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#2DD4BF', marginBottom: '0.35rem' }}>
-            🔗 50/50 泰坦 R26 + V18_SV90 台幣現金協同
-          </div>
-          <p style={{ margin: '0 0 0.5rem', fontSize: '0.78rem', color: '#CBD5E1', lineHeight: 1.5 }}>
-            {liveReserve.note || '泰坦與 V18_SV90 防守期間釋出之台幣現金可直接與 4.1 實戰版共用，免除複委託與美元換匯損耗。'}
-          </p>
-          <div style={{ display: 'flex', gap: '0.85rem', fontSize: '0.77rem', flexWrap: 'wrap', color: '#E2E8F0' }}>
-            <span>👑 泰坦現金：<strong style={{ color: '#FCD34D' }}>{liveReserve.titan_cash_pct ?? 100}%</strong></span>
-            <span>🛡️ V18現金：<strong style={{ color: '#38BDF8' }}>{liveReserve.v18_cash_pct ?? 75}%</strong></span>
-            <span>💼 槓鈴閒置：<strong style={{ color: '#34D399' }}>{liveReserve.barbell_idle_cash_pct ?? 87.5}%</strong></span>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. 四大分頁 */}
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '0.6rem' }}>
+      {/* Layer 2 — 兩大實戰執行分頁 */}
+      <div ref={trackerRef} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '0.6rem' }}>
         {[
           { id: 'radar', label: `📡 今日 4.1 雷達 (${strictBuyTriggers.length} 買進 / ${watchList.length} 觀察)` },
           { id: 'tracker', label: `💼 實盤持倉領航 (${activeHoldings.length} 持倉 / ${tradeHistory.length} 已平倉)` },
-          { id: 'history', label: `📊 22年實戰淨值與 ${allBacktestTrades.length} 筆全帳本` },
-          { id: 'audit', label: '⚖️ 4.0 vs 4.1 微結構辯駁 & 高原實證' }
         ].map((t) => (
           <button
             key={t.id}
@@ -829,8 +805,84 @@ export default function OversoldSniperDashboard() {
         </div>
       )}
 
+      {/* ===== Layer 3: 深度研究、元大 SOP 與 22 年實戰回測（預設收合） ===== */}
+      <CollapsibleResearchDrawer
+        title="深度研究、20:00 元大實戰 SOP 與 22 年歷史回測"
+        subtitle="包含 22 年實戰 KPI、元大投資先生下單流程、與全球泰坦現金協同實證、388 筆回測帳本及微結構審計"
+        badges={[`G2 +${summary.g2_cagr ?? 6.96}%`, `${summary.total_trades ?? 388} 筆實證`, '20:00 零盯盤 SOP']}
+        defaultOpen={false}
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem' }}>
+          {[
+            { label: '近十年 G2 實得年化 (16–26)', val: `+${summary.g2_cagr ?? 6.96}%`, sub: `元大2.8折 +${summary.yuanta_28_g2_cagr ?? 8.56}%｜23-26連4年大賺`, color: '#34D399' },
+            { label: '22年全實戰淨年化 (含1.13%費滑)', val: `+${summary.cagr ?? 6.42}%`, sub: `元大2.8折 +${summary.yuanta_28_cagr ?? 7.99}%｜G1 +${summary.g1_cagr ?? 5.87}%`, color: '#38BDF8' },
+            { label: '月度 MDD / 勝年比例', val: `${summary.mdd ?? -20.95}%`, sub: `勝年 ${summary.win_years ?? 16}/${summary.total_years ?? 22} 年｜Sharpe ${summary.sharpe ?? 0.51}`, color: '#FBBF24' },
+            { label: 'PIT 樣本數 / 個股勝率', val: `${summary.total_trades ?? 388} 筆｜${summary.win_rate ?? 68.0}%`, sub: `扣費後均賺 +${summary.avg_return_pct ?? 1.29}%｜PF ${summary.profit_factor ?? 1.43}`, color: '#A78BFA' },
+            { label: '均倉天數 / 現金待命', val: `${summary.avg_holding_days ?? 9.5} 天`, sub: `平均閒置台幣現金 ${summary.avg_idle_cash_pct ?? 75.7}%`, color: '#F472B6' },
+            { label: '元大實戰摩擦計提紀錄', val: `${summary.avg_real_friction_pct ?? 1.13}% / 筆`, sub: `零股 ${summary.odd_lot_trades ?? 12}筆｜停牌順延 ${summary.lock_delays ?? 24}日`, color: '#2DD4BF' }
+          ].map((k, idx) => (
+            <div key={idx} style={cardStyle}>
+              <div style={{ fontSize: '0.74rem', color: '#94A3B8' }}>{k.label}</div>
+              <div style={{ fontSize: '1.16rem', fontWeight: 800, color: k.color, marginTop: '0.25rem' }}>{k.val}</div>
+              <div style={{ fontSize: '0.71rem', color: '#CBD5E1', marginTop: '0.2rem' }}>{k.sub}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.85rem' }}>
+          <div style={{ ...cardStyle, borderColor: 'rgba(251, 191, 36, 0.4)' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#FCD34D', marginBottom: '0.35rem' }}>
+              📱 元大投資先生 20:00 零盯盤標準實戰 SOP
+            </div>
+            <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: '#E2E8F0', lineHeight: 1.58 }}>
+              <li><strong>買進</strong>：訊號日晚間 20:00 預掛 <strong>ROD 限價買單 = 昨收×1.03</strong>（設開盤跌逾 -6% 不觸發條件單），將於 09:00 集合競價單一價成交。</li>
+              <li><strong>賣出</strong>：收盤站上 <strong>20MA</strong> 或滿 <strong>20 交易日</strong>，當晚掛 <strong>昨收×0.95</strong> 預約賣單於明日 09:00 單一價全數出清。</li>
+              <li><strong>千金股注意</strong>：若「單張價格 &gt; 槽位預算(166萬)」，請於 <strong>09:10 盤中零股</strong>下單（回測已預扣 15bps 價差）。</li>
+            </ul>
+          </div>
+
+          <div style={{ ...cardStyle, borderColor: 'rgba(45, 212, 191, 0.35)' }}>
+            <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#2DD4BF', marginBottom: '0.35rem' }}>
+              🔗 50/50 泰坦 R26 + V18_SV90 台幣現金協同
+            </div>
+            <p style={{ margin: '0 0 0.5rem', fontSize: '0.78rem', color: '#CBD5E1', lineHeight: 1.5 }}>
+              {liveReserve.note || '泰坦與 V18_SV90 防守期間釋出之台幣現金可直接與 4.1 實戰版共用，免除複委託與美元換匯損耗。'}
+            </p>
+            <div style={{ display: 'flex', gap: '0.85rem', fontSize: '0.77rem', flexWrap: 'wrap', color: '#E2E8F0' }}>
+              <span>👑 泰坦現金：<strong style={{ color: '#FCD34D' }}>{liveReserve.titan_cash_pct ?? 100}%</strong></span>
+              <span>🛡️ V18現金：<strong style={{ color: '#38BDF8' }}>{liveReserve.v18_cash_pct ?? 75}%</strong></span>
+              <span>💼 槓鈴閒置：<strong style={{ color: '#34D399' }}>{liveReserve.barbell_idle_cash_pct ?? 87.5}%</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {[
+            { id: 'history', label: `📊 22年實戰淨值與 ${allBacktestTrades.length} 筆全帳本` },
+            { id: 'audit', label: '⚖️ 4.0 vs 4.1 微結構辯駁 & 高原實證' }
+          ].map((rt) => (
+            <button
+              key={rt.id}
+              type="button"
+              onClick={() => setResearchSubTab(rt.id)}
+              style={{
+                padding: '0.45rem 0.9rem',
+                borderRadius: '7px',
+                border: researchSubTab === rt.id ? '1px solid #38BDF8' : '1px solid rgba(255,255,255,0.14)',
+                background: researchSubTab === rt.id ? 'rgba(56, 189, 248, 0.2)' : 'rgba(15, 23, 42, 0.7)',
+                color: researchSubTab === rt.id ? '#38BDF8' : '#CBD5E1',
+                fontWeight: 700,
+                cursor: 'pointer',
+                fontSize: '0.82rem'
+              }}
+            >
+              {rt.label}
+            </button>
+          ))}
+        </div>
+
       {/* ================= TAB 3: 22年實戰淨值與 388 筆全帳本 ================= */}
-      {activeSubTab === 'history' && (
+      {researchSubTab === 'history' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={cardStyle}>
             <h3 style={{ margin: '0 0 0.75rem', fontSize: '1rem', color: '#38BDF8' }}>
@@ -970,7 +1022,7 @@ export default function OversoldSniperDashboard() {
       )}
 
       {/* ================= TAB 4: 4.0 vs 4.1 微結構辯駁 & 高原實證 ================= */}
-      {activeSubTab === 'audit' && (
+      {researchSubTab === 'audit' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={cardStyle}>
             <h3 style={{ margin: '0 0 0.75rem', fontSize: '1rem', color: '#34D399' }}>
@@ -1079,6 +1131,7 @@ export default function OversoldSniperDashboard() {
           </div>
         </div>
       )}
+      </CollapsibleResearchDrawer>
     </div>
   );
 }

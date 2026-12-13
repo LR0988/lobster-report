@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getCurrentUser } from '../api';
+import { getCurrentUser, removeAuthToken, removeCurrentUser } from '../api';
+import useQuantOverview from './quant/useQuantOverview';
+import CommandCenterDashboard from './quant/CommandCenterDashboard';
 import defaultMarketMlData from '../data/defaultMarketMlData.json';
 import titanOpenPositionsData from '../data/titan_open_positions.json';
 import titanTradesData from '../data/titan_trades.json';
@@ -995,11 +997,13 @@ function StockDashboard() {
 
   const [activeTab, setActiveTab] = useState(() => {
     const saved = localStorage.getItem('active_tab');
-    if (['ml', 'low_freq', 'portfolio', 'watchlist', 'titan_live', 'tw_event_radar', 'tw_asymmetric_alpha'].includes(saved)) {
-      return 'global_sovereign';
+    if (!saved || ['screener', 'ml', 'low_freq', 'portfolio', 'watchlist', 'titan_live', 'tw_event_radar', 'tw_asymmetric_alpha'].includes(saved)) {
+      return 'command_center';
     }
-    return saved || 'market_ml';
+    return saved;
   });
+  const [mobileNavDrawer, setMobileNavDrawer] = useState(null); // null | 'strategies' | 'tools'
+  const quantOverview = useQuantOverview();
   const [activeDbTable, setActiveDbTable] = useState('');
   // 資料庫與爬蟲戰情中心狀態
   const [dbTablesList, setDbTablesList] = useState(DEFAULT_DB_TABLES);
@@ -4337,17 +4341,17 @@ function StockDashboard() {
 
   if (!user) {
     return (
-      <div className="stock-auth-lock-card glass-panel" style={{ maxWidth: '600px', margin: '60px auto', textAlign: 'center', padding: '40px 20px' }}>
-        <div style={{ fontSize: '3.5rem', marginBottom: '16px' }}>🔒</div>
-        <h2 style={{ fontSize: '1.8rem', color: '#F8FAFC', marginBottom: '12px' }}>智慧選股與量化分析系統</h2>
-        <p style={{ color: '#94A3B8', fontSize: '1rem', lineHeight: '1.6', marginBottom: '24px' }}>
-          本功能包含完整台股歷史資料庫、大盤多空預測與智慧選股篩選。<br />
-          <span style={{ color: '#F87171', fontWeight: 'bold' }}>⚠️ 本系統資料受保護，請先登入帳號後繼續瀏覽。</span>
+      <div className="stock-auth-lock-card glass-panel" style={{ maxWidth: '520px', margin: '64px auto', textAlign: 'center', padding: '40px 24px', background: '#111827', border: '1px solid rgba(148,163,184,0.18)', borderRadius: '12px' }}>
+        <div style={{ fontSize: '3rem', marginBottom: '14px' }}>🔒</div>
+        <h2 style={{ fontSize: '1.55rem', color: '#F8FAFC', marginBottom: '10px', fontWeight: 700 }}>蝦報量化 Lobster Quant</h2>
+        <p style={{ color: '#94A3B8', fontSize: '0.94rem', lineHeight: '1.6', marginBottom: '22px' }}>
+          實戰量化策略決策總控台、護盾監控與雲地同步資料庫。<br />
+          <span style={{ color: '#F59E0B', fontWeight: 600 }}>本系統資料受保護，請先登入帳號後繼續瀏覽。</span>
         </p>
         <button 
           onClick={() => navigate('/login')}
           className="btn"
-          style={{ background: 'linear-gradient(135deg, #4F46E5, #06B6D4)', padding: '12px 28px', fontSize: '1.1rem', borderRadius: '8px', cursor: 'pointer', border: 'none', color: '#FFF' }}
+          style={{ background: '#10B981', padding: '11px 26px', fontSize: '1rem', fontWeight: 700, borderRadius: '8px', cursor: 'pointer', border: 'none', color: '#022C22' }}
         >
           🔐 前往登入 (hotpotlu)
         </button>
@@ -4355,688 +4359,222 @@ function StockDashboard() {
     );
   }
 
-  return (
-    <div className="app-container">
-      <header>
-        <h1>智慧選股與籌碼分析系統</h1>
-        <p style={{ color: 'var(--text-muted)' }}>Taiwan Stock Screener &amp; Analysis Platform</p>
-      </header>
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    setMobileNavDrawer(null);
+    try { localStorage.setItem('active_tab', tabId); } catch {}
+    setData(null);
+    setScraperStatus('');
+    setActiveDbTable('');
+  };
 
-      <div className="glass-panel">
-        <div className="tabs">
-          {[
-            { id: 'screener', label: '🎯 智慧選股器' },
-            { id: 'market_ml', label: '📊 股市策略總覽' },
-            { id: 'taiwan_causal_titan', label: '👑 台股因果泰坦 (上限1億)' },
-            { id: 'global_sovereign', label: '👑 全球主權泰坦 (純現金0%・無上限)' },
-            { id: 'complementary_v3', label: '🛡️ 全球泰坦互補 V19_SV90 (純現金0%)' },
-            { id: 'commodity_cta', label: '🛢️ 全球原物料期貨 CTA (無上限)' },
-            { id: 'oversold_sniper', label: '🎯 台股恐慌快打 4.1 實戰版 (≥3億・20MA)' },
-            { id: 'asymmetric_alpha', label: '⚡ 可轉債暴擊 (CB:5000萬/CBAS:300萬)' },
-            { id: 'podcast', label: '🎧 Podcast 觀點', badge: podcastProgress?.is_active ? `⏳ 分析中 (${podcastProgress.current_job_index || 1}/${podcastProgress.total_jobs || 1})` : null },
-            { id: 'database', label: '🗄️ 資料庫與爬蟲控制', badge: activeTasks.some(t => t.type === 'data_backfill') ? '🗄️ 回補中' : null },
-            { id: 'schedule', label: '⏰ 排程管理' },
-          ].map(t => {
-            const isTabActive = (t.id === 'database') 
-              ? (activeTab === 'database' || activeTab === 'scraper')
-              : (activeTab === t.id);
-            return (
-              <button
-                key={t.id}
-                className={`tab-btn ${isTabActive ? 'active' : ''}`}
-                onClick={() => {
-                  setActiveTab(t.id);
-                  try { localStorage.setItem('active_tab', t.id); } catch {}
-                  setData(null);
-                  setScraperStatus('');
-                  setActiveDbTable('');
-                }}
-                style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-              >
-              {t.label}
-              {t.badge && (
-                <span style={{
-                  fontSize: '0.68rem',
-                  background: t.id === 'podcast' ? 'rgba(6, 182, 212, 0.25)' : 'rgba(239, 68, 68, 0.3)',
-                  border: t.id === 'podcast' ? '1px solid rgba(6, 182, 212, 0.7)' : '1px solid rgba(239, 68, 68, 0.7)',
-                  color: t.id === 'podcast' ? '#67E8F9' : '#FECACA',
-                  padding: '0.1rem 0.4rem',
-                  borderRadius: '10px',
-                  fontWeight: 'bold'
-                }}>
-                  {t.badge}
-                </span>
-              )}
-            </button>
-            );
-          })}
+  const handleTerminalLogout = () => {
+    removeAuthToken();
+    removeCurrentUser();
+    window.dispatchEvent(new Event('authChange'));
+    navigate('/login');
+  };
 
-          {podcastProgress?.is_active ? (
-            <div
-              style={{
-                marginLeft: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.6rem',
-                background: 'linear-gradient(135deg, rgba(79, 70, 229, 0.25), rgba(6, 182, 212, 0.25))',
-                border: '1px solid rgba(99, 102, 241, 0.5)',
-                padding: '0.35rem 0.9rem',
-                borderRadius: '24px',
-                fontSize: '0.82rem',
-                color: '#E0E7FF',
-                cursor: 'pointer',
-                boxShadow: '0 0 15px rgba(99, 102, 241, 0.3)',
-                transition: 'all 0.3s ease'
-              }}
-              onClick={() => setActiveTab('podcast')}
-              title="點擊切換至 Podcast 查看即時分析進度與任務佇列"
-            >
-              <span className="live-pulse-dot" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#38BDF8', display: 'inline-block', boxShadow: '0 0 8px #38BDF8' }}></span>
-              <span>
-                ⚡ <strong>AI 分析中：</strong>
-                <span style={{ color: '#FDE68A' }}>
-                  {podcastProgress.current_episode?.title ? (podcastProgress.current_episode.title.length > 18 ? podcastProgress.current_episode.title.substring(0, 18) + '...' : podcastProgress.current_episode.title) : '單集音訊'}
-                </span>
-                <span style={{ marginLeft: '0.4rem', color: '#93C5FD' }}>
-                  (第 {podcastProgress.current_job_index || 1}/{podcastProgress.total_jobs || 1} 集，剩餘 <strong style={{ color: '#F472B6' }}>{podcastProgress.remaining_jobs ?? 0}</strong> 個 job)
-                </span>
-              </span>
-              <span style={{ fontSize: '0.75rem', background: 'rgba(0,0,0,0.35)', padding: '2px 6px', borderRadius: '10px', color: '#6EE7B7', fontFamily: 'monospace' }}>
-                ⏱️ {formatSecondsToDuration(podcastProgress.current_episode?.started_at ? Math.max(0, Math.floor(Date.now() / 1000 - podcastProgress.current_episode.started_at)) : 0)}
-              </span>
-            </div>
-          ) : activeTasks.length > 0 ? (
-            <div
-              style={{
-                marginLeft: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                background: 'rgba(30, 58, 138, 0.35)',
-                border: '1px solid rgba(59, 130, 246, 0.5)',
-                padding: '0.35rem 0.8rem',
-                borderRadius: '20px',
-                fontSize: '0.82rem',
-                color: '#93C5FD',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease'
-              }}
-              title="背景執行中之任務"
-            >
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981', display: 'inline-block', boxShadow: '0 0 8px #10B981' }}></span>
-              <span><strong>{activeTasks.length}</strong> 個背景任務執行中</span>
-            </div>
-          ) : null}
+  const sidebarStrategies = [
+    { id: 'command_center', label: '今日決策總控台', dotColor: 'cyan' },
+    { id: 'global_sovereign', label: '全球主權泰坦', dotColor: quantOverview?.byId?.global_sovereign?.dotColor || 'amber' },
+    { id: 'complementary_v3', label: '泰坦互補 V19', dotColor: quantOverview?.byId?.complementary_v3?.dotColor || 'emerald' },
+    { id: 'taiwan_causal_titan', label: '台股因果泰坦', dotColor: quantOverview?.byId?.taiwan_causal_titan?.dotColor || 'amber' },
+    { id: 'commodity_cta', label: '全球原物料 CTA', dotColor: quantOverview?.byId?.commodity_cta?.dotColor || 'amber' },
+    { id: 'oversold_sniper', label: '恐慌快打 4.1', dotColor: quantOverview?.byId?.oversold_sniper?.dotColor || 'slate' },
+    { id: 'asymmetric_alpha', label: '可轉債暴擊', dotColor: quantOverview?.byId?.asymmetric_alpha?.dotColor || 'cyan' },
+  ];
+
+  const sidebarTools = [
+    {
+      id: 'database',
+      label: '資料更新',
+      dotColor: scraperLiveStatus?.is_running ? 'cyan' : scraperLiveStatus?.status === 'warning' ? 'amber' : 'emerald',
+      badge: activeTasks.some(t => t.type === 'data_backfill') ? '回補' : null,
+    },
+    { id: 'schedule', label: '排程管理', dotColor: null },
+    {
+      id: 'podcast',
+      label: 'Podcast 觀點',
+      dotColor: podcastProgress?.is_active ? 'cyan' : null,
+      badge: podcastProgress?.is_active ? `${podcastProgress.current_job_index || 1}/${podcastProgress.total_jobs || 1}` : null,
+    },
+    { id: 'market_ml', label: '舊版大盤 ML', dotColor: null },
+  ];
+
+  const activeMetaMap = {
+    command_center: { title: '今日決策總控台', sub: '每日 5 秒看盤結論 — 6 大策略護盾燈號與買賣清單' },
+    global_sovereign: { title: '全球主權泰坦', sub: '美台聯合市場動能與純現金防禦護盾' },
+    complementary_v3: { title: '全球泰坦互補 V19', sub: '雙梯輪動精選與 dd252 雙殺控管' },
+    taiwan_causal_titan: { title: '台股因果泰坦', sub: '純產品 GICS 雙引擎鎖碼與 0050 母艦瀑布護盾' },
+    commodity_cta: { title: '全球原物料 CTA', sub: '19 大期貨期限結構與 BIL 短債生息護盾' },
+    oversold_sniper: { title: '台股恐慌快打 4.1', sub: '每日 20:00 極端超賣反轉雷達' },
+    asymmetric_alpha: { title: '可轉債暴擊 (CB/CBAS)', sub: '落難天使好球帶雷達與 28 天 3 槽位輪動' },
+    database: { title: '資料庫與爬蟲控制', sub: '10 大模組一鍵更新與本機/Supabase 快照管理' },
+    scraper: { title: '資料庫與爬蟲控制', sub: '10 大模組一鍵更新與本機/Supabase 快照管理' },
+    schedule: { title: '排程管理', sub: '每日自動化資料抓取與策略結算排程' },
+    podcast: { title: 'Podcast 觀點', sub: '財經音訊自動轉錄與 AI 重點摘要' },
+    market_ml: { title: '舊版大盤 ML', sub: '大盤多空模型比較與歷史回測（輔助參考）' },
+  };
+  const currentMeta = activeMetaMap[activeTab] || activeMetaMap.command_center;
+
+  const isGlobalUpdating = dbUpdatingTableId !== null || Boolean(scraperLiveStatus?.is_running);
+
+  const renderSidebarNav = () => (
+    <>
+      <div>
+        <div className="lq-sidebar-brand">
+          <div className="lq-brand-mark">🦐</div>
+          <div>
+            <div className="lq-brand-title">蝦報量化</div>
+            <div className="lq-brand-sub">Lobster Quant</div>
+          </div>
         </div>
 
-        {/* ===== 智慧選股器 ===== */}
-        {activeTab === 'screener' && (
-          <div>
-            {/* 置頂快捷選股條件清單（一鍵點擊立即篩選） */}
-            <div className="screener-presets-card" style={{
-              background: 'rgba(30, 41, 59, 0.85)',
-              border: '1px solid rgba(99, 102, 241, 0.35)',
-              borderRadius: '12px',
-              padding: '1rem 1.25rem',
-              marginBottom: '1.25rem',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)'
-            }}>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.6rem',
-                marginBottom: '0.75rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#F1F5F9' }}>⚡ 常用選股條件清單</span>
-                  <span style={{ fontSize: '0.8rem', color: '#94A3B8', background: 'rgba(255,255,255,0.06)', padding: '2px 8px', borderRadius: '12px' }}>
-                    點擊任一條件立即篩選
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  <button
-                    onClick={() => {
-                      setNewPresetName('');
-                      setShowSavePresetModal(true);
-                    }}
-                    style={{
-                      background: 'linear-gradient(135deg, #10B981, #059669)',
-                      border: 'none',
-                      color: 'white',
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '6px',
-                      fontSize: '0.85rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}
-                    title="將目前的篩選參數記錄為新條件"
-                  >
-                    <span>➕ 儲存目前條件</span>
-                  </button>
-                  <button
-                    onClick={() => setShowFilterGrid(!showFilterGrid)}
-                    style={{
-                      background: showFilterGrid ? 'rgba(255,255,255,0.08)' : 'rgba(59, 130, 246, 0.2)',
-                      border: showFilterGrid ? '1px solid var(--border-color)' : '1px solid rgba(59, 130, 246, 0.5)',
-                      color: showFilterGrid ? '#CBD5E1' : '#93C5FD',
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '6px',
-                      fontSize: '0.85rem',
-                      fontWeight: '500',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}
-                  >
-                    {showFilterGrid ? '收合篩選器 ▴' : '🔍 展開進階篩選與操作 ▾'}
-                  </button>
-                </div>
-              </div>
-
-              {/* 預設集 Chips 按鈕列表 */}
-              <div style={{
-                display: 'flex',
-                gap: '0.55rem',
-                overflowX: 'auto',
-                paddingBottom: '0.35rem',
-                WebkitOverflowScrolling: 'touch',
-                scrollbarWidth: 'thin'
-              }}>
-                {/* 系統內建預設條件 */}
-                {BUILTIN_SCREENER_PRESETS.map(preset => {
-                  const isActive = activePresetId === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      onClick={() => handleApplyPresetAndRun(preset)}
-                      title={preset.desc}
-                      style={{
-                        padding: '0.45rem 0.85rem',
-                        borderRadius: '20px',
-                        border: isActive ? '1.5px solid #60A5FA' : '1px solid rgba(255,255,255,0.15)',
-                        background: isActive ? 'linear-gradient(135deg, rgba(37,99,235,0.6), rgba(30,58,138,0.7))' : 'rgba(15, 23, 42, 0.6)',
-                        color: isActive ? '#FFFFFF' : '#E2E8F0',
-                        fontSize: '0.88rem',
-                        fontWeight: isActive ? 'bold' : 'normal',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                        boxShadow: isActive ? '0 0 10px rgba(59, 130, 246, 0.4)' : 'none',
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      {preset.name}
-                    </button>
-                  );
-                })}
-
-                {/* 使用者自訂儲存的條件 */}
-                {customPresets.map(preset => {
-                  const isActive = activePresetId === preset.id;
-                  return (
-                    <div
-                      key={preset.id}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        borderRadius: '20px',
-                        border: isActive ? '1.5px solid #34D399' : '1px solid rgba(52, 211, 153, 0.3)',
-                        background: isActive ? 'linear-gradient(135deg, rgba(5,150,105,0.6), rgba(6,78,59,0.7))' : 'rgba(6, 78, 59, 0.25)',
-                        padding: '0.2rem 0.45rem 0.2rem 0.85rem',
-                        gap: '0.35rem',
-                        whiteSpace: 'nowrap',
-                        boxShadow: isActive ? '0 0 10px rgba(16, 185, 129, 0.4)' : 'none'
-                      }}
-                    >
-                      <button
-                        onClick={() => handleApplyPresetAndRun(preset)}
-                        title={preset.desc || '點擊套用並篩選'}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: isActive ? '#FFFFFF' : '#A7F3D0',
-                          fontSize: '0.88rem',
-                          fontWeight: isActive ? 'bold' : 'normal',
-                          cursor: 'pointer',
-                          padding: '0.25rem 0'
-                        }}
-                      >
-                        ⭐ {preset.name}
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenEditPreset(preset);
-                        }}
-                        style={{
-                          background: 'rgba(96, 165, 250, 0.2)',
-                          border: 'none',
-                          color: '#93C5FD',
-                          borderRadius: '50%',
-                          width: '20px',
-                          height: '20px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '0.75rem',
-                          cursor: 'pointer',
-                          padding: 0
-                        }}
-                        title="編輯此條件名稱或篩選參數"
-                      >
-                        ✏️
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm(`確定要刪除「${preset.name}」自訂條件嗎？`)) {
-                            handleDeletePreset(preset.id);
-                          }
-                        }}
-                        style={{
-                          background: 'rgba(239, 68, 68, 0.2)',
-                          border: 'none',
-                          color: '#F87171',
-                          borderRadius: '50%',
-                          width: '18px',
-                          height: '18px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '0.75rem',
-                          cursor: 'pointer',
-                          padding: 0
-                        }}
-                        title="刪除此條件"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 儲存選股條件彈跳視窗 */}
-            {showSavePresetModal && (
-              <div className="modal-overlay" style={{ zIndex: 1000 }}>
-                <div className="modal-content" style={{ maxWidth: '420px', width: '92%' }}>
-                  <div className="analysis-header" style={{ marginBottom: '1rem' }}>
-                    <h3 className="analysis-title" style={{ fontSize: '1.1rem' }}>💾 儲存目前篩選條件</h3>
-                    <button className="close-btn" onClick={() => setShowSavePresetModal(false)}>×</button>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
-                      將您目前的估值、均線與籌碼參數保存為自訂條件，未來可在清單中一鍵套用並自動篩選。
-                    </p>
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.88rem', color: '#93C5FD' }}>
-                        條件名稱 (例如：低PE外資連買股、主力鎖碼破底翻)：
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="請輸入自訂條件名稱..."
-                        value={newPresetName}
-                        onChange={e => setNewPresetName(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') handleSaveCurrentAsPreset(); }}
-                        autoFocus
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          background: 'rgba(0,0,0,0.3)',
-                          border: '1px solid var(--border-color)',
-                          borderRadius: '6px',
-                          color: 'white',
-                          boxSizing: 'border-box'
-                        }}
-                      />
-                    </div>
-                    <div style={{
-                      background: 'rgba(255,255,255,0.04)',
-                      padding: '0.65rem 0.85rem',
-                      borderRadius: '6px',
-                      fontSize: '0.82rem',
-                      color: 'var(--text-muted)'
-                    }}>
-                      <div>PE: {config.pe_min || 0} ~ {config.pe_max || 9999} ｜ PB: {config.pb_min || 0} ~ {config.pb_max || 999}</div>
-                      <div>成交量: ≥ {Number(config.vol_min || 0).toLocaleString()} 股 ｜ 殖利率: ≥ {config.yield_min || 0}%</div>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.5rem' }}>
-                      <button
-                        className="btn btn-secondary"
-                        onClick={() => setShowSavePresetModal(false)}
-                      >
-                        取消
-                      </button>
-                      <button
-                        className="btn btn-save"
-                        onClick={handleSaveCurrentAsPreset}
-                        style={{ fontWeight: 'bold' }}
-                      >
-                        確認儲存
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 編輯自訂選股條件彈跳視窗 */}
-            {editingPreset && (
-              <div className="modal-overlay" style={{ zIndex: 1000 }}>
-                <div className="modal-content" style={{ maxWidth: '480px', width: '92%' }}>
-                  <div className="analysis-header" style={{ marginBottom: '1rem' }}>
-                    <h3 className="analysis-title" style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span>✏️ 編輯自訂選股條件</span>
-                    </h3>
-                    <button className="close-btn" onClick={() => setEditingPreset(null)}>×</button>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-                    {/* 條件名稱 */}
-                    <div>
-                      <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.88rem', color: '#93C5FD', fontWeight: 'bold' }}>
-                        🏷️ 條件名稱：
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="請輸入條件名稱..."
-                        value={editPresetName}
-                        onChange={e => setEditPresetName(e.target.value)}
-                        autoFocus
-                        style={{
-                          width: '100%',
-                          padding: '0.6rem 0.75rem',
-                          background: 'rgba(0,0,0,0.3)',
-                          border: '1px solid var(--border-color)',
-                          borderRadius: '6px',
-                          color: 'white',
-                          fontSize: '0.95rem',
-                          boxSizing: 'border-box'
-                        }}
-                      />
-                    </div>
-
-                    {/* 條件參數目前設定與預覽 */}
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-                        <label style={{ fontSize: '0.88rem', color: '#34D399', fontWeight: 'bold' }}>
-                          ⚙️ 此條件之篩選參數：
-                        </label>
-                      </div>
-                      <div style={{
-                        background: 'rgba(15, 23, 42, 0.65)',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        padding: '0.75rem 0.9rem',
-                        borderRadius: '8px',
-                        fontSize: '0.82rem',
-                        color: '#CBD5E1',
-                        lineHeight: '1.6'
-                      }}>
-                        <div><strong>本益比 (PE)：</strong>{editPresetConfig?.pe_min || 0} ~ {editPresetConfig?.pe_max || 9999}</div>
-                        <div><strong>淨值比 (PB)：</strong>{editPresetConfig?.pb_min || 0} ~ {editPresetConfig?.pb_max || 999}</div>
-                        <div><strong>殖利率 (%)：</strong>≥ {editPresetConfig?.yield_min || 0}%</div>
-                        <div><strong>成交量 (股)：</strong>≥ {Number(editPresetConfig?.vol_min || 0).toLocaleString()} 股</div>
-                        <div><strong>均線趨勢：</strong>{editPresetConfig?.price_trend === 1 ? '站上 MA5' : editPresetConfig?.price_trend === 2 ? '站上 MA20' : editPresetConfig?.price_trend === 3 ? 'MA5 > MA20 多頭排列' : '不限'}</div>
-                        {editPresetConfig?.strat1 && <div><strong>專業策略：</strong>爆量突破季線</div>}
-                        {editPresetConfig?.strat2 && <div><strong>專業策略：</strong>均線多頭排列 + 凹洞量</div>}
-                        {editPresetConfig?.large_holder_inc && <div><strong>大戶籌碼：</strong>千張大戶近週連增 (▲)</div>}
-                        {(editPresetConfig?.inst_buy_days_min > 0 || editPresetConfig?.foreign_buy_days_min > 0 || editPresetConfig?.trust_buy_days_min > 0) && (
-                          <div><strong>法人連買：</strong>外資 {editPresetConfig?.foreign_buy_days_min || 0} 天 / 投信 {editPresetConfig?.trust_buy_days_min || 0} 天 / 合計 {editPresetConfig?.inst_buy_days_min || 0} 天</div>
-                        )}
-                      </div>
-
-                      {/* 覆蓋/更新按鈕 */}
-                      <button
-                        onClick={() => {
-                          setEditPresetConfig({ ...config });
-                          alert('已將目前主畫面調整之篩選參數載入！請點擊下方「確認儲存變更」以完成儲存。');
-                        }}
-                        style={{
-                          marginTop: '0.6rem',
-                          width: '100%',
-                          padding: '0.55rem',
-                          background: 'rgba(59, 130, 246, 0.15)',
-                          border: '1px dashed #60A5FA',
-                          borderRadius: '6px',
-                          color: '#93C5FD',
-                          fontSize: '0.84rem',
-                          fontWeight: '500',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '0.4rem'
-                        }}
-                      >
-                        <span>🔄 將條件參數更新為「畫面目前調整的數值」</span>
-                      </button>
-                    </div>
-
-                    {/* 底部按鈕 */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <button
-                        className="btn btn-delete"
-                        style={{ fontSize: '0.82rem', padding: '0.4rem 0.75rem' }}
-                        onClick={() => {
-                          if (confirm(`確定要刪除「${editingPreset.name}」自訂條件嗎？`)) {
-                            handleDeletePreset(editingPreset.id);
-                            setEditingPreset(null);
-                          }
-                        }}
-                      >
-                        🗑️ 刪除此條件
-                      </button>
-
-                      <div style={{ display: 'flex', gap: '0.6rem' }}>
-                        <button
-                          className="btn btn-secondary"
-                          onClick={() => setEditingPreset(null)}
-                        >
-                          取消
-                        </button>
-                        <button
-                          className="btn btn-save"
-                          onClick={handleSaveEditedPreset}
-                          style={{ fontWeight: 'bold' }}
-                        >
-                          💾 確認儲存變更
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 即時派工與計算狀態提示 (置頂常駐顯示，即時反饋) */}
-            {screeningStatus && (
-              <div style={{ width: '100%', marginTop: '0.8rem', marginBottom: '0.8rem', padding: '0.65rem 1.2rem', background: 'rgba(59, 130, 246, 0.15)', border: '1px solid rgba(59, 130, 246, 0.4)', borderRadius: '8px', color: '#93C5FD', fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span>{screeningStatus}</span>
-              </div>
-            )}
-
-            {showFilterGrid && (
-              <div className="collapsible-screener-filter-box" style={{ marginTop: '0.5rem' }}>
-                <div className="filter-grid">
-                  <div className="filter-section">
-                    <h3>基本估值篩選</h3>
-                <RangeInput label="本益比 (PE)" minKey="pe_min" maxKey="pe_max" config={config} setConfig={setConfig} step={0.5} isFloat />
-                <RangeInput label="股價淨值比 (PB)" minKey="pb_min" maxKey="pb_max" config={config} setConfig={setConfig} step={0.1} isFloat />
-                <RangeInput label="殖利率 (%)" minKey="yield_min" maxKey="yield_max" config={config} setConfig={setConfig} step={0.1} isFloat />
-                <RangeInput label="成交量 (股)" minKey="vol_min" maxKey="vol_max" config={config} setConfig={setConfig} step={100000} />
-              </div>
-
-              <div className="filter-section">
-                <h3>均線趨勢條件</h3>
-                <div className="filter-row">
-                  <label>股價均線條件</label>
-                  <select value={config.price_trend} onChange={e => setConfig(c => ({ ...c, price_trend: parseInt(e.target.value) }))}>
-                    <option value={0}>不限</option>
-                    <option value={1}>收盤價 站上 MA5</option>
-                    <option value={2}>收盤價 站上 MA20</option>
-                    <option value={3}>MA5 大於 MA20（多頭排列）</option>
-                  </select>
-                </div>
-                <div className="filter-row">
-                  <label>成交量均線條件</label>
-                  <select value={config.vol_trend} onChange={e => setConfig(c => ({ ...c, vol_trend: parseInt(e.target.value) }))}>
-                    <option value={0}>不限</option>
-                    <option value={1}>最新量 突破 量MA5</option>
-                    <option value={2}>最新量 突破 量MA20</option>
-                    <option value={3}>量MA5 大於 量MA20（放量）</option>
-                  </select>
-                </div>
-                <div className="filter-row checkbox-row">
-                  <label>
-                    <input type="checkbox" checked={config.vol_surge} onChange={e => setConfig(c => ({ ...c, vol_surge: e.target.checked }))} />
-                    &nbsp;成交量激增（近5日均量 {'>'} 前20日均量 ×
-                  </label>
-                  <input
-                    type="number" step="0.1" min="0.1" max="100"
-                    value={config.vol_surge_mult}
-                    style={{ width: '80px', marginLeft: '0.5rem' }}
-                    onChange={e => setConfig(c => ({ ...c, vol_surge_mult: parseFloat(e.target.value) }))}
-                  />
-                  <span>&nbsp;倍）</span>
-                </div>
-              </div>
-
-              <div className="filter-section">
-                <h3>專業選股策略</h3>
-                <div className="filter-row checkbox-row">
-                  <label>
-                    <input type="checkbox" checked={config.strat1} onChange={e => setConfig(c => ({ ...c, strat1: e.target.checked }))} />
-                    &nbsp;策略一：爆量突破季線（尋找起漲第一根）
-                  </label>
-                </div>
-                <div className="filter-row checkbox-row">
-                  <label>
-                    <input type="checkbox" checked={config.strat2} onChange={e => setConfig(c => ({ ...c, strat2: e.target.checked }))} />
-                    &nbsp;策略二：均線多頭排列 + 凹洞量（強勢股回檔買點）
-                  </label>
-                </div>
-                <p className="hint">※ 如勾選策略，符合其中一項即可通過篩選（OR 邏輯）</p>
-              </div>
-
-              <div className="filter-section">
-                <h3>籌碼與法人動向</h3>
-                <RangeInput label="千張大戶持股 (%)" minKey="large_holder_min" maxKey="large_holder_max" config={config} setConfig={setConfig} step={1} isFloat />
-                
-                <div className="filter-row checkbox-row" style={{ marginTop: '0.25rem', marginBottom: '0.75rem' }}>
-                  <label>
-                    <input type="checkbox" checked={config.large_holder_inc} onChange={e => setConfig(c => ({ ...c, large_holder_inc: e.target.checked }))} />
-                    &nbsp;千張大戶持股近週連續增加 (▲)
-                  </label>
-                </div>
-
-                <div className="filter-row">
-                  <label>外資連續買超天數</label>
-                  <select value={config.foreign_buy_days_min} onChange={e => setConfig(c => ({ ...c, foreign_buy_days_min: parseInt(e.target.value) }))}>
-                    <option value={0}>不限</option>
-                    <option value={1}>至少連買 1 天以上</option>
-                    <option value={3}>至少連買 3 天以上</option>
-                    <option value={5}>至少連買 5 天以上</option>
-                    <option value={10}>至少連買 10 天以上</option>
-                  </select>
-                </div>
-
-                <div className="filter-row">
-                  <label>投信連續買超天數</label>
-                  <select value={config.trust_buy_days_min} onChange={e => setConfig(c => ({ ...c, trust_buy_days_min: parseInt(e.target.value) }))}>
-                    <option value={0}>不限</option>
-                    <option value={1}>至少連買 1 天以上</option>
-                    <option value={3}>至少連買 3 天以上 (投信作多)</option>
-                    <option value={5}>至少連買 5 天以上 (投信鎖碼)</option>
-                    <option value={10}>至少連買 10 天以上</option>
-                  </select>
-                </div>
-
-                <div className="filter-row">
-                  <label>三大法人合計連買天數</label>
-                  <select value={config.inst_buy_days_min} onChange={e => setConfig(c => ({ ...c, inst_buy_days_min: parseInt(e.target.value) }))}>
-                    <option value={0}>不限</option>
-                    <option value={1}>至少連買 1 天以上</option>
-                    <option value={3}>至少連買 3 天以上</option>
-                    <option value={5}>至少連買 5 天以上</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div className="action-button-group" style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', alignItems: 'center', flexWrap: 'wrap', position: 'relative' }}>
-              <button className="btn btn-main" onClick={runScreener} disabled={loading}>
-                {loading ? <span className="loader"></span> : '🚀 開始篩選'}
-              </button>
-              {activeCustomPreset && (
-                <button
-                  className="btn btn-save"
-                  onClick={handleQuickUpdateActivePreset}
-                  title={`將目前調整的滑桿數值直接更新存入「${activeCustomPreset.name}」`}
-                  style={{ background: 'linear-gradient(135deg, #059669, #047857)', border: 'none' }}
-                >
-                  💾 更新條件至「{activeCustomPreset.name}」
-                </button>
-              )}
-              <button className="btn btn-secondary" onClick={resetSettings}>↺ 重設預設</button>
-              <button className="btn btn-secondary" onClick={() => setShowPromptEditor(!showPromptEditor)}>
-                ⚙️ AI 指令範本 {showPromptEditor ? '▴' : '▾'}
-              </button>
-              {savedToast && (
-                <span className="save-toast">✅ 設定已儲存！</span>
-              )}
-              {data && <span style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>共 {data.length} 筆資料</span>}
-            </div>
-
-            {showPromptEditor && (
-              <div className="api-key-block" style={{ marginTop: '1.25rem', flexDirection: 'column', alignItems: 'stretch', width: '100%', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label htmlFor="screener-prompt-input" style={{ fontWeight: 'bold', fontSize: '0.95rem', color: '#60A5FA' }}>
-                    📝 複製用 AI 指令範本 (可用於手動複製貼上至 AI 網頁)
-                  </label>
-                  <button
-                    className="btn btn-secondary"
-                    style={{ padding: '0.2rem 0.5rem', fontSize: '0.8rem' }}
-                    onClick={() => { setAiPrompt(DEFAULT_PROMPT); localStorage.setItem(PROMPT_KEY, DEFAULT_PROMPT); }}
-                  >
-                    ↺ 還原預設範本
-                  </button>
-                </div>
-                <textarea
-                  id="screener-prompt-input"
-                  value={aiPrompt}
-                  onChange={e => {
-                    setAiPrompt(e.target.value);
-                    localStorage.setItem(PROMPT_KEY, e.target.value);
-                  }}
-                  style={{
-                    width: '100%',
-                    minHeight: '120px',
-                    padding: '0.75rem',
-                    background: 'rgba(0,0,0,0.3)',
-                    color: 'white',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    fontFamily: 'monospace',
-                    fontSize: '0.85rem',
-                    lineHeight: '1.5',
-                    boxSizing: 'border-box'
-                  }}
-                />
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                  使用 <code>{"{stock_id}"}</code> 作為股票代號的佔位符。點擊表格中的「📋 複製AI指令」將會自動替換並複製到剪貼簿。
+        <div className="lq-sidebar-section">
+          <div className="lq-sidebar-label">實戰決策</div>
+          {sidebarStrategies.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`lq-nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => handleSelectTab(item.id)}
+              >
+                <span className="lq-nav-item-left">
+                  <span>{item.label}</span>
                 </span>
-              </div>
-            )}
+                <span className={`lq-status-dot ${item.dotColor}`} />
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="lq-sidebar-section" style={{ borderTop: '1px solid rgba(148,163,184,0.1)', marginTop: '8px', paddingTop: '12px' }}>
+          <div className="lq-sidebar-label">系統工具</div>
+          {sidebarTools.map((item) => {
+            const isActive = item.id === 'database'
+              ? (activeTab === 'database' || activeTab === 'scraper')
+              : activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`lq-nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => handleSelectTab(item.id)}
+              >
+                <span className="lq-nav-item-left">
+                  <span>{item.label}</span>
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {item.badge && <span className="lq-nav-badge">{item.badge}</span>}
+                  {item.dotColor && <span className={`lq-status-dot ${item.dotColor}`} />}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="lq-nav-item"
+            onClick={() => { setMobileNavDrawer(null); navigate('/users'); }}
+          >
+            <span className="lq-nav-item-left">
+              <span>權限管理</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div className="lq-sidebar-footer">
+        <span className="lq-mono">{quantOverview?.latestDate || '--'}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#34D399' }}>
+          <span className="lq-status-dot emerald" />
+          雲地同步
+        </span>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="lq-shell">
+      <aside className="lq-sidebar">{renderSidebarNav()}</aside>
+
+      <div className="lq-main">
+        <header className="lq-topbar">
+          <div className="lq-topbar-left">
+            <button
+              type="button"
+              className="lq-mobile-menu-btn"
+              onClick={() => setMobileNavDrawer('strategies')}
+              aria-label="開啟選單"
+            >
+              ☰ 選單
+            </button>
+            <div style={{ minWidth: 0 }}>
+              <h1 className="lq-topbar-title">{currentMeta.title}</h1>
+              <div className="lq-topbar-sub">{currentMeta.sub}</div>
+            </div>
+          </div>
+
+          <div className="lq-topbar-right">
+            <span className="lq-pill slate lq-mono" title="最新美台聯合策略資料日期">
+              <span className="lq-status-dot emerald" />
+              資料日期 {quantOverview?.latestDate || '--'}
+            </span>
+            <button
+              type="button"
+              className="lq-btn-outline"
+              onClick={() => handleTriggerDbScraper('all', '全資料庫與全部策略一鍵全量更新', 'all_tables')}
+              disabled={isGlobalUpdating}
+            >
+              {isGlobalUpdating ? '⏳ 更新中...' : '↻ 一鍵更新資料'}
+            </button>
+            <div className="lq-user-pill">
+              <strong className="lq-mono">{user?.username || 'hotpotlu'}</strong>
+              <button
+                type="button"
+                onClick={handleTerminalLogout}
+                style={{ background: 'transparent', border: 'none', color: '#94A3B8', cursor: 'pointer', fontSize: '0.75rem', padding: '0 2px' }}
+              >
+                登出
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {(scraperLiveStatus?.is_running || showScraperBanner) && activeTab !== 'database' && activeTab !== 'scraper' && (
+          <div
+            style={{
+              background: scraperLiveStatus?.status === 'warning' ? 'rgba(245, 158, 11, 0.12)' : scraperLiveStatus?.status === 'error' ? 'rgba(244, 63, 94, 0.12)' : 'rgba(56, 189, 248, 0.1)',
+              borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+              padding: '8px 24px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+              fontSize: '0.82rem',
+            }}
+          >
+            <span>{scraperLiveStatus?.current_step || '正在同步全市場資料與策略訊號...'}</span>
+            <button
+              type="button"
+              className="lq-btn-outline"
+              style={{ fontSize: '0.74rem', padding: '3px 9px' }}
+              onClick={() => handleSelectTab('database')}
+            >
+              查看即時日誌 →
+            </button>
           </div>
         )}
-      </div>
-    )}
+
+        <main className="lq-content">
+          {activeTab === 'command_center' && (
+            <CommandCenterDashboard overview={quantOverview} onSelectTab={handleSelectTab} />
+          )}
+
+
 
         {/* ===== 📈 大盤 ML 多空波段預測 (多模型評估與戰情看板) ===== */}
         {activeTab === 'market_ml' && (() => {
@@ -9991,359 +9529,49 @@ function StockDashboard() {
           </div>
         )}
 
-        {/* ===== 最新日期置頂橫幅 (智慧選股器) ===== */}
-        {activeTab === 'screener' && sortedData && sortedData.length > 0 && (
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-            marginTop: '1.75rem',
-            marginBottom: '0.75rem',
-            padding: '0.75rem 1.15rem',
-            background: 'linear-gradient(90deg, rgba(30, 58, 138, 0.4), rgba(15, 23, 42, 0.7))',
-            border: '1px solid rgba(96, 165, 250, 0.35)',
-            borderRadius: '10px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={{ fontSize: '1.25rem' }}>🗓️</span>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 'bold', color: '#93C5FD', fontSize: '0.98rem' }}>
-                    最新交易數據基準日：{sortedData.find(r => r.date || r.trading_date)?.date || sortedData[0]?.date || '最新交易日'}
-                  </span>
-                  <span style={{
-                    fontSize: '0.78rem',
-                    color: '#34D399',
-                    background: 'rgba(16, 185, 129, 0.18)',
-                    border: '1px solid rgba(16, 185, 129, 0.4)',
-                    padding: '2px 8px',
-                    borderRadius: '10px',
-                    fontWeight: 'bold'
-                  }}>
-                    共 {sortedData.length} 檔命中
-                  </span>
-                </div>
-                <div style={{ fontSize: '0.76rem', color: '#94A3B8', marginTop: '2px' }}>
-                  ※ 列表已整合「股票代號+名稱」與快捷圖示，並自動排除每列冗餘日期，大幅節省橫向螢幕空間。
-                </div>
-              </div>
+        </main>
+
+        {/* Mobile Bottom Fixed Navigation Bar */}
+        <nav className="lq-mobile-nav" aria-label="行動端快捷導覽">
+          <button
+            type="button"
+            className={`lq-mobile-tab ${activeTab === 'command_center' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('command_center')}
+          >
+            <span style={{ fontSize: '1.05rem' }}>◫</span>
+            <span>今日總覽</span>
+          </button>
+          <button
+            type="button"
+            className={`lq-mobile-tab ${['global_sovereign', 'complementary_v3', 'taiwan_causal_titan', 'commodity_cta', 'oversold_sniper', 'asymmetric_alpha'].includes(activeTab) ? 'active' : ''}`}
+            onClick={() => setMobileNavDrawer('strategies')}
+          >
+            <span style={{ fontSize: '1.05rem' }}>⚡</span>
+            <span>6 大策略</span>
+          </button>
+          <button
+            type="button"
+            className={`lq-mobile-tab ${activeTab === 'database' || activeTab === 'scraper' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('database')}
+          >
+            <span style={{ fontSize: '1.05rem' }}>🗄️</span>
+            <span>資料更新</span>
+          </button>
+          <button
+            type="button"
+            className={`lq-mobile-tab ${['schedule', 'podcast', 'market_ml'].includes(activeTab) ? 'active' : ''}`}
+            onClick={() => setMobileNavDrawer('tools')}
+          >
+            <span style={{ fontSize: '1.05rem' }}>⚙️</span>
+            <span>系統工具</span>
+          </button>
+        </nav>
+
+        {mobileNavDrawer && (
+          <div className="lq-mobile-backdrop" onClick={() => setMobileNavDrawer(null)}>
+            <div className="lq-mobile-drawer" onClick={(e) => e.stopPropagation()}>
+              {renderSidebarNav()}
             </div>
-            {activePresetId && (
-              <div style={{ fontSize: '0.85rem', color: '#E2E8F0', background: 'rgba(255,255,255,0.06)', padding: '4px 10px', borderRadius: '6px' }}>
-                當前策略：<strong style={{ color: '#60A5FA' }}>
-                  {[...BUILTIN_SCREENER_PRESETS, ...customPresets].find(p => p.id === activePresetId)?.name || '自訂篩選'}
-                </strong>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ===== 批次操作與模型選擇 ===== */}
-        {activeTab === 'screener' && sortedData && sortedData.length > 0 && (
-          <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', marginTop: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.9rem', color: 'var(--text-main)', fontWeight: 'bold' }}>🤖 選用分析模型:</span>
-              <select
-                value={screenerModel}
-                onChange={e => setScreenerModel(e.target.value)}
-                style={{
-                  background: 'rgba(255,255,255,0.07)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '6px',
-                  color: 'white',
-                  padding: '0.4rem 0.6rem',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
-              >
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (最便宜推薦 - 單集約0.2元 / 無思考溢價)</option>
-                <option value="gemini-3.8-flash">Gemini 3.8 Flash (高階思考)</option>
-                <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
-                <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview</option>
-                <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
-                <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-              </select>
-            </div>
-            <button
-              className="btn"
-              style={{ background: 'linear-gradient(135deg, #10B981, #059669)', border: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-              onClick={handleBatchAnalyzeScreener}
-              disabled={batchAnalyzing || Object.keys(selectedStocks).filter(k => selectedStocks[k]).length === 0}
-            >
-              {batchAnalyzing ? (
-                <>
-                  <span className="loader" style={{ width: '12px', height: '12px', borderWidth: '2px' }}></span>
-                  <span>批次分析中... ({analyzeProgress.current}/{analyzeProgress.total})</span>
-                </>
-              ) : (
-                <span>🤖 批次 AI 分析已選取股票 ({Object.keys(selectedStocks).filter(k => selectedStocks[k]).length} 檔)</span>
-              )}
-            </button>
-            <button
-              className="btn"
-              style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)', border: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-              onClick={handleAddToWatchlist}
-              disabled={Object.keys(selectedStocks).filter(k => selectedStocks[k]).length === 0}
-            >
-              <span>➕ 將所選加入追蹤清單 ({Object.keys(selectedStocks).filter(k => selectedStocks[k]).length} 檔)</span>
-            </button>
-            {batchAnalyzing && (
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                正在呼叫 AI 進行深度分析，請稍候（預計每檔需時 5~10 秒）...
-              </span>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'screener' && sortedData && sortedData.length > 0 && (
-          <div style={{ overflowX: 'auto', marginTop: '0.5rem' }}>
-            {activeTab === 'screener' ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th style={{ width: '38px', textAlign: 'center' }}>
-                      <input
-                        type="checkbox"
-                        checked={sortedData.length > 0 && sortedData.every(row => selectedStocks[row.stock_id])}
-                        onChange={toggleSelectAll}
-                        title="全選 / 取消全選"
-                      />
-                    </th>
-                    <th
-                      onClick={() => handleSort('stock_id')}
-                      className="sortable-th"
-                      title="點擊依股票代號排序"
-                      style={{ whiteSpace: 'nowrap', minWidth: '120px' }}
-                    >
-                      股票標的
-                      <span className="sort-arrow">
-                        {sortConfig.key === 'stock_id' ? (sortConfig.dir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}
-                      </span>
-                    </th>
-                    <th style={{ width: '130px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                      快捷
-                    </th>
-                    {Object.keys(sortedData[0])
-                      .filter(k => !EXCLUDED_SCREENER_KEYS.has(k))
-                      .map(key => {
-                        const isActive = sortConfig.key === key;
-                        const label = SCREENER_COLUMN_LABELS[key] || key;
-                        return (
-                          <th
-                            key={key}
-                            onClick={() => handleSort(key)}
-                            className="sortable-th"
-                            title={`點擊依「${label}」排序`}
-                            style={{ whiteSpace: 'nowrap' }}
-                          >
-                            {label}
-                            <span className="sort-arrow">
-                              {isActive ? (sortConfig.dir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}
-                            </span>
-                          </th>
-                        );
-                      })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedData.map((row, idx) => {
-                    const metricKeys = Object.keys(row).filter(k => !EXCLUDED_SCREENER_KEYS.has(k));
-                    return (
-                      <tr key={row.stock_id || idx}>
-                        <td style={{ textAlign: 'center' }}>
-                          <input
-                            type="checkbox"
-                            checked={!!selectedStocks[row.stock_id]}
-                            onChange={() => toggleSelectStock(row.stock_id)}
-                          />
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <span style={{ fontWeight: 'bold', color: '#60A5FA', marginRight: '0.45rem', fontSize: '0.92rem' }}>
-                            {row.stock_id}
-                          </span>
-                          <span style={{ fontWeight: '500', color: 'var(--text-main)', fontSize: '0.92rem' }}>
-                            {row.stock_name}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                            {row.stock_id ? (
-                              <>
-                                <a
-                                  href={`https://tw.stock.yahoo.com/quote/${row.stock_id}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  title="查詢 Yahoo 即時報價與技術走勢"
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '6px',
-                                    background: 'rgba(59, 130, 246, 0.18)',
-                                    border: '1px solid rgba(59, 130, 246, 0.45)',
-                                    color: '#93C5FD',
-                                    textDecoration: 'none',
-                                    fontSize: '0.85rem'
-                                  }}
-                                >
-                                  🔍
-                                </a>
-                                <a
-                                  href={`https://finlab.finance/stocks/${row.stock_id}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  title={`前往 FinLab 量化分析 (${row.stock_id})`}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '6px',
-                                    background: 'rgba(245, 158, 11, 0.18)',
-                                    border: '1px solid rgba(245, 158, 11, 0.45)',
-                                    color: '#FCD34D',
-                                    textDecoration: 'none',
-                                    fontSize: '0.85rem'
-                                  }}
-                                >
-                                  📊
-                                </a>
-                                <button
-                                  onClick={() => copyAiPrompt(row.stock_id)}
-                                  title="複製個股專用 AI 提示詞"
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '6px',
-                                    background: 'rgba(148, 163, 184, 0.15)',
-                                    border: '1px solid rgba(148, 163, 184, 0.35)',
-                                    color: '#E2E8F0',
-                                    cursor: 'pointer',
-                                    padding: 0,
-                                    fontSize: '0.85rem'
-                                  }}
-                                >
-                                  📋
-                                </button>
-                                <button
-                                  onClick={() => viewHistory(row.stock_id, row.stock_name)}
-                                  title={row.ai_analysis ? "閱讀 AI 深度健檢報告 (已生成)" : "檢視 / 產生 AI 智能健檢分析"}
-                                  style={{
-                                    position: 'relative',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '6px',
-                                    background: row.ai_analysis ? 'rgba(16, 185, 129, 0.25)' : 'rgba(139, 92, 246, 0.2)',
-                                    border: row.ai_analysis ? '1px solid rgba(16, 185, 129, 0.6)' : '1px solid rgba(139, 92, 246, 0.4)',
-                                    color: row.ai_analysis ? '#6EE7B7' : '#C4B5FD',
-                                    cursor: 'pointer',
-                                    padding: 0,
-                                    fontSize: '0.85rem'
-                                  }}
-                                >
-                                  🤖
-                                  {row.ai_analysis && (
-                                    <span style={{
-                                      position: 'absolute',
-                                      top: '-2px',
-                                      right: '-2px',
-                                      width: '7px',
-                                      height: '7px',
-                                      borderRadius: '50%',
-                                      background: '#10B981',
-                                      boxShadow: '0 0 4px #10B981'
-                                    }}></span>
-                                  )}
-                                </button>
-                              </>
-                            ) : '-'}
-                          </div>
-                        </td>
-                        {metricKeys.map(key => (
-                          <td key={key} style={{ whiteSpace: 'nowrap' }}>
-                            {formatScreenerCellValue(key, row[key])}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    {Object.keys(sortedData[0]).map(key => {
-                      const isActive = sortConfig.key === key;
-                      return (
-                        <th
-                          key={key}
-                          onClick={() => handleSort(key)}
-                          className="sortable-th"
-                          title={`點擊依「${key}」排序`}
-                        >
-                          {key}
-                          <span className="sort-arrow">
-                            {isActive ? (sortConfig.dir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}
-                          </span>
-                        </th>
-                      );
-                    })}
-                    <th>動作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedData.map((row, idx) => (
-                    <tr key={idx}>
-                      {Object.values(row).map((val, i) => (
-                        <td key={i}>{val !== null ? val.toString() : '-'}</td>
-                      ))}
-                      <td style={{ display: 'flex', gap: '0.5rem', whiteSpace: 'nowrap' }}>
-                        {row.stock_id ? (
-                          <>
-                            <a
-                              href={`https://tw.stock.yahoo.com/quote/${row.stock_id}`}
-                              target="_blank" rel="noreferrer"
-                              style={{ color: '#60A5FA', textDecoration: 'none' }}
-                            >🔍 Yahoo</a>
-                            <a
-                              href={`https://finlab.finance/stocks/${row.stock_id}`}
-                              target="_blank" rel="noreferrer"
-                              style={{ color: '#FCD34D', textDecoration: 'none' }}
-                            >📊 FinLab</a>
-                            <button
-                              onClick={() => copyAiPrompt(row.stock_id)}
-                              style={{ background: 'none', border: '1px solid var(--border-color)', color: 'var(--text-muted)', borderRadius: '4px', cursor: 'pointer', padding: '2px 6px', fontSize: '0.8rem' }}
-                            >📋 複製AI指令</button>
-                          </>
-                        ) : (
-                          <span style={{ color: 'var(--text-muted)' }}>-</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'screener' && data && data.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-            沒有找到符合條件的資料。
           </div>
         )}
       </div>

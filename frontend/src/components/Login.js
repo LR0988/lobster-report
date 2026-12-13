@@ -37,8 +37,8 @@ const Login = () => {
       <div className="login-card">
         <div className="login-header">
           <div className="lobster-icon">🦐</div>
-          <h2>蝦報 / 蝦爆 系統登入</h2>
-          <p className="login-subtitle">請輸入您的帳號密碼以存取蝦報後台與管理功能</p>
+          <h2>蝦報量化指揮中心登入</h2>
+          <p className="login-subtitle">Lobster Quant — 實戰量化策略決策與護盾監控終端</p>
         </div>
 
         {error && <div className="login-alert error">{error}</div>}
@@ -90,7 +90,7 @@ const Login = () => {
         </form>
 
         <div className="login-footer">
-          <small>Lobster Report (蝦報) 綜合資訊分析系統 • Supabase Postgres 整合</small>
+          <small>蝦報量化 Lobster Quant • 雲地混合運算終端</small>
         </div>
       </div>
     </div>

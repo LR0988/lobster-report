@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import defaultAsymData from '../data/defaultTwAsymmetricAlphaData.json';
 import defaultCbBacktestData from '../data/cb_backtest_data.json';
 import { apiGetTwAsymmetricAlphaDashboard, getCurrentUser } from '../api';
 import { StockChartButton } from './StockChart';
+import ActionSummaryBanner from './quant/ActionSummaryBanner';
+import CollapsibleResearchDrawer from './quant/CollapsibleResearchDrawer';
 
 const STORAGE_KEY_CB_ACTIVE = 'tw_cb_titan_active_holdings_v2';
 const STORAGE_KEY_CB_HISTORY = 'tw_cb_titan_trade_history_v2';
@@ -16,8 +18,9 @@ export default function TwAsymmetricAlphaDashboard() {
   const [data, setData] = useState(defaultAsymData);
   const [loading, setLoading] = useState(false);
 
-  // 主子分頁: 'radar' (今日落難天使好球帶雷達) | 'tracker' (我的進行中持倉) | 'history' (實戰進出歷史) | 'doe_backtest' (歷史四大神作巡禮與27年實證)
+  // 主子分頁: 'radar' | 'tracker' | 'history'
   const [activeSubTab, setActiveSubTab] = useState('radar');
+  const mainTabsRef = useRef(null);
   const [radarFilter, setRadarFilter] = useState('in_zone'); // 'in_zone' | 'near_zone' | 'watching' | 'all'
   const [followMode, setFollowMode] = useState('CBAS'); // 'CBAS' (上限300萬) | 'CB現貨' (上限5000萬)
   const [followBudgetLevel, setFollowBudgetLevel] = useState('900k'); // '300k' | '900k' | '3000k' | '15000k'
@@ -604,41 +607,90 @@ export default function TwAsymmetricAlphaDashboard() {
       )}
 
       {/* ============================================================== */}
-      {/* 頂部主標題、AI後期28天極速換倉策略橫幅 ＆ 5大實戰真實KPI */}
+      {/* Layer 1 — Conclusion-First 5-Second Executive Banner */}
+      {/* ============================================================== */}
+      {(() => {
+        const boomList = Array.isArray(data?.cbas_boom_picks) ? data.cbas_boom_picks : [];
+        const hasStrikeZone = inZoneList.length > 0;
+        const heroRaw = hasStrikeZone
+          ? inZoneList.slice(0, 6)
+          : boomList.slice(0, 6);
+        const heroPicks = heroRaw.map((c) => {
+          const code = c.cb_code || c.stock_id;
+          const nm = c.cb_name || c.stock_name || '';
+          const px = c.cb_price ?? c.close;
+          return {
+            ticker: String(code || ''),
+            name: `${nm}${c.industry ? ` (${c.industry})` : ''}`,
+            weightPct: Number(c.cbas_quote ?? c.cb_price ?? 0),
+            weightUnit: '元',
+            weightLabel: c.cbas_quote ? 'CBAS權利金' : 'CB參考價',
+            currentPrice: px,
+            retPct: c.est_cbas_roi_30pct ?? c.rev_yoy_pct,
+            badge: hasStrikeZone ? '🎯 好球帶' : (c.signal_tag || '🔥 鎖碼追蹤').slice(0, 10),
+            badgeTone: hasStrikeZone ? 'emerald' : 'cyan',
+          };
+        });
+        return (
+          <ActionSummaryBanner
+            title="台股可轉債不對稱狙擊艙"
+            statusBadge={
+              hasStrikeZone
+                ? `🎯 好球帶觸發 ${inZoneList.length} 檔 · 可立即撈底`
+                : `🔥 追蹤雷達 ${boomList.length} 檔（待回落 ≤104 好球帶）`
+            }
+            statusTone={hasStrikeZone ? 'emerald' : 'cyan'}
+            kpis={[
+              { label: '最新行情日', value: data?.latest_data_date || '-' },
+              { label: '進行中持倉槽位', value: `${activeHoldings.length} / 3` },
+              { label: '實戰累計淨利', value: `NT$ ${Math.round(userPerf.total_pnl_twd || 0).toLocaleString()}` },
+              { label: '27Y CBAS 回測年化', value: `+${cbBacktestSummary?.cbas_cagr || 134.8}%` },
+            ]}
+            mode="radar"
+            shieldTitle={
+              hasStrikeZone
+                ? `🎯 落難天使好球帶已觸發 (${inZoneList.length} 檔 CB ≤ 104 / CBAS ≤ 3 元)`
+                : `📡 雷達鎖定 ${boomList.length} 檔大戶鎖碼明星 CB（好球帶目前 ${inZoneList.length} 檔）`
+            }
+            shieldSummary={
+              hasStrikeZone
+                ? '已篩出落入甜蜜區之大戶鎖碼可轉債（CB 5,000 萬 / CBAS 300 萬上限，單筆最多 3 槽位），可於下方執行買進記帳。'
+                : `目前大戶鎖碼明星標的共 ${boomList.length} 檔處於追蹤區，嚴選好球帶（CB ≤ 104 元）共 ${inZoneList.length} 檔、逼近警戒區 ${nearZoneList.length} 檔。`
+            }
+            exposurePct={Math.round((activeHoldings.length / 3) * 100)}
+            diagnostics={[
+              { label: '好球帶觸發', value: `${inZoneList.length} 檔`, tone: inZoneList.length > 0 ? 'emerald' : 'slate' },
+              { label: '逼近警戒區', value: `${nearZoneList.length} 檔`, tone: nearZoneList.length > 0 ? 'amber' : 'slate' },
+              { label: '進行中 / 已平倉', value: `${activeHoldings.length}/3 槽 · ${userPerf.total_closed} 筆`, tone: 'cyan' },
+            ]}
+            nextRebalText="每日收盤掃描 · 滿 28 天 (4 週) 評估換倉"
+            picksTitle={hasStrikeZone ? `好球帶可敲進標的 (${heroPicks.length} 檔)` : `CB 雷達高鎖碼精選 (${heroPicks.length} 檔)`}
+            picks={heroPicks}
+            onJumpToExecution={() => {
+              setActiveSubTab('tracker');
+              setTimeout(() => mainTabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+            }}
+          />
+        );
+      })()}
+
+      {/* ============================================================== */}
+      {/* 精簡實戰操作列與實盤績效摘要 (長篇策略法則已收納至 Layer 3) */}
       {/* ============================================================== */}
       <div className="glass-card" style={{
-        padding: '1.1rem 1.4rem',
+        padding: '0.9rem 1.2rem',
         marginBottom: '1rem',
-        background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 27, 75, 0.90))',
-        border: '1px solid rgba(245, 158, 11, 0.4)',
-        borderLeft: '5px solid #F59E0B'
+        background: 'rgba(15, 23, 42, 0.88)',
+        border: '1px solid rgba(245, 158, 11, 0.3)',
+        borderLeft: '4px solid #F59E0B'
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.8rem', marginBottom: '0.65rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, color: '#FBBF24', fontSize: '1.24rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              🎯 台股可轉債（CB / CBAS）落難天使好球帶狙擊艙 【上限：CB 5,000萬 / CBAS 300萬】
-            </h3>
-            <span style={{
-              fontSize: '0.76rem',
-              background: 'rgba(56, 189, 248, 0.18)',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              color: '#38BDF8',
-              padding: '0.2rem 0.65rem',
-              borderRadius: '5px',
-              fontWeight: 'bold'
-            }}>
-              📡 最新行情日：<strong style={{ color: '#FCD34D' }}>{data?.latest_data_date || '2026-10-25'}</strong>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.65rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.76rem', color: '#38BDF8', fontWeight: 'bold' }}>
+              📡 行情日：<strong style={{ color: '#FCD34D' }}>{data?.latest_data_date || '2026-10-25'}</strong>
             </span>
-            <span style={{
-              fontSize: '0.75rem',
-              background: 'rgba(16, 185, 129, 0.2)',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
-              color: '#6EE7B7',
-              padding: '0.2rem 0.6rem',
-              borderRadius: '4px',
-              fontWeight: 'bold'
-            }}>
-              🎯 落難天使三大篩選漏斗 × 崩跌好球帶(CB ≤ 104 / CBAS ≤ 3元) × 不對稱暴擊
+            <span style={{ fontSize: '0.74rem', color: '#6EE7B7', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.32)', padding: '0.18rem 0.55rem', borderRadius: '4px' }}>
+              上限：CB 5,000萬 / CBAS 300萬 · 好球帶 CB ≤ 104 / CBAS ≤ 3元
             </span>
           </div>
 
@@ -658,30 +710,6 @@ export default function TwAsymmetricAlphaDashboard() {
           >
             {loading ? '🔄 掃描中...' : '🎯 重新掃描落難天使雷達'}
           </button>
-        </div>
-
-        {/* 落難天使核心策略法則橫條 */}
-        <div style={{
-          background: 'rgba(245, 158, 11, 0.08)',
-          border: '1px solid rgba(245, 158, 11, 0.28)',
-          borderRadius: '8px',
-          padding: '0.7rem 1rem',
-          marginBottom: '0.75rem',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '0.8rem',
-          fontSize: '0.79rem',
-          color: '#CBD5E1',
-          lineHeight: '1.5'
-        }}>
-          <div>
-            <span style={{ color: '#FBBF24', fontWeight: 'bold' }}>🔬 落難天使三大漏斗篩選法則：</span>
-            ① <strong>發行規模 ≥ 5億 ＋ 存續期間 ≥ 1.5年</strong>（券商造市與 CBAS 拆解額度充裕，有足夠時間翻倍）＋ ② <strong>大戶鎖碼 ≥ 50% ＋ 曾創高價 ≥ 125元</strong>（熱門主流賽道、具備飆股基因）＋ ③ <strong>崩跌好球帶觸發</strong>：平常只看不買，專等大盤暴跌恐慌時，CB 砸回 <strong>≤ 104元</strong>，CBAS 權利金打回 <strong>≤ 3.0元銅板價</strong>！
-          </div>
-          <div>
-            <span style={{ color: '#34D399', fontWeight: 'bold' }}>⚡ 崩跌收割・30~100倍不對稱暴擊：</span>
-            大戶鎖碼後進場只會追高，<strong>唯有大盤無差別崩跌，明星 CB 才會被迫掉入好球帶</strong>！實證歷史神作：<strong>2020 奇鋐五/長榮四、2022 華城三/雙鴻四</strong>均在崩跌時跌入 100~104 元，以 1~3 元 CBAS 銅板價重倉撈底，大盤落底復甦後狂噴 <strong>30x~200x</strong> 史詩級獲利！
-          </div>
         </div>
 
         {/* 實戰真實 KPI 橫條 (由真實歷史進出驅動，無快照) */}
@@ -879,9 +907,9 @@ export default function TwAsymmetricAlphaDashboard() {
       </div>
 
       {/* ============================================================== */}
-      {/* 4 大核心子分頁切換導航 (比照超賣快打直覺跟單架構) */}
+      {/* 🧭 主功能切換分頁 (Layer 2 執行與追蹤) */}
       {/* ============================================================== */}
-      <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.6rem', flexWrap: 'wrap' }}>
+      <div ref={mainTabsRef} style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.6rem', flexWrap: 'wrap' }}>
         {[
           {
             id: 'radar',
@@ -900,12 +928,6 @@ export default function TwAsymmetricAlphaDashboard() {
             label: `📜 實戰進出歷史紀錄簿 (${tradeHistory.length} 筆已結算·累計獲利)`,
             color: '#10B981',
             bg: 'rgba(16, 185, 129, 0.22)'
-          },
-          {
-            id: 'doe_backtest',
-            label: `📊 歷史四大神作巡禮與 27 年實證 (${allCbTrades.length} 筆)`,
-            color: '#A855F7',
-            bg: 'rgba(168, 85, 247, 0.22)'
           }
         ].map(tab => (
           <button
@@ -1890,10 +1912,38 @@ export default function TwAsymmetricAlphaDashboard() {
       )}
 
       {/* ============================================================== */}
-      {/* 視圖 4：📊 2000～2026 (27年) 泰坦17因子 × 按週 DOE 實證與歷年明細 */}
+      {/* Layer 3 — 落難天使選股法則與 27 年 DOE 歷史實證（預設收合） */}
       {/* ============================================================== */}
-      {activeSubTab === 'doe_backtest' && (
-        <div className="glass-card" style={{ padding: '1.2rem', borderTop: '3px solid #A855F7' }}>
+      <div style={{ marginTop: '1.25rem' }}>
+        <CollapsibleResearchDrawer
+          title="深度研究、落難天使漏斗法則與 27 年 DOE 歷史回測"
+          subtitle="包含三大篩選漏斗原理、2000–2026 逐年獲利、按週 DOE 換倉實驗表與完整成交明細"
+          badges={[`+${cbBacktestSummary?.cbas_cagr || 134.8}% CBAS`, `${allCbTrades.length} 筆回測明細`, '27 年 DOE 實證']}
+          defaultOpen={false}
+        >
+          <div style={{
+            background: 'rgba(245, 158, 11, 0.08)',
+            border: '1px solid rgba(245, 158, 11, 0.28)',
+            borderRadius: '8px',
+            padding: '0.85rem 1.05rem',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: '0.8rem',
+            fontSize: '0.79rem',
+            color: '#CBD5E1',
+            lineHeight: '1.55'
+          }}>
+            <div>
+              <span style={{ color: '#FBBF24', fontWeight: 'bold' }}>🔬 落難天使三大漏斗篩選法則：</span>
+              ① <strong>發行規模 ≥ 5億 ＋ 存續期間 ≥ 1.5年</strong>（券商造市與 CBAS 拆解額度充裕，有足夠時間翻倍）＋ ② <strong>大戶鎖碼 ≥ 50% ＋ 曾創高價 ≥ 125元</strong>（熱門主流賽道、具備飆股基因）＋ ③ <strong>崩跌好球帶觸發</strong>：平常只看不買，專等大盤暴跌恐慌時，CB 砸回 <strong>≤ 104元</strong>，CBAS 權利金打回 <strong>≤ 3.0元銅板價</strong>！
+            </div>
+            <div>
+              <span style={{ color: '#34D399', fontWeight: 'bold' }}>⚡ 崩跌收割・30~100倍不對稱暴擊：</span>
+              大戶鎖碼後進場只會追高，<strong>唯有大盤無差別崩跌，明星 CB 才會被迫掉入好球帶</strong>！實證歷史神作：<strong>2020 奇鋐五/長榮四、2022 華城三/雙鴻四</strong>均在崩跌時跌入 100~104 元，以 1~3 元 CBAS 銅板價重倉撈底，大盤落底復甦後狂噴 <strong>30x~200x</strong> 史詩級獲利！
+            </div>
+          </div>
+
+          <div className="glass-card" style={{ padding: '1.2rem', borderTop: '3px solid #A855F7' }}>
           {/* 次分頁切換按鈕 */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.8rem', marginBottom: '1.1rem', paddingBottom: '0.8rem', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -2203,7 +2253,8 @@ export default function TwAsymmetricAlphaDashboard() {
             </div>
           )}
         </div>
-      )}
+        </CollapsibleResearchDrawer>
+      </div>
 
       {/* ============================================================== */}
       {/* 📜 手動補登可轉債進出歷史紀錄 Modal */}
