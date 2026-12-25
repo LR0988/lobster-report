@@ -2,11 +2,14 @@
 """
 export_g11_pit_detailed_history.py
 ================================================================================
-【G12-PIT Sovereign R26-GOLD 歷年績效與逐筆詳細進出全景資料庫生成器】
+【G12-PIT Sovereign R28-CASH0 (Pure-Alpha) 歷年績效與逐筆詳細進出全景資料庫生成器】
 ================================================================================
 功能：
-1. 完整實裝 G12-PIT Sovereign R26-GOLD 官方生產模型所有參數與權威指標
-   (8/8 全閘門脫護盾裸測認證 5 大族群微結構正交支柱 × Strict Pruned GOLD_6 6 大純金因子 + R14 四大正交防護 + R13[P1/P2/P4] + 182檔下市美股產業對齊)：
+1. 完整實裝 G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版) 官方生產模型所有參數與權威指標
+   (9/9 全閘門酷刑審計認證 R28 三核升級 × 5 大族群微結構正交支柱 × 嚴選正交因子 + R14 正交防護 + R13[P1/P2/P4] + 182檔下市美股產業對齊)：
+   - [R28 Upgrade #1: M0_FIX_PFTD_SHOCK] (0 DOF) 修復月內 R13 P2 shock_ok 覆蓋調倉日 R14 P4 (PF-TD) 降倉防線的狀態漏傳
+   - [R28 Upgrade #2: P0_PRUNE_CHURN_L05] (-1 DOF) 移除負貢獻舊濾網 L05 churn_exhaustion
+   - [R28 Upgrade #3: R28_P1_VF_SCORE85] (K_cond=2) vf_z60 >= 0.35 & io20 <= 0.015 下沉至主排序 score ×0.85 (保護 Slot #0；sec_arr 維持 ×0.90)
    - [R26 Pillar #1: F1d_A2ALL_PMGN_PEN] A2 醫療防禦族群 PIT 營益率擴張 >= +1.5% 峰值回歸懲罰 (score ×0.80)
    - [R26 Pillar #2: F2c_FINCC_P52_VETO] 金融/週期消費 52W 高點接近度 >= 0.980 突破力竭否決 (elig = False)
    - [R26 Pillar #3: R25_P1_A2NPT_RM20_PEN] 非藥非電信防禦避風港 20D 急漲 >= +8% 均值回歸懲罰 (score ×0.80)
@@ -1146,6 +1149,10 @@ def main():
     _t_r26_p1 = (vol_surge_arr >= 1.28) & (io20_arr <= 0.015)
     sec_arr = np.where(_t_r26_p1, sec_arr * 0.82, sec_arr).astype(np.float32)
 
+    # 6. R28_P1_VF_SCORE85 (R28-Pure-Alpha): vf_z60 >= 0.35 & io20 <= 0.015 -> score * 0.85 (protects Slot #0; sec_arr retains 0.90)
+    _t_r28_vf = (vf_z60 >= 0.35) & (io20_arr <= 0.015)
+    score_arr = np.where(_t_r28_vf, score_arr * 0.85, score_arr).astype(np.float32)
+
     def get_stock_name(tk):
         base = tk.split(".")[0]
         if base in gss.GLOBAL_STOCK_NAME_MAP:
@@ -1205,7 +1212,6 @@ def main():
             & (sp_row > m6_row)
             & (sp_row > m2_row)
             & (sc_row > min_score_thr)
-            & (~ch_row)
         )
         valid_indices = np.where(valid_mask)[0]
         if len(valid_indices) > 0:
@@ -1406,6 +1412,7 @@ def main():
         last_rebal_br = 1.0
         last_rebal_exp = 1.0
         last_rebal_c20 = False
+        last_rebal_td = False
 
         for current_dt in all_sim_dates:
             cur_pos = dt_to_pos[current_dt]
@@ -1462,6 +1469,7 @@ def main():
                 last_rebal_br = br
                 last_rebal_exp = exposure
                 last_rebal_c20 = c20_now
+                last_rebal_td = td_triggered
                 ticker_rank = {int(c_i): rk + 1 for rk, c_i in enumerate(sorted_indices)}
 
                 if exposure <= 0 or len(sorted_indices) == 0:
@@ -1928,6 +1936,9 @@ def main():
                 # 🌟 市場狀態轉換閘門 (Cooper 2004 JF) + [R13 P2] 恐慌修復盤中進場閘門 (Post-Shock Exposure Recovery Gate)
                 sorted_indices = daily_sorted[t_pos]
                 exposure = float(daily_exp[t_pos])
+                # [R28 M0_FIX_PFTD_SHOCK] 月內重檢 PF-TD 高檔未破月線頂背離護盾
+                if (0.40 < exposure <= 0.65) and (float(qqq_p_arr[t_pos]) >= float(qqq_m20_arr[t_pos])):
+                    exposure = 0.0 if float(daily_top5_io20[t_pos]) <= -0.10 else 0.16
                 sc_row = score_arr[t_pos]
                 if exposure > 0 and len(sorted_indices) > 0:
                     cur_stk_val = sum(holdings[c_i]["shares"] * float(px_open_arr[in_pos, c_i]) for c_i in holdings if not np.isnan(px_open_arr[in_pos, c_i]))
@@ -1941,6 +1952,7 @@ def main():
                     )
                     shock_ok = (
                         (not last_rebal_c20)
+                        and (not last_rebal_td)
                         and (last_rebal_exp <= 0.60)
                         and (exposure >= 0.85)
                         and ((exposure - cur_exp_ratio) >= 0.25)
@@ -2618,7 +2630,7 @@ def main():
 
     out_path = "frontend/src/data/g11_pit_yearly_history.json"
     output_data = {
-        "strategy_version": "G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜8/8 全閘門脫護盾認證 5 大族群微結構正交支柱[R26_P1×0.82 + R25_P1×0.80 + R25_P2×1.06 + F1d×0.80 + F2c否決] × Strict Pruned 5大精選正交因子[R21_VF_DN/R20_NMT_DN/R17_EA_ME_B/TW雙否決] + R14[PF-TD/CIE-1/SEC-VOL1] + R13[P1/P2/P4] · 2005-2026)",
+        "strategy_version": "G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜9/9 全閘門認證 R28 三核升級[VF_DN主排×0.85 + PF-TD月內狀態鎖 + 拔除L05爆量滯漲包袱] × 5 大族群微結構正交支柱[R26_P1×0.82 + R25_P1×0.80 + R25_P2×1.06 + F1d×0.80 + F2c否決] × 嚴選正交因子 + R14[PF-TD/CIE-1/SEC-VOL1] · 2005-2026)",
         "universe_total_count": int(len(us_tickers) + tw_zero["adj_close"].shape[1]),
         "universe_desc": f"{len(us_tickers) + tw_zero['adj_close'].shape[1]:,} 檔真實無生存者偏誤池 ({len(us_tickers)} 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + {tw_zero['adj_close'].shape[1]} 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池)",
         "cagr": round(_cagr * 100.0, 2),

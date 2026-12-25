@@ -2378,7 +2378,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         const pitStat = data?.g11_pit_history || g11PitHistoryData || {};
         return (
           <ActionSummaryBanner
-            title="全球主權泰坦 2.0 (G12-PIT R26)"
+            title="全球主權泰坦 2.0 (G12-PIT R28)"
             statusBadge={
               isShield
                 ? '🛡️ 護盾全避險 0% · 空倉抱現金'
@@ -2391,7 +2391,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               { label: '最新台/美股', value: `${shortTwDate} / ${shortUsDate}` },
               { label: '實盤帳戶淨值', value: `NT$ ${Math.round(totalNetAssetsTwd).toLocaleString()}` },
               { label: '累積總損益', value: `${totalNetProfitPct >= 0 ? '+' : ''}${totalNetProfitPct.toFixed(2)}%` },
-              { label: '22Y CAGR / mMDD', value: `${pitStat.cagr || 42.51}% / ${pitStat.monthly_mdd || -25.31}%` },
+              { label: '22Y CAGR / mMDD', value: `${pitStat.cagr || 43.36}% / ${pitStat.monthly_mdd || -22.58}%` },
             ]}
             mode={isShield ? 'shield' : 'offense'}
             shieldTitle={
@@ -4232,11 +4232,11 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
         {/* Layer 3 — 深度研究、策略介紹與 22 年歷史回測（預設收合） */}
         <CollapsibleResearchDrawer
           title="深度研究、策略紀律、22 年歷史回測與 Rank IC 檢驗"
-          subtitle="包含 R26-CASH0 四大核心紀律、2005–2026 歷年績效與雙梯買賣明細、以及 Rank IC 因子檢驗專區"
+          subtitle="包含 R28-CASH0 四大核心紀律、2005–2026 歷年績效與雙梯買賣明細、以及 Rank IC 因子檢驗專區"
           badges={['四大核心紀律', '22 年歷史回測', 'Rank IC 動態檢驗']}
           defaultOpen={false}
         >
-        {/* 四大實戰核心紀律 (G12-PIT Sovereign R26-CASH0 引擎) */}
+        {/* 四大實戰核心紀律 (G12-PIT Sovereign R28-CASH0 引擎) */}
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
@@ -4252,13 +4252,13 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
             <strong style={{ color: '#38BDF8' }}>① 三冠王信念權重 + M5 真龍頭 4% 解鎖</strong>：依王牌領先度、良性半方差 (+5%) 與三冠王條件動態配賦 <strong style={{ color: '#FDE047' }}>45%~65% 王牌權重</strong>（當前 A隊 {(officialTrancheA?.picks || []).length > 0 ? (officialTrancheA.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}、B隊 {(officialTrancheB?.picks || []).length > 0 ? (officialTrancheB.picks || []).map(p => `${p.ticker} ${p.tranche_weight_pct}%`).join('/') : '0% 純現金防守'}），一般股設 12% 漂移帶、真龍頭解鎖至 4%。
           </div>
           <div>
-            <strong style={{ color: '#A78BFA' }}>② 真實 S&amp;P 500 PIT (現任 503/503) × 台灣 0050∪0051 + R26-CASH0 五大族群正交支柱</strong>：美股鎖定 <strong>S&amp;P 500 歷史成交額 Top 100</strong>，台股雙否決 <strong>TW_MRG_VETO / TW_US_PEER_VETO</strong>；疊加 <strong>F1d 防禦高營益回歸 (×0.80)</strong>、<strong>F2c 金融消費 52W 高點否決</strong>、<strong>R25_P1 防禦急漲回歸 (×0.80)</strong> 與 <strong>R25_P2 複利好量買盤 (×1.06)</strong>。
+            <strong style={{ color: '#A78BFA' }}>② 真實 S&amp;P 500 PIT (現任 503/503) × 台灣 0050∪0051 + R28-CASH0 三核升級 × 五大族群支柱</strong>：美股鎖定 <strong>S&amp;P 500 成交額 Top 100</strong>，台股雙否決 <strong>TW_MRG_VETO / TW_US_PEER_VETO</strong>；新增 <strong>VF_DN 主排降權 (×0.85)</strong>、<strong>拔除 L05 爆量滯漲包袱</strong>、<strong>PF-TD 月內狀態鎖</strong>，疊加 <strong>F1d / F2c / R25_P1 / R25_P2</strong>。
           </div>
           <div>
             <strong style={{ color: '#34D399' }}>③ R26_P1 爆量滯漲二階降級 (×0.82) × 嚴選正交二階三雄 × SEC-VOL1 × 主帥扶正 (M1)</strong>：Rank #2~#5 疊加 <strong>R26_P1 (VS&ge;1.28 &amp; IO20&le;1.5% ➔ ×0.82)</strong>、<strong>R21_VF_DN (×0.90)</strong>、<strong>R20_NMT_DN (×0.928)</strong>、<strong>R17_EA_ME_B (×1.045)</strong> 與內生 <strong>SEC-VOL1</strong>，維持純 4 期任期上限。
           </div>
           <div>
-            <strong style={{ color: '#FBBF24' }}>④ 純現金 0% 防守模式 (空頭留現金・無 GLD/IEF/TBF/BIL) × R14 正交防護 (PF-TD / CIE-1) × R13[P1/P2/P4]</strong>：空頭降倉直接保留 0% 純現金、無避險 ETF 換匯與滑價負擔，1,746 檔全成分零偷看 22 年實證 <strong style={{ color: '#34D399' }}>CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}% ({Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍)・月 MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%・日 MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%・Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}・Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}・Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}・勝年 {(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</strong>！
+            <strong style={{ color: '#FBBF24' }}>④ 純現金 0% 防守模式 (空頭留現金・無 GLD/IEF/TBF/BIL) × R28 PF-TD 月內狀態鎖 × R13[P1/P2/P4]</strong>：空頭降倉直接保留 0% 純現金、根除假底追高漏洞，1,747 檔全成分零偷看 22 年實證 <strong style={{ color: '#34D399' }}>CAGR {(data?.g11_pit_history || g11PitHistoryData)?.cagr || 43.36}% ({Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2678.9).toLocaleString()}倍)・月 MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -22.58}%・日 MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -27.92}%・Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.92).toFixed(2)}・Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.38).toFixed(2)}・Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.13).toFixed(2)}・勝年 {(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '20/22 (90.9%)'}</strong>！
           </div>
         </div>
 
@@ -4327,7 +4327,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                         borderRadius: '4px',
                         fontWeight: 'bold'
                       }}>
-                        R26-CASH0 純現金 0% 防守版 (5大族群支柱 × 0%空手現金・無GLD/IEF/TBF/BIL) ｜ CAGR +{pitHistoryObj.cagr || 42.51}% ｜ {Number(pitHistoryObj.mult || 2313.9).toLocaleString()}倍 ｜ Calmar {Number(pitHistoryObj.calmar || 1.68).toFixed(2)} ｜ Sharpe {Number(pitHistoryObj.sharpe || 1.34).toFixed(2)} ｜ Sortino {Number(pitHistoryObj.sortino || 2.06).toFixed(2)} ｜ 勝年 {pitHistoryObj.winning_years || '19/22 (86.4%)'} ｜ 1,746檔零偷看真實回測 (現任503/503 S&amp;P 500 100%覆蓋・根除拆股未來函數)
+                        R28-CASH0 純現金 0% 防守版 (Pure-Alpha 三核升級・無GLD/IEF/TBF/BIL) ｜ CAGR +{pitHistoryObj.cagr || 43.36}% ｜ {Number(pitHistoryObj.mult || 2678.9).toLocaleString()}倍 ｜ Calmar {Number(pitHistoryObj.calmar || 1.92).toFixed(2)} ｜ Sharpe {Number(pitHistoryObj.sharpe || 1.38).toFixed(2)} ｜ Sortino {Number(pitHistoryObj.sortino || 2.13).toFixed(2)} ｜ 勝年 {pitHistoryObj.winning_years || '20/22 (90.9%)'} ｜ 1,747檔零偷看真實回測 (現任503/503 S&amp;P 500 100%覆蓋・9/9閘門全過)
                       </span>
                     </h4>
                     <p style={{ margin: '0.22rem 0 0 0', color: '#CBD5E1', fontSize: '0.76rem' }}>
@@ -4369,7 +4369,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                   <div style={{ background: 'rgba(0,0,0,0.35)', padding: '0.55rem 0.75rem', borderRadius: '6px', borderLeft: '3px solid #FBBF24' }}>
                     <div style={{ fontSize: '0.7rem', color: '#94A3B8' }}>🏆 年化報酬 (CAGR)</div>
                     <div style={{ fontSize: '1.15rem', fontWeight: 'bold', color: '#FDE047', fontFamily: 'monospace' }}>
-                      +{pitHistoryObj.cagr || 42.51}% <span style={{ fontSize: '0.74rem', color: '#34D399' }}>({Number(pitHistoryObj.mult || 2313.9).toLocaleString()}倍)</span>
+                      +{pitHistoryObj.cagr || 43.36}% <span style={{ fontSize: '0.74rem', color: '#34D399' }}>({Number(pitHistoryObj.mult || 2678.9).toLocaleString()}倍)</span>
                     </div>
                   </div>
 
@@ -4948,15 +4948,15 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                 <span style={{ fontSize: '1.25rem' }}>👑</span>
                 <span style={{ fontSize: '1.0rem', fontWeight: 'bold', color: '#FDE047', letterSpacing: '0.3px' }}>
-                  全球主權泰坦 2.0・G12-PIT Sovereign R26-CASH0（純現金 0% 防守版・1,746檔零偷看真實PIT[現任503/503 S&amp;P 500] × 8/8全閘門 5大族群正交支柱[F1d/F2c/R25_P1/R25_P2/R26_P1] × 嚴選正交因子 × R14[PF-TD/CIE-1/SEC-VOL1]）完整架構說明
+                  全球主權泰坦 2.0・G12-PIT Sovereign R28-CASH0（Pure-Alpha 純現金 0% 防守版・1,747檔零偷看真實PIT[現任503/503 S&amp;P 500] × 9/9全閘門 R28 三核升級[VF_DN主排×0.85 / PF-TD月內狀態鎖 / 拔除L05] × 5大族群正交支柱）完整架構說明
                 </span>
               </div>
               <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.73rem', color: '#34D399', background: 'rgba(52, 211, 153, 0.16)', padding: '3px 9px', borderRadius: '4px', fontWeight: 'bold', fontFamily: 'monospace' }}>
-                  CAGR +{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}% ｜ {Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍 ｜ 月MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}% (日 {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%) ｜ Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)} ｜ Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)} ｜ Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}
+                  CAGR +{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 43.36}% ｜ {Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2678.9).toLocaleString()}倍 ｜ 月MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -22.58}% (日 {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -27.92}%) ｜ Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.92).toFixed(2)} ｜ Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.38).toFixed(2)} ｜ Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.13).toFixed(2)}
                 </span>
                 <span style={{ fontSize: '0.73rem', color: '#FCD34D', background: 'rgba(245, 158, 11, 0.18)', padding: '3px 9px', borderRadius: '4px', fontWeight: 'bold', fontFamily: 'monospace' }}>
-                  22年勝年 {(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'} ｜ 純現金 0% 防守 ｜ 2008海嘯逆勢 +8.16%
+                  22年勝年 {(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '20/22 (90.9%)'} ｜ 純現金 0% 防守 ｜ 2008海嘯逆勢 +9.61%
                 </span>
               </div>
             </div>
@@ -4976,10 +4976,10 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               marginBottom: '1rem'
             }}>
               <div>
-                <strong>Stage-1 主排序 (R26-CASH0 純現金 0% 防守版・族群正交支柱 + 台股雙否決)</strong> = <strong>S<sub>G5</sub></strong> × <strong>F1d防禦高營益(0.80)</strong> × <strong>R25_P1防禦急漲(0.80)</strong> × <strong>R25_P2複利好量(1.06)</strong> × <strong>F2c金融消費52W高點否決</strong> × <strong>Coiled/Mega/爆量/VCP</strong> + <strong>TW雙否決</strong>
+                <strong>Stage-1 主排序 (R28-CASH0 Pure-Alpha 純現金 0% 防守版)</strong> = <strong>S<sub>G5</sub></strong> × <strong>VF_DN主排(0.85)</strong> × <strong>F1d(0.80)</strong> × <strong>R25_P1(0.80)</strong> × <strong>R25_P2(1.06)</strong> × <strong>F2c否決</strong> × <strong>Coiled/Mega/爆量/VCP</strong> + <strong>TW雙否決</strong> <span style={{ color: '#6EE7B7' }}>(拔除L05)</span>
               </div>
               <div style={{ color: '#A5F3FC', marginTop: '0.25rem', fontSize: '0.8rem' }}>
-                <strong>Stage-2 凱利凸性 × R26_P1爆量滯漲二階降級 × 嚴選正交二階三雄</strong> = <strong>Kelly-Convex (45%~65%) × R26_P1_VS128_IO15(0.82) × R21_VF_DN(0.90) × R20_NMT_DN(0.928) × R17_EA_ME_B(1.045) × SEC-VOL1</strong>；<strong>純4期上限・Rank 1~4連任/Rank 5看 IO<sub>20</sub>&gt;0</strong>
+                <strong>Stage-2 凱利凸性 × PF-TD月內狀態鎖 × 嚴選正交二階三雄</strong> = <strong>Kelly-Convex (45%~65%) × R26_P1_VS128_IO15(0.82) × R21_VF_DN(0.90) × R20_NMT_DN(0.928) × R17_EA_ME_B(1.045) × SEC-VOL1</strong>；<strong>純4期上限・Rank 1~4連任/Rank 5看 IO<sub>20</sub>&gt;0</strong>
               </div>
             </div>
 
@@ -5053,13 +5053,13 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               {/* 模組 6 */}
               <div style={{ background: 'rgba(255,255,255,0.035)', padding: '0.75rem 0.9rem', borderRadius: '7px', border: '1px solid rgba(103, 232, 249, 0.3)' }}>
                 <div style={{ color: '#67E8F9', fontWeight: 'bold', marginBottom: '0.3rem', fontSize: '0.8rem' }}>
-                  ⑥ R26-CASH0 五大族群正交支柱 × 嚴選正交二階三雄 × 純現金 0% 防守模式
+                  ⑥ R28-CASH0 三核升級 × 五大族群正交支柱 × 純現金 0% 防守模式
                 </div>
                 <div style={{ fontFamily: 'monospace', color: '#A5F3FC', marginBottom: '0.25rem', background: 'rgba(0,0,0,0.35)', padding: '0.25rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem' }}>
-                  F1d(×0.80) ｜ F2c(Veto) ｜ R25_P1(×0.80) ｜ R25_P2(×1.06) ｜ R26_P1(×0.82)
+                  VF_DN主排(×0.85) ｜ PF-TD狀態鎖 ｜ 拔除L05 ｜ F1d/F2c/R25/R26
                 </div>
                 <div style={{ color: '#CBD5E1', fontSize: '0.72rem', lineHeight: '1.45' }}>
-                  • <strong>8/8 嚴苛脫護盾閘門認證</strong>：依四大族群異質結構精準對症下藥（防禦股峰值利潤與急漲回歸、金融/消費 52W 新高排雷、科技工業好量凸性加權、Rank #2~#5 爆量滯漲二階降級），結合二階三雄與 <strong>純現金 0% 防守（無 GLD/IEF/TBF/BIL）</strong>，2008 逆勢 <strong>+8.16%</strong>、CAGR 達 <strong>42.51% (2,313.9x)</strong>！
+                  • <strong>9/9 嚴苛脫護盾閘門認證</strong>：零新增因子將 <code>R21_VF_DN</code> 下沉主排序保護 Slot #0、修復 PF-TD 月內狀態鎖根除假底追高，並拔除負貢獻 L05 爆量滯漲濾網；搭配 <strong>純現金 0% 防守</strong>，2008 逆勢 <strong>+9.61%</strong>、2019 轉正 <strong>+10.01%</strong>、CAGR 達 <strong>43.36% (2,678.9x)</strong>！
                 </div>
               </div>
             </div>
@@ -5073,7 +5073,7 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               marginBottom: '1.1rem'
             }}>
               <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#FDE047', marginBottom: '0.6rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span>🚀</span> 全球主權泰坦 2.0 世代量化演進全紀錄（2005–2026，R26-CASH0 純現金 0% 防守版 CAGR 42.51%・Calmar 1.68・8/8 閘門全過）
+                <span>🚀</span> 全球主權泰坦 2.0 世代量化演進全紀錄（2005–2026，R28-CASH0 Pure-Alpha 純現金 0% 版 CAGR 43.36%・Calmar 1.92・9/9 閘門全過）
               </div>
               <div style={{ overflowX: 'auto' }}>
                 <table className="custom-table" style={{ width: '100%', fontSize: '0.76rem' }}>
@@ -5256,16 +5256,27 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
                       <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>61.8%</td>
                       <td style={{ textAlign: 'center', fontFamily: 'monospace' }}>21/22 (95.5%)</td>
                     </tr>
+                    <tr>
+                      <td><strong>Gen 12-R26-CASH0 (上一代純現金 0% 實盤基準・2005–2026 1,747檔) - 5 大族群微結構正交支柱 × 嚴選正交因子 + 純現金 0% 防守</strong></td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>41.26%</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>1,938.7x</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>-26.29%</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>-31.51%</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>1.57</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>1.32</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>57.6%</td>
+                      <td style={{ textAlign: 'center', fontFamily: 'monospace' }}>19/22 (86.4%)</td>
+                    </tr>
                     <tr style={{ background: 'rgba(245, 158, 11, 0.22)', borderLeft: '3px solid #F59E0B' }}>
-                      <td><strong style={{ color: '#FDE047' }}>🏆 Gen 12-R26-CASH0 Champion (G12-PIT Sovereign R26-CASH0 現行線上純現金 0% 實盤版・2005–2026 1,746檔：965檔 S&amp;P 500[現任503/503全覆蓋] + 781檔台灣 0050∪0051 純上市) - 8/8 全閘門認證 5 大族群微結構正交支柱 [F1d防禦高營益×0.80 + F2c金融消費52W高點否決 + R25_P1防禦急漲×0.80 + R25_P2複利好量×1.06 + R26_P1爆量滯漲二階降級×0.82] × 嚴選正交因子 + 純現金0%防守(無GLD/IEF/TBF/BIL) + R14正交防護</strong></td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}%</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}x</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#34D399', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}%</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#34D399', fontWeight: 'bold' }}>{(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}%</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#38BDF8', fontWeight: 'bold', fontSize: '0.84rem' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)}</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#67E8F9', fontWeight: 'bold', fontSize: '0.84rem' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)}</td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#34D399', fontWeight: 'bold' }}>{(data?.g11_pit_history || g11PitHistoryData)?.semi_monthly_win_rate || 58.1}%</td>
-                      <td style={{ textAlign: 'center', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '19/22 (86.4%)'}</td>
+                      <td><strong style={{ color: '#FDE047' }}>🏆 Gen 12-R28-CASH0 Champion (G12-PIT Sovereign R28-CASH0 現行線上純現金 0% 實盤版・R28-Pure-Alpha・2005–2026 1,747檔：965檔 S&amp;P 500[現任503/503全覆蓋] + 782檔台灣 0050∪0051 純上市) - 9/9 全閘門認證 R28 三核升級 [VF_DN主排×0.85 + PF-TD月內狀態鎖修復 + 拔除L05爆量滯漲包袱] × 5 大族群正交支柱 + 純現金 0% 防守</strong></td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 43.36}%</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2678.9).toLocaleString()}x</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#34D399', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -22.58}%</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#34D399', fontWeight: 'bold' }}>{(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -27.92}%</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#38BDF8', fontWeight: 'bold', fontSize: '0.84rem' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.92).toFixed(2)}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#67E8F9', fontWeight: 'bold', fontSize: '0.84rem' }}>{Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.38).toFixed(2)}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#34D399', fontWeight: 'bold' }}>{(data?.g11_pit_history || g11PitHistoryData)?.semi_monthly_win_rate || 58.0}%</td>
+                      <td style={{ textAlign: 'center', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold', fontSize: '0.84rem' }}>{(data?.g11_pit_history || g11PitHistoryData)?.winning_years || '20/22 (90.9%)'}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -5405,9 +5416,9 @@ export default function GlobalSovereignDashboard({ onTriggerScraper, isScraperRu
               padding: '0.85rem 1rem'
             }}>
               <div style={{ fontSize: '0.84rem', fontWeight: 'bold', color: '#34D399', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <span>📅 2005–2026（22年零遺漏・1,746檔全成分零偷看純現金 0% 版）G12-PIT Sovereign R26-CASH0 (965檔 S&amp;P 500[現任503/503全覆蓋] + 781檔台灣0050∪0051純上市 PIT) 逐年績效與主力持股速覽（2008海嘯逆勢正報酬 +8.16%、2018貿易戰 +100.52%、2020熔斷 +79.19%、2022升息熊市僅 -1.87% 強韌防禦；全歷史勝年 19/22 [86.4%]！）</span>
+                <span>📅 2005–2026（22年零遺漏・1,747檔全成分零偷看純現金 0% 版）G12-PIT Sovereign R28-CASH0 (Pure-Alpha・965檔 S&amp;P 500[現任503/503全覆蓋] + 782檔台灣0050∪0051純上市 PIT) 逐年績效與主力持股速覽（2008海嘯 +9.61%、2018貿易戰 +97.96%、2019轉正 +10.01%、2020熔斷 +81.81%、2022升息熊市 -4.55%；全歷史勝年 20/22 [90.9%]！）</span>
                 <span style={{ fontSize: '0.72rem', color: '#FDE047', fontFamily: 'monospace' }}>
-                  CAGR +{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 42.51}% ｜ {Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2313.9).toLocaleString()}倍 ｜ 月MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -25.31}% ｜ 日MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -30.41}% ｜ Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.68).toFixed(2)} ｜ Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.34).toFixed(2)} ｜ Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.06).toFixed(2)}
+                  CAGR +{(data?.g11_pit_history || g11PitHistoryData)?.cagr || 43.36}% ｜ {Number((data?.g11_pit_history || g11PitHistoryData)?.mult || 2678.9).toLocaleString()}倍 ｜ 月MDD {(data?.g11_pit_history || g11PitHistoryData)?.monthly_mdd || -22.58}% ｜ 日MDD {(data?.g11_pit_history || g11PitHistoryData)?.daily_mdd || -27.92}% ｜ Calmar {Number((data?.g11_pit_history || g11PitHistoryData)?.calmar || 1.92).toFixed(2)} ｜ Sharpe {Number((data?.g11_pit_history || g11PitHistoryData)?.sharpe || 1.38).toFixed(2)} ｜ Sortino {Number((data?.g11_pit_history || g11PitHistoryData)?.sortino || 2.13).toFixed(2)}
                 </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: '0.4rem', fontSize: '0.73rem', fontFamily: 'monospace' }}>

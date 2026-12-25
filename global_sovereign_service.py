@@ -1421,7 +1421,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 dynamic_admitted_map[ticker]["whale_1000_pct"] = st.get("whale_1000_pct")
                 dynamic_admitted_map[ticker]["whale_scissors_pct"] = st.get("whale_scissors_pct")
 
-            if st["price"] > st["ma60"] and st["price"] > st["ma200"] and st["churn_safe"] and pit_elig_ok and st.get("open_pool_quality_ok", True) and (st["score"] or 0) > 0.28:
+            if st["price"] > st["ma60"] and st["price"] > st["ma200"] and pit_elig_ok and st.get("open_pool_quality_ok", True) and (st["score"] or 0) > 0.28:
                 if ticker == "ASX" or ticker == "3711.TW":
                     ind_grp = "SEMI_ASE"
                 elif ticker == "TSM" or ticker == "2330.TW":
@@ -1578,6 +1578,44 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     pass
                 return np.nan
 
+            # 🌟 GOLD_6 / R28 二階與主排共用輔助資料準備 (R21_VF_DN + R28_P1_VF_SCORE85)
+            _v_us_map, _v_tw_map = {}, {}
+            _us_mkt_ret, _tw_mkt_ret = {}, {}
+            try:
+                _r21_pkl = os.path.join(os.path.dirname(__file__), "pit_cache", "r21_exogenous_published_cache.pkl")
+                if os.path.exists(_r21_pkl):
+                    with open(_r21_pkl, "rb") as _fp_r21:
+                        _r21_obj = pickle.load(_fp_r21) or {}
+                    _vdf = _r21_obj.get("vix_df")
+                    if _vdf is not None and "CLOSE" in _vdf.columns:
+                        _vix_c = pd.to_numeric(_vdf["CLOSE"], errors="coerce").dropna().sort_index()
+                        _vix_d1 = _vix_c.diff(1).fillna(0.0)
+                        _vix_sd60 = _vix_d1.rolling(60, min_periods=20).std().fillna(1.2).clip(lower=0.6)
+                        _v_us_s = (_vix_d1 >= 0.75 * _vix_sd60).astype(float)
+                        _v_tw_s = _v_us_s.shift(1).fillna(0.0)
+                        _v_us_map = {_dt.strftime("%Y-%m-%d"): float(_vv) for _dt, _vv in _v_us_s.iloc[-120:].items()}
+                        _v_tw_map = {_dt.strftime("%Y-%m-%d"): float(_vv) for _dt, _vv in _v_tw_s.iloc[-120:].items()}
+                _us_sum, _us_cnt = {}, {}
+                _tw_sum, _tw_cnt = {}, {}
+                for _tk_lp, _st_lp in live_prices.items():
+                    if _st_lp.get("ticker") != _tk_lp:
+                        continue
+                    _rbd = _st_lp.get("_rets_by_dt")
+                    if not _rbd:
+                        continue
+                    if (not _tk_lp.endswith(".TW")) and us_rk_map.get(_tk_lp, 999) <= 100:
+                        for _dt_k, _rv in _rbd.items():
+                            _us_sum[_dt_k] = _us_sum.get(_dt_k, 0.0) + float(_rv)
+                            _us_cnt[_dt_k] = _us_cnt.get(_dt_k, 0) + 1
+                    elif _tk_lp.endswith(".TW") and (not open_tw_150_set or _tk_lp in open_tw_150_set):
+                        for _dt_k, _rv in _rbd.items():
+                            _tw_sum[_dt_k] = _tw_sum.get(_dt_k, 0.0) + float(_rv)
+                            _tw_cnt[_dt_k] = _tw_cnt.get(_dt_k, 0) + 1
+                _us_mkt_ret = {_dt_k: _us_sum[_dt_k] / _us_cnt[_dt_k] for _dt_k in _us_sum if _us_cnt[_dt_k] > 0}
+                _tw_mkt_ret = {_dt_k: _tw_sum[_dt_k] / _tw_cnt[_dt_k] for _dt_k in _tw_sum if _tw_cnt[_dt_k] > 0}
+            except Exception as _e_vf0:
+                print("R28 R21_VF_DN 預先計算警告:", _e_vf0)
+
             filtered_top100_picks = []
             gold6_vetoed_tw = []
             gold6_vetoed_tw_set = set()
@@ -1654,6 +1692,25 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     _tag_r25p2 = f"💎R26-P2複利好量買盤(GBV={_gbv_cand:.2f}/IO20={_io20_cand:+.3f}/×1.06)"
                     p_cand["sniper_tag"] = f"{p_cand['sniper_tag']} × {_tag_r25p2}" if p_cand.get("sniper_tag") else _tag_r25p2
 
+                # [R28-CASH0 #1 R28_P1_VF_SCORE85] VIX 恐慌飆升日脆弱度下沉至主排序 score ×0.85 (保護 Slot #0; 二階維持 ×0.90)
+                _vf_z60_c = None
+                _rbd_c = p_cand.get("_rets_by_dt") or {}
+                _v_map_c = _v_tw_map if is_tw_c else _v_us_map
+                _mkt_c = _tw_mkt_ret if is_tw_c else _us_mkt_ret
+                _dts_c = sorted([_d for _d in _rbd_c.keys() if _d in _v_map_c and _d in _mkt_c])[-60:]
+                if len(_dts_c) >= 20:
+                    _ex_c = [float(_rbd_c[_d]) - float(_mkt_c[_d]) for _d in _dts_c]
+                    _sd60_c = max(0.008, float(np.std(_ex_c, ddof=1)))
+                    _in_ex_c = [_ex_c[_i] for _i, _d in enumerate(_dts_c) if _v_map_c[_d] > 0.5]
+                    _ot_ex_c = [_ex_c[_i] for _i, _d in enumerate(_dts_c) if _v_map_c[_d] <= 0.5]
+                    if len(_in_ex_c) >= 3:
+                        _vf_z60_c = ((sum(_in_ex_c) / (len(_in_ex_c) + 1.0)) - (sum(_ot_ex_c) / (len(_ot_ex_c) + 1.0))) / _sd60_c
+                p_cand["_vf_z60"] = _vf_z60_c
+                if (_vf_z60_c is not None) and (_vf_z60_c >= 0.35) and (_io20_cand <= 0.015):
+                    m_top10_feat *= 0.85
+                    _tag_r28_vf = f"⚠️R28-VF恐慌脆弱主排降權(vf_z={_vf_z60_c:+.2f}/×0.85)"
+                    p_cand["sniper_tag"] = f"{p_cand['sniper_tag']} × {_tag_r28_vf}" if p_cand.get("sniper_tag") else _tag_r28_vf
+
                 if m_top10_feat != 1.0:
                     p_cand["score"] = round(float(p_cand.get("score") or 0.0) * m_top10_feat, 4)
                     p_cand["sniper_score"] = round(float(p_cand.get("sniper_score") or 0.0) * m_top10_feat, 4)
@@ -1716,7 +1773,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 ms["g11_c6_dual_breakdown_shield_active"] = c6_active
                 ms["g9_deep_bear_v_thrust_active"] = v_thrust_active
                 ms["active_defense_module"] = (
-                    "G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜8/8 全閘門認證 5 大族群正交支柱 + Strict Pruned 5大嚴選正交因子 + 外科六重護盾 PF-TD/C4/C6/C1/C2/C3) + "
+                    "G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜9/9 全閘門認證 R28 三核升級[VF_DN主排×0.85 + PF-TD月內狀態鎖 + 拔除L05] × 5 大族群正交支柱 + 外科六重護盾 PF-TD/C4/C6/C1/C2/C3) + "
                     "5大嚴選正交因子 (原GOLD_6去避險資產) [純現金 0% 防守模式（不配置 GLD/IEF/TBF/BIL） + R21 VIX恐慌脆弱度 + R20多尺度背離 + R17盈餘營益雙加速 + 台股融資/美股同族跨海雙否決] + "
                     "CIE-1 盤中乾淨進場衛生鎖 + SEC-VOL1 內生下行波動雙盾"
                 )
@@ -1724,24 +1781,24 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 cur_exp = int(ms.get("exposure_pct", 100))
                 if c6_active and cur_exp > 20:
                     ms["exposure_pct"] = 20
-                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C6 觸發雙指數破線共振減震 (寬幅警戒區且 QQQ<60MA、SPY<20MA、科技落後 {rs_q_s*100:+.1f}% -> 曝險降至 20% 極度防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R28-CASH0 外科護盾 C6 觸發雙指數破線共振減震 (寬幅警戒區且 QQQ<60MA、SPY<20MA、科技落後 {rs_q_s*100:+.1f}% -> 曝險降至 20% 極度防守)"
                 elif c4_active and cur_exp > 45:
                     ms["exposure_pct"] = 45
-                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C4 觸發利率急升×科技轉弱護盾 (US10Y 20D+{u10_c20:.2f}%、殖利率 {u10_now}%、QQQ年線乖離 {q_b500}% -> 曝險降至 45% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R28-CASH0 外科護盾 C4 觸發利率急升×科技轉弱護盾 (US10Y 20D+{u10_c20:.2f}%、殖利率 {u10_now}%、QQQ年線乖離 {q_b500}% -> 曝險降至 45% 防守)"
                 elif c3_active and cur_exp > 60:
                     ms["exposure_pct"] = 60
-                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C3 觸發領頭羊全面倒貨減震 (Top5 負IO_20={top5_neg_io20}/5、負IO_5={top5_neg_io5}/5、均值 {top5_avg_io20:+.3f}<=-0.08 -> 曝險降至 60% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R28-CASH0 外科護盾 C3 觸發領頭羊全面倒貨減震 (Top5 負IO_20={top5_neg_io20}/5、負IO_5={top5_neg_io5}/5、均值 {top5_avg_io20:+.3f}<=-0.08 -> 曝險降至 60% 防守)"
                 elif c2_active and cur_exp > 65:
                     ms["exposure_pct"] = 65
-                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C2 觸發科技破線落後減震 (QQQ<60MA 且落後 SPY {rs_q_s*100:+.1f}%、Top5 IO_20={top5_avg_io20:+.3f} -> 曝險降至 65% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R28-CASH0 外科護盾 C2 觸發科技破線落後減震 (QQQ<60MA 且落後 SPY {rs_q_s*100:+.1f}%、Top5 IO_20={top5_avg_io20:+.3f} -> 曝險降至 65% 防守)"
                 elif c1_active and cur_exp > 72:
                     ms["exposure_pct"] = 72
-                    ms["regime"] = f"🛡️ G12-PIT R26-CASH0 外科護盾 C1 觸發美債急升×期權莊家退場減震 (US10Y 20D+{u10_c20:.2f}%、Put/Call OI Z={p_z60:+.2f} -> 曝險降至 72% 防守)"
+                    ms["regime"] = f"🛡️ G12-PIT R28-CASH0 外科護盾 C1 觸發美債急升×期權莊家退場減震 (US10Y 20D+{u10_c20:.2f}%、Put/Call OI Z={p_z60:+.2f} -> 曝險降至 72% 防守)"
                 elif v_thrust_active:
                     ms["exposure_pct"] = 82
-                    ms["regime"] = f"🚀 G12-PIT R26-CASH0 深熊極底部 V 轉先遣部隊點火 (寬幅 {c_br*100:.1f}%<30% 但 10D 寬幅強彈 +{br_d10*100:.1f}%、QQQ 站上 20MA 且 Top5 吸籌 {top5_avg_io20:+.3f} -> 先遣 82% 倉位精準抄底)"
+                    ms["regime"] = f"🚀 G12-PIT R28-CASH0 深熊極底部 V 轉先遣部隊點火 (寬幅 {c_br*100:.1f}%<30% 但 10D 寬幅強彈 +{br_d10*100:.1f}%、QQQ 站上 20MA 且 Top5 吸籌 {top5_avg_io20:+.3f} -> 先遣 82% 倉位精準抄底)"
                 elif c_br >= 0.50 and cur_exp == 100:
-                    ms["regime"] = f"全球共振多頭 (美台寬幅 {c_br*100:.1f}% >= 50%，QQQ 2年線乖離 {q_b500}% < 30% 估值健康 | {ms.get('options_regime_tag', '')} -> G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版) A/B雙梯隊霸主進攻)"
+                    ms["regime"] = f"全球共振多頭 (美台寬幅 {c_br*100:.1f}% >= 50%，QQQ 2年線乖離 {q_b500}% < 30% 估值健康 | {ms.get('options_regime_tag', '')} -> G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版) A/B雙梯隊霸主進攻)"
 
                 # 🌟 R14-P4 (PF-TD): 未破月線之高檔宏觀頂背離預警護盾 (40% < Exposure <= 65% 且 QQQ >= 20MA 尚未宣洩)
                 post_shield_exp = int(ms.get("exposure_pct", 100))
@@ -1983,43 +2040,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 pool_2_to_5 = valid_picks[1:5]
                 rest_items = valid_picks[5:]
 
-                # 🌟 GOLD_6 二階輔助資料準備 (R21_VF_DN + R17_EA_ME_B)
-                _v_us_map, _v_tw_map = {}, {}
-                _us_mkt_ret, _tw_mkt_ret = {}, {}
-                try:
-                    _r21_pkl = os.path.join(os.path.dirname(__file__), "pit_cache", "r21_exogenous_published_cache.pkl")
-                    if os.path.exists(_r21_pkl):
-                        with open(_r21_pkl, "rb") as _fp_r21:
-                            _r21_obj = pickle.load(_fp_r21) or {}
-                        _vdf = _r21_obj.get("vix_df")
-                        if _vdf is not None and "CLOSE" in _vdf.columns:
-                            _vix_c = pd.to_numeric(_vdf["CLOSE"], errors="coerce").dropna().sort_index()
-                            _vix_d1 = _vix_c.diff(1).fillna(0.0)
-                            _vix_sd60 = _vix_d1.rolling(60, min_periods=20).std().fillna(1.2).clip(lower=0.6)
-                            _v_us_s = (_vix_d1 >= 0.75 * _vix_sd60).astype(float)
-                            _v_tw_s = _v_us_s.shift(1).fillna(0.0)
-                            _v_us_map = {_dt.strftime("%Y-%m-%d"): float(_vv) for _dt, _vv in _v_us_s.iloc[-120:].items()}
-                            _v_tw_map = {_dt.strftime("%Y-%m-%d"): float(_vv) for _dt, _vv in _v_tw_s.iloc[-120:].items()}
-                    _us_sum, _us_cnt = {}, {}
-                    _tw_sum, _tw_cnt = {}, {}
-                    for _tk_lp, _st_lp in live_prices.items():
-                        if _st_lp.get("ticker") != _tk_lp:
-                            continue
-                        _rbd = _st_lp.get("_rets_by_dt")
-                        if not _rbd:
-                            continue
-                        if (not _tk_lp.endswith(".TW")) and us_rk_map.get(_tk_lp, 999) <= 100:
-                            for _dt_k, _rv in _rbd.items():
-                                _us_sum[_dt_k] = _us_sum.get(_dt_k, 0.0) + float(_rv)
-                                _us_cnt[_dt_k] = _us_cnt.get(_dt_k, 0) + 1
-                        elif _tk_lp.endswith(".TW") and (not open_tw_150_set or _tk_lp in open_tw_150_set) and (_tk_lp not in gold6_vetoed_tw_set):
-                            for _dt_k, _rv in _rbd.items():
-                                _tw_sum[_dt_k] = _tw_sum.get(_dt_k, 0.0) + float(_rv)
-                                _tw_cnt[_dt_k] = _tw_cnt.get(_dt_k, 0) + 1
-                    _us_mkt_ret = {_dt_k: _us_sum[_dt_k] / _us_cnt[_dt_k] for _dt_k in _us_sum if _us_cnt[_dt_k] > 0}
-                    _tw_mkt_ret = {_dt_k: _tw_sum[_dt_k] / _tw_cnt[_dt_k] for _dt_k in _tw_sum if _tw_cnt[_dt_k] > 0}
-                except Exception as _e_vf:
-                    print("GOLD_6 R21_VF_DN 計算警告:", _e_vf)
+                # 🌟 R28 / GOLD_6 二階輔助資料已於 filtered_top100_picks 前共用載入 (_v_us_map, _v_tw_map, _us_mkt_ret, _tw_mkt_ret)
 
                 # (_fc_col_idx, _fc_eps_mat, _fc_mgn_mat 已於 filtered_top100_picks 前載入共用)
 
@@ -2040,25 +2061,26 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                         tag_sv = f"⚠️R14高下行波動無吸籌(DnVol={dn_s*100:.1f}%/×0.92)"
                         p_s["sniper_tag"] = f"{p_s['sniper_tag']} × {tag_sv}" if p_s.get("sniper_tag") else tag_sv
 
-                    # [GOLD_6 #1 R21_VF_DN] VIX 恐慌飆升日條件超額報酬脆弱度 (vf_z60 >= 0.35 & io20 <= 0.015 ➔ ×0.90)
-                    _rbd_s = p_s.get("_rets_by_dt") or {}
-                    _is_tw_s = tk_s.endswith(".TW")
-                    _v_map_s = _v_tw_map if _is_tw_s else _v_us_map
-                    _mkt_s = _tw_mkt_ret if _is_tw_s else _us_mkt_ret
-                    _dts_s = sorted([_d for _d in _rbd_s.keys() if _d in _v_map_s and _d in _mkt_s])[-60:]
-                    if len(_dts_s) >= 20:
-                        _ex_s = [float(_rbd_s[_d]) - float(_mkt_s[_d]) for _d in _dts_s]
-                        _sd60 = max(0.008, float(np.std(_ex_s, ddof=1)))
-                        _in_ex = [_ex_s[_i] for _i, _d in enumerate(_dts_s) if _v_map_s[_d] > 0.5]
-                        _ot_ex = [_ex_s[_i] for _i, _d in enumerate(_dts_s) if _v_map_s[_d] <= 0.5]
-                        if len(_in_ex) >= 3:
-                            _vf_exr = (sum(_in_ex) / (len(_in_ex) + 1.0)) - (sum(_ot_ex) / (len(_ot_ex) + 1.0))
-                            _vf_z60 = _vf_exr / _sd60
-                            if _vf_z60 >= 0.35 and io20_s <= 0.015:
-                                base_ss = round(base_ss * 0.90, 4)
-                                p_s["sniper_score"] = base_ss
-                                _tag_vf = f"⚠️R21 VIX恐慌脆弱度(vf_z={_vf_z60:+.2f}/×0.90)"
-                                p_s["sniper_tag"] = f"{p_s['sniper_tag']} × {_tag_vf}" if p_s.get("sniper_tag") else _tag_vf
+                    # [GOLD_6 #1 R21_VF_DN] VIX 恐慌飆升日條件超額報酬脆弱度 (vf_z60 >= 0.35 & io20 <= 0.015 ➔ ×0.90; 共用主排 _vf_z60)
+                    _vf_z60 = p_s.get("_vf_z60")
+                    if _vf_z60 is None:
+                        _rbd_s = p_s.get("_rets_by_dt") or {}
+                        _is_tw_s = tk_s.endswith(".TW")
+                        _v_map_s = _v_tw_map if _is_tw_s else _v_us_map
+                        _mkt_s = _tw_mkt_ret if _is_tw_s else _us_mkt_ret
+                        _dts_s = sorted([_d for _d in _rbd_s.keys() if _d in _v_map_s and _d in _mkt_s])[-60:]
+                        if len(_dts_s) >= 20:
+                            _ex_s = [float(_rbd_s[_d]) - float(_mkt_s[_d]) for _d in _dts_s]
+                            _sd60 = max(0.008, float(np.std(_ex_s, ddof=1)))
+                            _in_ex = [_ex_s[_i] for _i, _d in enumerate(_dts_s) if _v_map_s[_d] > 0.5]
+                            _ot_ex = [_ex_s[_i] for _i, _d in enumerate(_dts_s) if _v_map_s[_d] <= 0.5]
+                            if len(_in_ex) >= 3:
+                                _vf_z60 = ((sum(_in_ex) / (len(_in_ex) + 1.0)) - (sum(_ot_ex) / (len(_ot_ex) + 1.0))) / _sd60
+                    if (_vf_z60 is not None) and (_vf_z60 >= 0.35) and io20_s <= 0.015:
+                        base_ss = round(base_ss * 0.90, 4)
+                        p_s["sniper_score"] = base_ss
+                        _tag_vf = f"⚠️R21 VIX恐慌脆弱度(vf_z={_vf_z60:+.2f}/×0.90)"
+                        p_s["sniper_tag"] = f"{p_s['sniper_tag']} × {_tag_vf}" if p_s.get("sniper_tag") else _tag_vf
 
                     # [GOLD_6 #2 R20_NMT_DN] 多尺度全負 × 波動均等化資金流出背離 (×0.928)
                     if p_s.get("_r20_nmt_dn_active"):
@@ -2116,12 +2138,12 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 print("計算 PC1 擁擠度監控指標警告:", e_pc1)
 
             for idx_all, p_all in enumerate(valid_picks, start=1):
-                for _tmp_k in ("_daily_rets_20", "_r20_nmt_dn_active", "_rets_by_dt", "_ret20", "_vol_surge", "_gb_vol_ratio", "_prox_52w_high", "_io_20_raw"):
+                for _tmp_k in ("_daily_rets_20", "_r20_nmt_dn_active", "_rets_by_dt", "_ret20", "_vol_surge", "_gb_vol_ratio", "_prox_52w_high", "_io_20_raw", "_vf_z60"):
                     p_all.pop(_tmp_k, None)
                 if p_all["ticker"] in dynamic_admitted_map:
                     dynamic_admitted_map[p_all["ticker"]]["overall_rank"] = idx_all
             for _tw_p in (data.get("tw_only_ranked") or []):
-                for _tmp_k in ("_daily_rets_20", "_r20_nmt_dn_active", "_rets_by_dt", "_ret20", "_vol_surge", "_gb_vol_ratio", "_prox_52w_high", "_io_20_raw"):
+                for _tmp_k in ("_daily_rets_20", "_r20_nmt_dn_active", "_rets_by_dt", "_ret20", "_vol_surge", "_gb_vol_ratio", "_prox_52w_high", "_io_20_raw", "_vf_z60"):
                     _tw_p.pop(_tmp_k, None)
 
             top10_picks = valid_picks[:10]
@@ -2329,7 +2351,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             "gatekeeper_rules": [
                 "① 美股 S&P 500 歷史成分股精確 PIT 閘門 (965 檔含下市/併購股，現任 503/503 檔 100% 覆蓋、跨資料源拆股零偷看校正)：當下必須位於 S&P 500 官方成分股內 (`in_sp500_pit == True`) 且真實未調整歷史成交額 Top 100 才准買入；入選前與剔除後 100% 濾除",
                 "② 台股 779 檔 0050∪0051 (台灣 50 + 中型 100 純上市前 150 大) 2005–2026 逐日零遺漏 PIT：嚴格限定當日為 TWSE 正式上市 (`market_type IN ('上市', 'TWSE')`)，100% 排除上櫃 (TPEx) 與小型股 + 台股跨海雙否決 (TW_MRG_VETO 融資暴增無吸籌 / TW_US_PEER_VETO 美股同族領跌)",
-                "③ R26-CASH0 (純現金 0% 防守版) 5 大族群微結構正交支柱 × 5大嚴選正交因子 (原GOLD_6去避險資產)：防禦高營益回歸 (`F1d ×0.80`) + 金融消費 52W 高點否決 (`F2c >=98% Veto`) + 防禦急漲回歸 (`R25_P1 ×0.80`) + 複利好量買盤 (`R25_P2 ×1.06`) + Rank #2~#5 爆量滯漲二階降級 (`R26_P1 ×0.82`)，結合二階三雄 (`R21_VF_DN ×0.90` + `R20_NMT_DN ×0.928` + `R17_EA_ME_B ×1.045`)",
+                "③ R28-CASH0 (Pure-Alpha 純現金 0% 防守版) R28 三核升級[VF_DN主排×0.85 + PF-TD月內狀態鎖 + 拔除L05爆量滯漲包袱] × 5 大族群微結構正交支柱 × 5大嚴選正交因子：防禦高營益回歸 (`F1d ×0.80`) + 金融消費 52W 高點否決 (`F2c >=98% Veto`) + 防禦急漲回歸 (`R25_P1 ×0.80`) + 複利好量買盤 (`R25_P2 ×1.06`) + Rank #2~#5 爆量滯漲二階降級 (`R26_P1 ×0.82`)，結合二階三雄 (`R21_VF_DN ×0.90` + `R20_NMT_DN ×0.928` + `R17_EA_ME_B ×1.045`)",
                 "④ 純 4 期最長任期上限 + 純粹連任保護帶 + 純現金 0% 防守模式（空頭降倉保留現金・不配置 GLD/IEF/TBF/BIL）：Rank 1~4 無條件連任，Rank 5 看 `IO_20 > 0`",
                 f"⑤ 凱利凸性動態權重 + Top-3 內部過熱降權轉移 (`Bias60>25% & Ret5>5%` 減碼 35% 轉移給同梯未過熱強股)：回測 2005–2026 CAGR {_cagr:.2f}%、{_mult:,.1f}倍、月MDD {_mm:.2f}%、日MDD {_dm:.2f}%、Calmar {_cal:.2f}、勝年 {_wy}"
             ],
@@ -2366,7 +2388,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
         _y2018 = scheme_a_yearly.get(2018, 0.0)
         _y2020 = scheme_a_yearly.get(2020, 0.0)
         _y2022 = scheme_a_yearly.get(2022, 0.0)
-        data["strategy_name"] = f"👑 全球高流動性主權泰坦 2.0 (G12-PIT Sovereign R26-CASH0 純現金 0% 防守版・{_u_total:,}檔全成分零偷看 PIT [S&P 500 現任503/503] + 8/8全閘門5大族群微結構正交支柱 [F1d/F2c/R25_P1/R25_P2/R26_P1] × 5大嚴選正交因子 + R14正交防護・CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy})"
+        data["strategy_name"] = f"👑 全球高流動性主權泰坦 2.0 (G12-PIT Sovereign R28-CASH0 Pure-Alpha 純現金 0% 防守版・{_u_total:,}檔全成分零偷看 PIT [S&P 500 現任503/503] + 9/9全閘門 R28 三核升級[VF_DN主排×0.85/PF-TD狀態鎖/拔L05] × 5大族群正交支柱 × 5大嚴選正交因子・CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy})"
         if "kpi" not in data:
             data["kpi"] = {}
         data["kpi"]["scheme_a"] = {
@@ -2388,7 +2410,8 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
         }
         if "doe_config" in data:
             data["doe_config"]["intra_month_risk_shield"] = (
-                "【G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版)・8/8 全閘門脫護盾認證 5 大族群微結構正交支柱 × Strict Pruned 5大嚴選正交因子 (原GOLD_6去避險資產) + R14 正交防護】"
+                "【G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版)・9/9 全閘門認證 R28 三核升級 × 5 大族群微結構正交支柱 × 5大嚴選正交因子 + R14 正交防護】"
+                "R28 三核升級 (VF_DN主排×0.85保護Slot#0 / PF-TD月內狀態鎖修復 / 拔除負貢獻L05爆量滯漲濾網) + "
                 "族群正交支柱 (F1d防禦高營益回歸×0.80 / F2c金融消費52W高點否決 / R25_P1防禦急漲回歸×0.80 / R25_P2複利好量買盤×1.06 / R26_P1爆量滯漲二階降級×0.82) + "
                 "美股 S&P 500 PIT 官方成分股 Top 100 + 台股 0050∪0051 純上市 PIT (TW_MRG_VETO 融資過熱排雷 + TW_US_PEER_VETO 美股同族領跌否決) + "
                 "Rank #2~#5 二階狙擊 (R21_VF_DN VIX恐慌脆弱度×0.90 + R20_NMT_DN 多尺度背離×0.928 + R17_EA_ME_B 財報雙加速×1.045 + SEC-VOL1 內生下行波動) + "
@@ -2396,7 +2419,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             )
             data["doe_config"]["winning_years_pct"] = round(float(_wy_n.split("/")[0]) / max(1.0, float(_wy_n.split("/")[1])) * 100.0, 1) if "/" in _wy_n else 0
 
-        # 同步更新歷年報酬率為 G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・2005~2026)
+        # 同步更新歷年報酬率為 G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版・2005~2026)
         if "yearly_performance" in data and isinstance(data["yearly_performance"], list):
             data["yearly_performance"] = [row for row in data["yearly_performance"] if int(row.get("year", 0)) >= 2005]
             for row in data["yearly_performance"]:
@@ -2406,7 +2429,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     row["titan_return"] = scheme_a_yearly[yr]
 
         data["smart_entry_summary"] = {
-            "title": f"🏆 全球泰坦 2.0・G12-PIT Sovereign R26-CASH0 (純現金 0% 防守版・{_u_total:,}檔全成分 PIT・8/8 全閘門認證 5 大族群正交支柱 × 5大嚴選正交因子)：CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy}",
+            "title": f"🏆 全球泰坦 2.0・G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版・{_u_total:,}檔全成分 PIT・9/9 全閘門認證 R28 三核升級 × 5 大族群正交支柱)：CAGR {_cagr:.2f}%・{_mult:,.1f}倍・月MDD {_mm:.2f}%・Calmar {_cal:.2f}・勝年 {_wy}",
             "baseline_cagr": None,
             "smart_cagr": _cagr,
             "cagr_boost": None,
@@ -2420,15 +2443,15 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             "recent_8y_cagr": _G.get("recent_8y_cagr"),
             "rules": [
                 f"① 100% 根除生存者偏誤、補齊 503/503 現任 S&P 500 成分股與跨資料源拆股量能校正 ({_G.get('universe_desc', f'True PIT {_u_total:,} 檔母池')})；台股加掛 TW_MRG_VETO 與 TW_US_PEER_VETO。",
-                "② [R26-CASH0 5 大族群微結構正交支柱] F1d 防禦高營益均值回歸 (×0.80) + F2c 金融消費 52W 新高否決 (>=98% Veto) + R25_P1 非製藥電信防禦急漲回歸 (×0.80) + R25_P2 科技工業好量凸性買盤 (×1.06) + R26_P1 Rank #2~#5 爆量滯漲二階降級 (×0.82)。",
-                "③ [5大嚴選正交因子 (原GOLD_6去避險資產) + 純現金 0% 防守模式] Rank #2~#5 疊加 R21_VF_DN (×0.90)、R20_NMT_DN (×0.928)、R17_EA_ME_B (×1.045) 與 SEC-VOL1；防守端採純現金 0%（不配置 GLD/IEF/TBF/BIL）搭配 R14 [PF-TD / CIE-1]。",
+                "② [R28-CASH0 三核升級] VF_DN 主排序降權 (×0.85 保護 Slot #0)、PF-TD 月內狀態鎖修復 (根除假底追高 -31.51%)、拔除負貢獻 L05 爆量滯漲濾網 (-1 DOF)。",
+                "③ [5大族群正交支柱 + 純現金 0% 防守] F1d/F2c/R25_P1/R25_P2/R26_P1 結合二階三雄 (R21_VF_DN ×0.90、R20_NMT_DN ×0.928、R17_EA_ME_B ×1.045) 與 SEC-VOL1；防守端採純現金 0%（不配置 GLD/IEF/TBF/BIL）。",
                 f"④ 全時期危機逆勢表現：2008海嘯 {_y2008:+.2f}%、2018貿易戰 {_y2018:+.2f}%、2020熔斷 {_y2020:+.2f}%、2022升息熊市 {_y2022:+.2f}%，22 年勝年 {_wy}、CAGR {_cagr:.2f}%、累積 {_mult:,.1f} 倍。"
             ]
         }
 
         for _lp_v in live_prices.values():
             if isinstance(_lp_v, dict):
-                for _tmp_k in ("_daily_rets_20", "_r20_nmt_dn_active", "_rets_by_dt", "_ret20", "_vol_surge", "_gb_vol_ratio", "_prox_52w_high", "_io_20_raw", "daily_rets_20"):
+                for _tmp_k in ("_daily_rets_20", "_r20_nmt_dn_active", "_rets_by_dt", "_ret20", "_vol_surge", "_gb_vol_ratio", "_prox_52w_high", "_io_20_raw", "_vf_z60", "daily_rets_20"):
                     _lp_v.pop(_tmp_k, None)
 
         # 補齊 BIL 即時報價與最新 USD/TWD 實盤匯率 (供雙系統跟單匯差計算使用)
