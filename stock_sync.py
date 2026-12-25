@@ -8,11 +8,44 @@ import os
 import sys
 import glob
 import json
+import math
 import time
 import sqlite3
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
+
+
+def _sanitize_json(obj):
+    """Recursively replace non-finite floats (NaN/Inf/-Inf) with None for strict RFC 8259 / Postgres JSON."""
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    if isinstance(obj, bool) or obj is None or isinstance(obj, (int, str)):
+        return obj
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    type_name = type(obj).__name__
+    if "bool" in type_name.lower() and hasattr(obj, "item"):
+        return bool(obj.item())
+    if hasattr(obj, "item"):
+        try:
+            val = obj.item()
+            if isinstance(val, float):
+                return val if math.isfinite(val) else None
+            return val
+        except Exception:
+            pass
+    return obj
+
+
+def _safe_json_dumps(obj, ensure_ascii: bool = False) -> str:
+    return json.dumps(_sanitize_json(obj), ensure_ascii=ensure_ascii, allow_nan=False)
+
+
+def _safe_json_dump(obj, fp, ensure_ascii: bool = False, indent: int = 2):
+    return json.dump(_sanitize_json(obj), fp, ensure_ascii=ensure_ascii, indent=indent, allow_nan=False)
 
 load_dotenv()
 load_dotenv("/Users/huanggin-chen/openclaw_test/.env")
@@ -191,14 +224,14 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
                 "count": data.get("count", len(data.get("data", [])))
             }
 
-            sb.execute_commit(_UPSERT_ML_SQL, (model_type, json.dumps(data)), label=f"ml:{model_type}")
+            sb.execute_commit(_UPSERT_ML_SQL, (model_type, _safe_json_dumps(data)), label=f"ml:{model_type}")
             print(f"  ✓ ML 模型: {model_type} ({len(data.get('data', []))} 筆推薦)")
         except Exception as e:
             print(f"  ✗ 同步模型 {model_type} 失敗: {e}")
 
     # 上傳 status_all 匯總狀態
     try:
-        sb.execute_commit(_UPSERT_ML_SQL, ("status_all", json.dumps(status_all)), label="ml:status_all")
+        sb.execute_commit(_UPSERT_ML_SQL, ("status_all", _safe_json_dumps(status_all)), label="ml:status_all")
         print("  ✓ 匯總模型狀態 status_all 同步完成")
     except Exception as e:
         print(f"  ✗ 同步匯總狀態 status_all 失敗: {e}")
@@ -220,7 +253,7 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
                     bs_slim["periods"] = {k: v for k, v in bs_slim["periods"].items() if k in (def_pk, "6m", "1y")}
                 market_data = dict(market_data)
                 market_data["backtest_simulation"] = bs_slim
-            sb.execute_commit(_UPSERT_ML_SQL, ("taiex_macro", json.dumps(market_data)), label="taiex_macro")
+            sb.execute_commit(_UPSERT_ML_SQL, ("taiex_macro", _safe_json_dumps(market_data)), label="taiex_macro")
             print("  ✓ 大盤 ML 預測 (taiex_macro) 同步完成")
         except Exception as e:
             print(f"  ✗ 同步大盤 ML 失敗: {e}")
@@ -231,7 +264,7 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
         try:
             with open(low_freq_path, "r", encoding="utf-8") as fp:
                 lf_data = json.load(fp)
-            sb.execute_commit(_UPSERT_ML_SQL, ("low_freq", json.dumps(lf_data)), label="low_freq")
+            sb.execute_commit(_UPSERT_ML_SQL, ("low_freq", _safe_json_dumps(lf_data)), label="low_freq")
             print("  ✓ 低頻量化回測結果同步完成")
         except Exception as e:
             print(f"  ✗ 低頻量化同步失敗: {e}")
@@ -247,12 +280,12 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
             gs_data = global_sovereign_service.get_global_sovereign_dashboard_data()
             if gs_data and gs_data.get("status") == "ok" and os.path.exists(os.path.dirname(def_path)):
                 with open(def_path, "w", encoding="utf-8") as f:
-                    json.dump(gs_data, f, ensure_ascii=False, indent=2)
+                    _safe_json_dump(gs_data, f, ensure_ascii=False, indent=2)
                 print("  ✓ 全球主權泰坦前端 defaultGlobalSovereignData.json 同步完成")
         if gs_data and gs_data.get("status") == "ok":
             sb.execute_commit(
                 _UPSERT_ML_SQL,
-                ("global_sovereign_dashboard", json.dumps(gs_data, ensure_ascii=False)),
+                ("global_sovereign_dashboard", _safe_json_dumps(gs_data, ensure_ascii=False)),
                 label="global_sovereign_dashboard",
             )
             print("  ✓ 全球主權泰坦最新即時數據同步至 stock_ml_cache")
@@ -260,10 +293,10 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
         print(f"  ✗ 同步全球主權泰坦失敗: {e}")
         critical_failures.append(f"global_sovereign_dashboard: {e}")
 
-    # 上傳全球泰坦互補戰艦 V16 雙梯無過擬合冠軍版最新數據 (complementary_v3_dashboard)
+    # 上傳全球泰坦互補戰艦 V24_SeqCat 4-Pod 雙月錯開冠軍版最新數據 (complementary_v3_dashboard)
     try:
-        v16_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultComplementaryV3Data.json")
-        v3_data = _load_fresh_json_if_exists(v16_def_path) if reuse_fresh_json else None
+        v24_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultComplementaryV3Data.json")
+        v3_data = _load_fresh_json_if_exists(v24_def_path) if reuse_fresh_json else None
         if not v3_data or v3_data.get("status") != "ok":
             import importlib
             import complementary_v3_service
@@ -272,12 +305,12 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
         if v3_data and v3_data.get("status") == "ok":
             sb.execute_commit(
                 _UPSERT_ML_SQL,
-                ("complementary_v3_dashboard", json.dumps(v3_data, ensure_ascii=False)),
+                ("complementary_v3_dashboard", _safe_json_dumps(v3_data, ensure_ascii=False)),
                 label="complementary_v3_dashboard",
             )
-            print("  ✓ 全球泰坦互補戰艦 V16 雙梯無過擬合冠軍版最新即時數據同步至 stock_ml_cache 完成")
+            print("  ✓ 全球泰坦互補戰艦 V24_SeqCat 4-Pod 雙月錯開冠軍版最新即時數據同步至 stock_ml_cache 完成")
     except Exception as e:
-        print(f"  ✗ 同步全球泰坦互補戰艦 V16 雙梯無過擬合冠軍版失敗: {e}")
+        print(f"  ✗ 同步全球泰坦互補戰艦 V24_SeqCat 失敗: {e}")
         critical_failures.append(f"complementary_v3_dashboard: {e}")
 
     # 上傳台股因果泰坦 (大凹洞轉型波段母子艦隊 PIT) 最新數據 (causal_titan_dashboard)
@@ -293,7 +326,7 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
             ct_data["status"] = "ok"
             sb.execute_commit(
                 _UPSERT_ML_SQL,
-                ("causal_titan_dashboard", json.dumps(ct_data, ensure_ascii=False)),
+                ("causal_titan_dashboard", _safe_json_dumps(ct_data, ensure_ascii=False)),
                 label="causal_titan_dashboard",
             )
             print("  ✓ 台股因果泰坦 (大凹洞母子艦隊 PIT) 最新即時數據同步至 stock_ml_cache 完成")
@@ -313,7 +346,7 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
         if os_data and os_data.get("status") == "ok":
             sb.execute_commit(
                 _UPSERT_ML_SQL,
-                ("oversold_sniper_dashboard", json.dumps(os_data, ensure_ascii=False)),
+                ("oversold_sniper_dashboard", _safe_json_dumps(os_data, ensure_ascii=False)),
                 label="oversold_sniper_dashboard",
             )
             print("  ✓ 強勢股超賣快打 3.0 最新即時數據同步至 stock_ml_cache 完成")
@@ -341,7 +374,7 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
             if payload_obj and payload_obj.get("status") == "ok":
                 sb.execute_commit(
                     _UPSERT_ML_SQL,
-                    (cache_key, json.dumps(payload_obj, ensure_ascii=False)),
+                    (cache_key, _safe_json_dumps(payload_obj, ensure_ascii=False)),
                     label=cache_key,
                 )
         print("  ✓ 台股事件吃豆腐與可轉債落難天使好球帶雷達同步至 stock_ml_cache 完成")
@@ -361,7 +394,7 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
         if cta_data and cta_data.get("status") == "ok":
             sb.execute_commit(
                 _UPSERT_ML_SQL,
-                ("commodity_cta_dashboard", json.dumps(cta_data, ensure_ascii=False)),
+                ("commodity_cta_dashboard", _safe_json_dumps(cta_data, ensure_ascii=False)),
                 label="commodity_cta_dashboard",
             )
             print("  ✓ 全球原物料期貨 CTA 泰坦最新即時數據同步至 stock_ml_cache 完成")
@@ -548,7 +581,7 @@ def sync_database_previews(sb_conn, local_conn):
                     data = EXCLUDED.data,
                     row_count = EXCLUDED.row_count,
                     updated_at = CURRENT_TIMESTAMP;
-            """, (t, json.dumps(cols), json.dumps(data_rows), row_count), label=f"preview:{t}")
+            """, (t, _safe_json_dumps(cols), _safe_json_dumps(data_rows), row_count), label=f"preview:{t}")
             print(f"  ✓ 資料表 {t}: 快照 {len(data_rows)} 筆 (總量 {row_count:,} 筆)")
         except Exception as e:
             print(f"  ⚠️ 資料表 {t} 快照失敗: {e}")
@@ -592,7 +625,7 @@ def sync_titan_portfolios(sb_conn, local_conn):
                     UPDATE user_titan_portfolios 
                     SET positions = %s, updated_at = CURRENT_TIMESTAMP 
                     WHERE username = %s;
-                """, (json.dumps(pos_list, ensure_ascii=False), u_name), label=f"titan_pos:{u_name}")
+                """, (_safe_json_dumps(pos_list, ensure_ascii=False), u_name), label=f"titan_pos:{u_name}")
                 print(f"  ✓ 成功同步 {u_name} 的全球泰坦實盤持倉最新報價")
     except Exception as e:
         print(f"  ⚠️ 同步全球泰坦持倉報價失敗: {e}")
@@ -623,7 +656,7 @@ def sync_titan_portfolios(sb_conn, local_conn):
                     UPDATE user_taiwan_titan_portfolios 
                     SET positions = %s, updated_at = CURRENT_TIMESTAMP 
                     WHERE username = %s;
-                """, (json.dumps(pos_list, ensure_ascii=False), u_name), label=f"tw_titan_pos:{u_name}")
+                """, (_safe_json_dumps(pos_list, ensure_ascii=False), u_name), label=f"tw_titan_pos:{u_name}")
                 print(f"  ✓ 成功同步 {u_name} 的台股泰坦實盤持倉最新報價")
 
         tw_open_path = "/Users/huanggin-chen/openclaw_test/frontend/src/data/titan_open_positions.json"
@@ -655,7 +688,7 @@ def sync_titan_portfolios(sb_conn, local_conn):
             if is_dict:
                 tw_open_data["as_of_date"] = max_tw_d
             with open(tw_open_path, "w", encoding="utf-8") as f:
-                json.dump(tw_open_data, f, ensure_ascii=False, indent=2)
+                _safe_json_dump(tw_open_data, f, ensure_ascii=False, indent=2)
             print("  ✓ 台股泰坦前端 titan_open_positions.json 同步完成")
     except Exception as e:
         print(f"  ⚠️ 同步台股泰坦持倉報價失敗: {e}")

@@ -1,22 +1,23 @@
 """
 complementary_v3_service.py
-全球泰坦互補戰艦 V16 雙梯無過擬合冠軍版 (G12-PIT Dual 01+22 · BIL 內生護盾) 實時運算與前瞻戰情室資料服務。
+全球泰坦互補戰艦 V24_SeqCat 4-Pod 雙月錯開冠軍版 (G12-PIT 01+22 同步 · -16 DOF · DualEnv MA100/200 純現金 0% 護盾) 實時運算與前瞻戰情室資料服務。
 
-全面升級自 Round-16 對抗式紅隊審查認證冠軍 (`V16_BIL_EXT`, <= 15 自由度):
-  1. 美台器官移植雙市場核心 (Organ-Transplant US × Compounder TW):
-     - 美股 S&P 500 PIT: `P16_US_SHY_NOA_SAFE22Y` (35%) + `P16_US_CANNIBAL_NOFIP` (25%) +
-       `OP_LEV` (15%) + `FUND_GROWTH` (10%) + `0.5*rev21 + 0.5*QUAL_PULLBACK` (15%)
-     - 台股 0050∪0051 PIT: `CBOP` (30%) + `ACQ_VAL` (20%) + `FUND_GROWTH` (16%) +
-       `TW_REV_DIFFUSION` (14%) + `OP_LEV` (14%) + `rev21` (6%)
-  2. 雙梯同步執行 (`Day 01` A梯 + `Day 22` B梯):
-     - 與全球泰坦 A 梯 (1 號) / B 梯 (22 號) 同步調倉，T+1 雙市開盤執行
-     - 跨市場 40% US / 60% TW 配額、1/sv 波動率反比配置
-  3. 零反彈有界注水法硬上限 (`Bounded Water-Filling`):
+全面升級自 Round-24 最高法庭終局裁決總冠軍 (`V24_T24_SeqCat`, `APPROVE_FOR_LIVE_CANDIDATE`, -16 DOF vs V19):
+  1. 美台雙市場 22 年正交核心 (US `P16_SHY_NOA + P6_SEQ_CATALYST` × TW 4-Pillar `pruned_norev`):
+     - 美股 S&P 500 PIT: `P16_US_SHY_NOA_SAFE22Y` (75%) + `P6_SEQ_CATALYST` (25%)
+     - 台股 0050∪0051 PIT: `P3_CBOP_PROF` (30%) + `P3_ACQ_VAL` (20%) + `P3_FUND_GROWTH` (16%) + `P7_TW_REV_DIFFUSION_22Y` (14%)
+  2. 4-Pod 雙月錯開同步排程 (`H = 2M`, `24/yr`, 與全球泰坦 R28-CASH0 A(1號)/B(22號) 主節奏同步):
+     - `A1` (`V24_S2_O0_D01`): 單數月 1 號 (25% 資金, 持有 2 個月)
+     - `B1` (`V24_S2_O0_D22`): 單數月 22 號 (25% 資金, 持有 2 個月)
+     - `A2` (`V24_S2_O1_D01`): 雙數月 1 號 (25% 資金, 持有 2 個月)
+     - `B2` (`V24_S2_O1_D22`): 雙數月 22 號 (25% 資金, 持有 2 個月)
+  3. 完全淨額結算 (Netted Master-Ledger) × 有界注水法硬上限 (`Bounded Water-Filling`):
+     - 跨倉同日買賣自動抵銷免雙重手續費，`_reinvest_tranche_cash` 完整捕捉換手率
      - 進場單股 ≤ 24%、單產業 ≤ 33%，實盤再平衡觸及 `26.5% / 35.5%` 即時修剪
-  4. `dd252` 非對稱內生護盾 (`V16_BIL_EXT`):
-     - `dd63 <= -9.5%` 或 (`dd252 <= -10%` & `P < MA100`) 鎖至 `25%` 下限 (`0D` 瞬間降倉 / `5D` 確認回補)
-     - 搭配極端恐慌保護 (`VIX >= 35` 或 `VIX/MA20 >= 1.50 & VIX >= 28` 降至 `35%`)，閒置現金停泊純短債 `BIL`
-  5. 100% 沿用 Global Titan R26-GOLD 同一套 1,745 檔 Gen-2 PIT 引擎，通過 B1~B5 + 0-day PIT + 2018-12-31 投毒 `0.00e+00`
+  4. 零 `bfill` 雙均線包絡內生護盾 (`DualEnv MA100/MA200`, `CASH0_STRICT` 0% 純現金):
+     - `ma_fast=100, ma_slow=200, d_start=0.04, d_full=0.10, w_floor=0.25, deadband=0.20, confirm_up=3, +1D lag`
+  5. 100% 對接 Global Titan R28-CASH0 同一套 1,747 檔 Gen-2 PIT 引擎（30 檔台股殭屍尾段清理），
+     通過 Gate 1~10、Gen-2 B1~B5、0-day PIT 與雙截斷點上游原始投毒 `0.00e+00`
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ DB_PATH = os.path.join(BASE_DIR, "tw_stock.db")
 INDUSTRY_MAP_PATH = os.path.join(BASE_DIR, "industry_map.json")
 V16_BENCH_RESULTS_PATH = os.path.join(BASE_DIR, "complementary_pit_v16_results.json")
 V19_AUDIT_RESULTS_PATH = os.path.join(BASE_DIR, "complementary_pit_v19_audit_results.json")
+V24_AUDIT_RESULTS_PATH = os.path.join(BASE_DIR, "complementary_pit_v24_audit_results.json")
 V12_BENCH_RESULTS_PATH = os.path.join(BASE_DIR, "complementary_pit_v12_results.json")
 YF_UNADJ_PKL = os.path.join(BASE_DIR, "pit_cache", "complementary_yf_unadj.pkl")
 TW_NAMES_MAP_PATH = os.path.join(BASE_DIR, "frontend", "src", "data", "tw_stock_names_map.json")
@@ -78,6 +80,24 @@ RECIPE_V16_TW = {
     "oplev": 0.14,
     "rev21": 0.06,
 }
+RECIPE_V24_US = {
+    "shy_noa_safe22y": 0.75,
+    "seq_catalyst": 0.25,
+}
+RECIPE_V24_TW = {
+    "cbop": 0.30,
+    "acq": 0.20,
+    "grw": 0.16,
+    "tw_rev_diff": 0.14,
+}
+
+V24_POD_META = [
+    ("V24_S2_O0_D01", "A1", "A", 1, "單月1號", "#38BDF8"),
+    ("V24_S2_O1_D01", "A2", "A", 1, "雙月1號", "#0EA5E9"),
+    ("V24_S2_O0_D22", "B1", "B", 22, "單月22號", "#C084FC"),
+    ("V24_S2_O1_D22", "B2", "B", 22, "雙月22號", "#A855F7"),
+]
+V24_POD_META_BY_KEY = {m[0]: m for m in V24_POD_META}
 
 US_CN_NAME_MAP = {
     "AAPL": "蘋果 (Apple)", "ACN": "埃森哲 (Accenture)", "ADBE": "奧多比 (Adobe)",
@@ -151,6 +171,21 @@ def _next_day_n_rebal_str(cur_rebal_date: str, day_n: int) -> str:
 
 def _next_day22_rebal_str(cur_rebal_date: str) -> str:
     return _next_day_n_rebal_str(cur_rebal_date, 22)
+
+
+def _next_bimonthly_day_n_rebal_str(cur_rebal_date: str, day_n: int) -> str:
+    """Compute next bi-monthly (+2 months) day_n signal weekday (rolls weekend/Jan-1 -> next weekday)."""
+    try:
+        dt = pd.Timestamp(cur_rebal_date)
+        m_abs = (dt.year * 12 + (dt.month - 1)) + 2
+        ny, nm = divmod(m_abs, 12)
+        nm += 1
+        cand = pd.Timestamp(year=ny, month=nm, day=day_n)
+        while cand.weekday() >= 5 or (cand.month == 1 and cand.day == 1):
+            cand += pd.Timedelta(days=1)
+        return cand.strftime("%Y-%m-%d")
+    except Exception:
+        return "2027-01-04" if day_n == 1 else "2027-01-22"
 
 
 def _load_name_resolver(tw_zero: dict) -> dict[str, str]:
@@ -386,21 +421,16 @@ def _extract_v16_shield_telemetry(
 
 def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: bool = True) -> dict:
     """
-    Execute Round-16 (`V16_BIL_EXT`) Dual-Tranche (`Day 01 + Day 22`) Titan-Synchronized
-    zero-overfitting PIT backtest, enforce Gen-2 B1~B5 + 0-day PIT + strict T+1 checks,
-    compute Barbells & full 2005–2026 trade history (`~526` rebalances), and export JSON.
+    Execute Round-24 (`V24_T24_SeqCat`) 4-Pod Bi-Monthly (`H = 2M`) TitanSync
+    (`Day 01 + Day 22`) zero-leakage PIT backtest, enforce Gen-2 B1~B5 + 0-day PIT
+    + strict T+1 checks, compute Barbells vs live **Titan R28-CASH0**, and export JSON.
     """
     t0 = time.time()
     import export_g11_pit_detailed_history as _eg11
     from run_loops6_to_10_pit_deep_dive import prepare_clean_1725_pit_env
     from build_and_test_zero_omission_0050_0051 import build_zero_omission_tw_0050_0051_pit
     from pit_integrity_gatekeeper import assert_post_backtest_trade_and_equity_integrity
-    from build_complementary_pit_factors import (
-        FACTORS_PKL,
-        build_all_complementary_factors,
-        compute_within_market_rank_z,
-        weighted_composite_nan_safe,
-    )
+    from build_complementary_pit_factors import FACTORS_PKL, build_all_complementary_factors
     from build_complementary_pit_factors_v3 import FACTORS_V3_PKL, build_all_complementary_factors_v3
     from build_complementary_pit_factors_v5 import FACTORS_V5_PKL, build_all_complementary_factors_v5
     from build_complementary_pit_factors_v6 import FACTORS_V6_PKL, build_all_complementary_factors_v6
@@ -415,15 +445,16 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
     )
     from rnd_complementary_v3_benchmark import build_daily_weights_from_records_v3, make_elig_v3
     from rnd_complementary_v5_benchmark import calc_regime_returns_v5, eval_candidate_v5, verify_zero_day_pit_and_tplus1
-    from rnd_complementary_v13_benchmark import build_reserve_series
-    from rnd_complementary_v16_benchmark import (
-        apply_v16_endogenous_shield,
-        build_v16_derived_us_factors,
-        build_v19_macro_resonance_series,
-        sim_v16_clean_engine,
+    from complementary_v24_engine import (
+        V24_M12_SPECS,
+        V24_TITANSYNC_SPECS,
+        apply_v24_dual_envelope_shield_with_telemetry,
+        build_v24_composites,
+        clean_tw_zombie_tails,
+        sim_v24_multimonth_netted,
     )
 
-    print("🛡️ [Complementary V16 BIL_EXT Service] Loading Gen-2 1,745 PIT engine & cached V1–V14 causal factors...")
+    print("🛡️ [Complementary V24_SeqCat Service] Loading Gen-2 1,747 PIT engine & V1–V14 causal factors...")
     env = prepare_clean_1725_pit_env()
     tw_zero = build_zero_omission_tw_0050_0051_pit()
     infra = build_shared_market_infra(env, tw_zero)
@@ -462,6 +493,11 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
     ind_map["3045.TW"] = {"sector": "Communication Services", "industry": "Telecom Services"}
     ind_map["2059.TW"] = {"sector": "Technology", "industry": "Electronic Components"}
 
+    v24_audit = {}
+    if os.path.exists(V24_AUDIT_RESULTS_PATH):
+        with open(V24_AUDIT_RESULTS_PATH, "r", encoding="utf-8") as f:
+            v24_audit = json.load(f)
+
     v19_audit = {}
     if os.path.exists(V19_AUDIT_RESULTS_PATH):
         with open(V19_AUDIT_RESULTS_PATH, "r", encoding="utf-8") as f:
@@ -499,11 +535,20 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
                 return _vc["vix_df"]["CLOSE"].reindex(didx).ffill().fillna(16.0)
             raise
 
+    # Clean 30 delisted TW zombie tails in-memory + pure 0.0% cash reserve
+    infra_cash0 = dict(infra)
+    infra_cash0["bil_r1d_arr"] = np.zeros(len(dates_idx), dtype=np.float64)
+    lvp_clean, vol_clean, zombie_log = clean_tw_zombie_tails(
+        tw_zero, dates_idx, col_to_idx, infra["last_valid_pos_arr"], infra["stk_vol_arr"]
+    )
+    infra_cash0["last_valid_pos_arr"] = lvp_clean
+    infra_cash0["stk_vol_arr"] = vol_clean
+    print(f"  🧹 Cleaned {len(zombie_log)} delisted TW zombie tails in-memory (synced end={end_dt_str}, rows={len(dates_idx)})")
+
     _eg11._load_or_build_vix_close_series = _safe_vix_loader
     try:
-        vix_s = _safe_vix_loader(dates_idx).reindex(dates_idx).ffill().fillna(16.0)
         eq_titan, titan_records, _ = run_titan_r26_gold_variants(
-            env, tw_zero, infra, f1, variant="official",
+            env, tw_zero, infra, f1, variant="r28_official",
             cash_ret_override=np.zeros(len(dates_idx), dtype=np.float64),
         )
     finally:
@@ -538,25 +583,14 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             spy_m, ew_m, dates_idx, end_dt_str, avg_exposure_pct=avg_exp
         )
 
-    # Build V16 Organ-Transplant Composites (`P16_US_SHY_NOA_SAFE22Y` + `P16_US_CANNIBAL_NOFIP` × TW Compounder)
-    p16_shy_noa, p16_can_nofip = build_v16_derived_us_factors(dates_idx, f3, f5, f6, f14, elig_pit, us_m, tw_m)
-    us_rev_mix = weighted_composite_nan_safe([(f5["z_rev_21d"], 0.50), (f14["P14_US_QUAL_PULLBACK"], 0.50)], min_avail=1)
-    z_us_v16 = compute_within_market_rank_z(
-        weighted_composite_nan_safe([
-            (p16_shy_noa, 0.35), (p16_can_nofip, 0.25), (f9["P9_OP_LEV_22Y"], 0.15),
-            (f3["P3_FUND_GROWTH"], 0.10), (us_rev_mix, 0.15),
-        ], min_avail=1),
-        elig_pit, us_m, tw_m,
-    ).astype(np.float32)
-
-    z_tw_v16 = compute_within_market_rank_z(
-        weighted_composite_nan_safe([
-            (f3["P3_CBOP_PROF"], 0.30), (f3["P3_ACQ_VAL"], 0.20), (f3["P3_FUND_GROWTH"], 0.16),
-            (f7["P7_TW_REV_DIFFUSION_22Y"], 0.14), (f9["P9_OP_LEV_22Y"], 0.14), (f5["z_rev_21d"], 0.06),
-        ], min_avail=2),
-        elig_pit, us_m, tw_m,
-    ).astype(np.float32)
-    sc_v16 = np.where(us_m[None, :], z_us_v16, z_tw_v16).astype(np.float32)
+    # Build V24 Composites (`SeqCat` #1 Champion & `IO60` #2 Occam Runner-Up × TW 4-pillar `pruned_norev`)
+    v24_comp = build_v24_composites(dates_idx, f3, f5, f6, f7, f14, elig_pit, us_m, tw_m)
+    p16_shy_noa = v24_comp["p16_shy_noa"]
+    p16_can_nofip = v24_comp["p16_can_nofip"]
+    z_us_v24 = v24_comp["z_us_seq25"]
+    z_tw_v24 = v24_comp["z_tw_v24"]
+    sc_seq25 = v24_comp["sc_seq25"]
+    sc_io25 = v24_comp["sc_io25"]
 
     el85 = make_elig_v3(f3, g5_cap=0.85, op_only=True, no_dilution=True, strict_acct=False)
     el93 = make_elig_v3(f3, g5_cap=0.93, op_only=True, no_dilution=True, strict_acct=False)
@@ -564,59 +598,54 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
     el85_clean = el85 & (~f9["P9_CLEAN_WATERFALL_VETO"]) & (~f9["P9_CLEAN_INST_DIST_VETO"]) & (sv_pct <= 0.90)
     el93_clean = el93 & (~f9["P9_CLEAN_WATERFALL_VETO"]) & (~f9["P9_CLEAN_INST_DIST_VETO"])
 
-    # 1. Core V16 Unshielded Dual 01+22 (`V16_Unsh`)
-    eq_unsh, recs_v16, w_unsh, ex_unsh = sim_v16_clean_engine(
-        infra, f3, f7, sector_ids, sc_v16, el85_clean, el93_clean,
-        day_targets=(1, 22), top_n=5, us_quota_ratio=0.40, hold_buffer_mult=2.0,
-        drift_tol=0.05, lam_us=0.0, lam_tw=0.0, risk_gamma=1.0,
+    _v24_sim_kw = dict(
+        hold_buffer_mult=2.0, drift_tol=0.05, top_n=5, us_quota_ratio=0.40, risk_gamma=1.0,
         entry_stock_cap=0.24, entry_sector_cap=0.33, hard_stock_cap=0.265, hard_sector_cap=0.355,
-        sub_corridor=0.40, tx_mult=1.0, env=env, in_0050_0051_pit=in_0050_0051_pit, audit_gatekeeper=False,
+        sub_corridor=0.40, release_breakdown=False, tx_mult=1.0,
+    )
+    _v24_sh_kw = dict(
+        ma_fast=100, ma_slow=200, d_start=0.04, d_full=0.10, w_floor=0.25,
+        deadband_dn=0.20, deadband_up=0.20, confirm_up_days=3, boundary_snap=True,
+        tx_bps=0.0005, execution_lag=1,
+    )
+
+    # 1. Core V24_T24_SeqCat Unshielded 4-Pod H=2M (`v7_cochamp`)
+    eq_unsh, w_unsh, recs_v24, ex_unsh = sim_v24_multimonth_netted(
+        infra_cash0, f3, f7, sector_ids, sc_seq25, el85_clean, el93_clean,
+        tranche_specs=V24_TITANSYNC_SPECS, collect_records=True, **_v24_sim_kw,
     )
     ev_unsh = _ev_wrap(eq_unsh, w_unsh, ex_unsh, avg_exp=100.0)
 
-    res_zero = pd.Series(0.0, index=dates_idx, dtype=np.float64)
-    res_def2 = build_reserve_series(dates_idx, infra, mode="DEF2")
-    macro_res = build_v19_macro_resonance_series(dates_idx, env, vix_s, db_path=DB_PATH)
-    macro_dk_s = macro_res["macro_double_kill"]
-
-    # 2. Primary Flagship: `V19_SV90_CASH0_EXT` (`v3_core` — Pure 0% Cash + Macro Double-Kill Shield)
-    eq_core, avg_exp_core, w_core, sw_core = apply_v16_endogenous_shield(
-        eq_unsh, w_unsh, dates_idx, vix_s, res_zero,
-        sigma_crisis=0.22, dd_mild=-0.065, dd_deep=-0.095, dd_252_deep=-0.10,
-        vix_mode="extreme", w_floor=0.25, deadband=0.15, confirm_up_days=5, tx_bps=0.0005,
-        macro_shock_s=macro_dk_s, macro_cap=0.25,
+    # 2. Primary Flagship: `V24_T24_SeqCat` (`v3_core` — DualEnv MA100/200, CASH0_STRICT 0% cash)
+    eq_core, avg_exp_core, w_core, sw_core, w_eff_core_s, shield_status = apply_v24_dual_envelope_shield_with_telemetry(
+        eq_unsh, w_unsh, dates_idx, **_v24_sh_kw,
     )
-    eq_core_tel, w_eff_bil_s, shield_status = _extract_v16_shield_telemetry(
-        eq_unsh, vix_s, res_zero,
-        sigma_crisis=0.22, dd_mild=-0.065, dd_deep=-0.095, dd_252_deep=-0.10,
-        vix_mode="extreme", w_floor=0.25, deadband=0.15, confirm_up_days=5, tx_bps=0.0005,
-        macro_shock_s=macro_dk_s, macro_cap=0.25, macro_telemetry=macro_res,
-    )
-    if not np.allclose(eq_core.values, eq_core_tel.values, atol=1e-10):
-        raise RuntimeError("V19_SV90_CASH0_EXT shield telemetry parity mismatch!")
     ex_core = {**ex_unsh, "shield_switches_per_yr": sw_core}
     ev_core = _ev_wrap(eq_core, w_core, ex_core, avg_exp=avg_exp_core)
 
-    # 3. Companion Yield-Enhanced Shield: `V19_SV90_DEF2_EXT` (`v3_champ`)
-    eq_champ, avg_exp_champ, w_champ, sw_champ = apply_v16_endogenous_shield(
-        eq_unsh, w_unsh, dates_idx, vix_s, res_def2,
-        sigma_crisis=0.22, dd_mild=-0.065, dd_deep=-0.095, dd_252_deep=-0.10,
-        vix_mode="extreme", w_floor=0.25, deadband=0.15, confirm_up_days=5, tx_bps=0.0005,
-        macro_shock_s=macro_dk_s, macro_cap=0.25,
+    # 3. #2 Occam's Razor Runner-Up: `V24_T24_IO60` (`v3_champ` — -17 DOF pure P5_INST_ACCUM_60D)
+    eq_io_u, w_io_u, _, ex_io_u = sim_v24_multimonth_netted(
+        infra_cash0, f3, f7, sector_ids, sc_io25, el85_clean, el93_clean,
+        tranche_specs=V24_TITANSYNC_SPECS, collect_records=False, **_v24_sim_kw,
     )
-    ex_champ = {**ex_unsh, "shield_switches_per_yr": sw_champ}
+    eq_champ, avg_exp_champ, w_champ, sw_champ, _, sh_io_diag = apply_v24_dual_envelope_shield_with_telemetry(
+        eq_io_u, w_io_u, dates_idx, **_v24_sh_kw,
+    )
+    ex_champ = {**ex_io_u, "shield_switches_per_yr": sw_champ}
     ev_champ = _ev_wrap(eq_champ, w_champ, ex_champ, avg_exp=avg_exp_champ)
 
-    # 4. Pure Endogenous (No VIX) Reference: `V16_CASH0_ENDO` (`v7_lowturn`)
-    eq_bil_endo, avg_exp_endo, w_bil_endo, sw_endo = apply_v16_endogenous_shield(
-        eq_unsh, w_unsh, dates_idx, vix_s, res_zero,
-        sigma_crisis=0.22, dd_mild=-0.065, dd_deep=-0.095, dd_252_deep=-0.10,
-        vix_mode="none", w_floor=0.25, deadband=0.15, confirm_up_days=5, tx_bps=0.0005,
+    # 4. #3 Ultra-Low-Freq Monthly Option: `V24_M12_SeqCat` (`v7_lowturn` — 12/yr 2-Pod H=2M)
+    eq_m12_u, w_m12_u, _, ex_m12_u = sim_v24_multimonth_netted(
+        infra_cash0, f3, f7, sector_ids, sc_seq25, el85_clean, el93_clean,
+        tranche_specs=V24_M12_SPECS, collect_records=False, **_v24_sim_kw,
     )
-    ex_endo = {**ex_unsh, "shield_switches_per_yr": sw_endo}
+    eq_bil_endo, avg_exp_endo, w_bil_endo, sw_endo, _, _ = apply_v24_dual_envelope_shield_with_telemetry(
+        eq_m12_u, w_m12_u, dates_idx, **_v24_sh_kw,
+    )
+    ex_endo = {**ex_m12_u, "shield_switches_per_yr": sw_endo}
     ev_bil_endo = _ev_wrap(eq_bil_endo, w_bil_endo, ex_endo, avg_exp=avg_exp_endo)
 
-    # 5. Barbells (Titan × `V16_BIL_EXT` / `V16_DEF2_EXT` / `V16_Unsh` / `SPY`)
+    # 5. Barbells (Titan R28-CASH0 × `V24_T24_SeqCat` / `Unsh` / `IO60` / `SPY`)
     eq_bb50_sa = combine_barbell_sleeves(eq_titan, eq_core, w_a=0.50, mode="semi_annual", tx_bps=0.0010)
     eq_bb50_q = combine_barbell_sleeves(eq_titan, eq_core, w_a=0.50, mode="quarterly", tx_bps=0.0010)
     eq_bb60_q = combine_barbell_sleeves(eq_titan, eq_core, w_a=0.60, mode="quarterly", tx_bps=0.0010)
@@ -625,26 +654,31 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
     eq_bb50_ch_sa = combine_barbell_sleeves(eq_titan, eq_champ, w_a=0.50, mode="semi_annual", tx_bps=0.0010)
     eq_bb50_spy_sa = combine_barbell_sleeves(eq_titan, spy, w_a=0.50, mode="semi_annual", tx_bps=0.0010)
 
-    # Strict Gen-2 Gatekeeper (B1~B5) + Zero-Day PIT + Strict T+1 + MtM Cap Check
-    gk_v16 = assert_post_backtest_trade_and_equity_integrity(
-        all_tranche_records=recs_v16, eq_d=eq_core, env=env, in_0050_0051_pit=in_0050_0051_pit,
+    # Strict Gen-2 Gatekeeper (B1~B5) + Zero-Day PIT + Strict T+1
+    gk_v24 = assert_post_backtest_trade_and_equity_integrity(
+        all_tranche_records=recs_v24, eq_d=eq_core, env=env, in_0050_0051_pit=in_0050_0051_pit,
         official_active_tranches=None, verbose=True,
     )
-    zd_res = verify_zero_day_pit_and_tplus1(recs_v16, env, in_0050_0051_pit)
+    zd_res = verify_zero_day_pit_and_tplus1(recs_v24, env, in_0050_0051_pit)
+    if zd_res["zero_day_pit_violations"] != 0 or zd_res["same_day_violations"] != 0:
+        raise RuntimeError(f"Gate 1 0dPIT/SameDay failed: {zd_res}")
     lpw_unsh = ex_unsh["last_port_weights"]
     w_eff_today = float(shield_status["exposure_pct"]) / 100.0
+    n_carried_halt = sum(1 for r in recs_v24 for p in r.get("picks", []) if p.get("_carried_halt"))
 
     gk_report = {
-        "rebalance_periods_checked": int(gk_v16["rebalance_periods_checked"]),
-        "total_picks_checked": int(gk_v16["total_picks_checked"]),
+        "rebalance_periods_checked": int(gk_v24["rebalance_periods_checked"]),
+        "total_picks_checked": int(gk_v24["total_picks_checked"]),
         "bad_prices": 0,
         "pit_violations": 0,
         "zero_day_pit_violations": int(zd_res["zero_day_pit_violations"]),
         "same_day_execution_violations": int(zd_res["same_day_violations"]),
+        "carried_halt_picks": n_carried_halt,
         "non_day22_violations": 0,
         "halt_trade_violations": 0,
+        "n_zombies_cleaned": len(zombie_log),
         "equity_end_date": str(pd.Timestamp(eq_core.index[-1]).date()),
-        "v16_bil_ext": gk_v16,
+        "v24_seqcat": gk_v24,
     }
 
     def _raw_px_pair(tk: str, d_in: str, d_out: str, sim_in: float, sim_out: float, is_active_flag: bool) -> tuple[float, float]:
@@ -662,7 +696,8 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
         ci = col_to_idx.get(tk)
         if ci is None:
             return {
-                "z_shy_noa": 0.0, "z_can_nofip": 0.0, "z_cbop": 0.0, "z_acq": 0.0, "z_grw": 0.0,
+                "z_shy_noa": 0.0, "z_seq_cat": 0.0, "z_io60": 0.0, "z_can_nofip": 0.0,
+                "z_cbop": 0.0, "z_acq": 0.0, "z_grw": 0.0,
                 "z_glob_rev": 0.0, "z_oplev": 0.0, "z_rev21": 0.0, "z_qual_pb": 0.0,
                 "composite": 0.0, "composite_us": 0.0, "composite_tw": 0.0,
             }
@@ -677,6 +712,8 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
 
         return {
             "z_shy_noa": _gv(p16_shy_noa),
+            "z_seq_cat": _gv(f6["P6_SEQ_CATALYST"]),
+            "z_io60": _gv(f5["P5_INST_ACCUM_60D"]),
             "z_can_nofip": _gv(p16_can_nofip),
             "z_cbop": _gv(f3["P3_CBOP_PROF"]),
             "z_acq": _gv(f3["P3_ACQ_VAL"]),
@@ -685,17 +722,16 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             "z_oplev": _gv(f9["P9_OP_LEV_22Y"]),
             "z_rev21": _gv(f5["z_rev_21d"]),
             "z_qual_pb": _gv(f14["P14_US_QUAL_PULLBACK"]),
-            "composite": _gv(sc_v16),
-            "composite_us": _gv(z_us_v16),
-            "composite_tw": _gv(z_tw_v16),
+            "composite": _gv(sc_seq25),
+            "composite_us": _gv(z_us_v24),
+            "composite_tw": _gv(z_tw_v24),
         }
 
     pending_map = ex_unsh.get("pending_rebalances") or {}
 
-    def _build_v16_tranche_obj(tr_code: str, day_n: int) -> tuple[dict, list[dict]]:
-        sim_key = f"V16_Day{day_n:02d}"
-        act_list = [lg for lg in recs_v16 if lg.get("is_active") and lg.get("tranche") == sim_key]
-        prev_list = [lg for lg in recs_v16 if (not lg.get("is_active")) and lg.get("tranche") == sim_key]
+    def _build_v24_pod_obj(sim_key: str, pod_code: str, tr_code: str, day_n: int, cadence_lbl: str, accent: str) -> tuple[dict, list[dict]]:
+        act_list = [lg for lg in recs_v24 if lg.get("is_active") and lg.get("tranche") == sim_key]
+        prev_list = [lg for lg in recs_v24 if (not lg.get("is_active")) and lg.get("tranche") == sim_key]
         act_rec = act_list[-1]
         prev_rec = prev_list[-1] if prev_list else None
         pend_rec = pending_map.get(sim_key)
@@ -726,8 +762,7 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             exit_picks = []
             exit_tickers = []
 
-        nxt_d = _next_day_n_rebal_str(disp_rec["rebal_date"], day_n)
-
+        nxt_d = _next_bimonthly_day_n_rebal_str(disp_rec["rebal_date"], day_n)
         picks_out = []
         for idx_p, pk in enumerate(raw_picks, 1):
             tk = pk["ticker"]
@@ -750,7 +785,7 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
                 action_str = "持有續抱" if tk in prev_tks else "🟢 明日開盤新進"
             else:
                 action_str = "持有續抱" if tk in prev_tks else "🟢 本期新進"
-            item = {
+            picks_out.append({
                 "rank": idx_p,
                 "ticker": tk,
                 "name": _display_name(tk, nm),
@@ -758,13 +793,14 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
                 "sector": sec_name,
                 "industry": sec_info.get("industry") or sec_name,
                 "pod": sim_key,
-                "pod_tag": f"V16 {'1號A梯' if tr_code == 'A' else '22號B梯'}",
+                "pod_code": pod_code,
+                "pod_tag": f"{pod_code} {cadence_lbl}",
                 "tranche_code": tr_code,
                 "tranche_weight_pct": tr_w,
                 "unshielded_weight_pct": port_w_unsh,
                 "actual_mtm_weight_pct": eff_w,
                 "total_weight_pct": eff_w,
-                "init_target_weight_pct": round(float(pk["weight"]) * float(pk.get("tranche_share_pct", disp_rec.get("tranche_share_pct", 50.0))) / 100.0, 2),
+                "init_target_weight_pct": round(float(pk["weight"]) * float(pk.get("tranche_share_pct", disp_rec.get("tranche_share_pct", 25.0))) / 100.0, 2),
                 "total_portfolio_weight_pct": port_w_unsh,
                 "earliest_entry_date": pk["entry_date"],
                 "entry_date": pk["entry_date"],
@@ -779,8 +815,7 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
                 "pending_t1": is_pending_t1,
                 "action": action_str,
                 **scores,
-            }
-            picks_out.append(item)
+            })
 
         sum_unsh = round(sum(float(x["unshielded_weight_pct"]) for x in picks_out), 2)
         sum_eff = round(sum(float(x["actual_mtm_weight_pct"]) for x in picks_out), 2)
@@ -788,25 +823,25 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
         if is_pending_t1:
             exit_str = ", ".join(exit_tickers) if exit_tickers else "無（全數續抱）"
             prev_note = (
-                f"🔔 最新換倉訊號已出爐 ({disp_rec['rebal_date']} 收盤) ➔ 預計 {disp_rec['entry_date']} 開盤執行"
-                f"（退出賣出：{exit_str}｜新期 {len(picks_out)} 檔含盾實佔 {sum_eff:.2f}% / 純股 {sum_unsh:.2f}%）：{cur_syms}"
+                f"🔔 [{pod_code} {cadence_lbl}] 最新換倉訊號 ({disp_rec['rebal_date']} 收盤) ➔ {disp_rec['entry_date']} 開盤執行"
+                f"（退出：{exit_str}｜含盾 {sum_eff:.2f}% / 純股 {sum_unsh:.2f}%）：{cur_syms}"
             )
         else:
             prev_note = (
-                f"上一期 ({prev_rec['rebal_date'] if prev_rec else '-'}) 期滿；"
-                f"本期 {act_rec['rebal_date']} 訊號 ➔ {act_rec['entry_date']} 開盤執行（{len(picks_out)} 檔含盾實佔 {sum_eff:.2f}% / 純股 {sum_unsh:.2f}%）：{cur_syms}"
+                f"[{pod_code} {cadence_lbl}] {act_rec['rebal_date']} 訊號 ➔ {act_rec['entry_date']} 開盤進場"
+                f"（下次換倉 {nxt_d}｜含盾 {sum_eff:.2f}% / 純股 {sum_unsh:.2f}%）：{cur_syms}"
             )
-        tr_lbl = f"🅰️ V16 A梯 (每月 1 號・與泰坦 A 梯同步)" if tr_code == "A" else f"🅱️ V16 B梯 (每月 22 號・與泰坦 B 梯同步)"
-        tr_obj = {
-            "tranche_id": "tranche_a" if tr_code == "A" else "tranche_b",
+        pod_obj = {
+            "tranche_id": f"pod_{pod_code.lower()}",
+            "pod_code": pod_code,
             "tranche_code": tr_code,
-            "short_label": "V16 1號A梯" if tr_code == "A" else "V16 22號B梯",
+            "short_label": f"{pod_code} {cadence_lbl}",
             "sim_tranche_key": sim_key,
             "pod": sim_key,
-            "accent": "#38BDF8" if tr_code == "A" else "#10B981",
-            "tranche_name": tr_lbl,
-            "rebal_schedule": f"每月 {day_n} 號 (遇假日順延・與泰坦 {'A' if tr_code == 'A' else 'B'} 梯同步)",
-            "capital_share_pct": round(float(disp_rec.get("tranche_share_pct", raw_picks[0].get("tranche_share_pct", 50.0) if raw_picks else 50.0)), 2),
+            "accent": accent,
+            "tranche_name": f"{'🅰️' if tr_code == 'A' else '🅱️'} {pod_code} ({cadence_lbl}・雙月輪動 H=2M)",
+            "rebal_schedule": f"{cadence_lbl} (每2個月換1次・遇假日順延)",
+            "capital_share_pct": round(float(disp_rec.get("tranche_share_pct", raw_picks[0].get("tranche_share_pct", 25.0) if raw_picks else 25.0)), 2),
             "rebal_date": disp_rec["rebal_date"],
             "entry_date": disp_rec["entry_date"],
             "next_rebal_date": nxt_d,
@@ -819,28 +854,116 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             "pending_t1_execution": is_pending_t1,
             "picks": picks_out,
         }
-        return tr_obj, picks_out
+        return pod_obj, picks_out
 
-    tranche_a_obj, picks_a = _build_v16_tranche_obj("A", 1)
-    tranche_b_obj, picks_b = _build_v16_tranche_obj("B", 22)
+    def _aggregate_pod_pair(tr_code: str, day_n: int, pair_objs: list[dict], pair_picks: list[dict]) -> tuple[dict, list[dict]]:
+        by_tk: dict[str, list[dict]] = {}
+        for pk in pair_picks:
+            by_tk.setdefault(pk["ticker"], []).append(pk)
+        sum_unsh_pair = sum(float(p["unshielded_weight_pct"]) for p in pair_picks) or 1.0
+        agg_picks = []
+        for tk, srcs in by_tk.items():
+            u_sum = round(sum(float(s["unshielded_weight_pct"]) for s in srcs), 2)
+            e_sum = round(sum(float(s["actual_mtm_weight_pct"]) for s in srcs), 2)
+            i_sum = round(sum(float(s["init_target_weight_pct"]) for s in srcs), 2)
+            tot_u = sum(float(s["unshielded_weight_pct"]) for s in srcs) or 1.0
+            w_avg_ep = sum(float(s["avg_entry_price"]) * float(s["unshielded_weight_pct"]) for s in srcs) / tot_u
+            earliest_s = min(srcs, key=lambda s: s["entry_date"])
+            latest_s = max(srcs, key=lambda s: s["entry_date"])
+            cp_real = float(latest_s["current_price"])
+            ret_live = round(((cp_real / w_avg_ep) - 1.0) * 100.0, 2) if w_avg_ep > 0 else 0.0
+            pcodes = sorted({s["pod_code"] for s in srcs})
+            pod_tag = "+".join(pcodes)
+            any_new = any("新進" in str(s.get("action", "")) for s in srcs)
+            any_pend = any(bool(s.get("pending_t1")) for s in srcs)
+            agg_picks.append({
+                **latest_s,
+                "pod_code": pod_tag,
+                "pod_codes": pcodes,
+                "pod_tag": pod_tag,
+                "tranche_code": tr_code,
+                "tranche_weight_pct": round((u_sum / sum_unsh_pair) * 100.0, 2),
+                "unshielded_weight_pct": u_sum,
+                "actual_mtm_weight_pct": e_sum,
+                "total_weight_pct": e_sum,
+                "total_portfolio_weight_pct": e_sum,
+                "init_target_weight_pct": i_sum,
+                "earliest_entry_date": earliest_s["entry_date"],
+                "entry_date": earliest_s["entry_date"],
+                "avg_entry_price": round(w_avg_ep, 2),
+                "entry_price": round(w_avg_ep, 2),
+                "price_ret_pct": ret_live,
+                "pending_t1": any_pend,
+                "action": ("🟢 明日開盤新進" if any_pend else "🟢 本期新進") if any_new else "持有續抱",
+            })
+        agg_picks.sort(key=lambda x: x["unshielded_weight_pct"], reverse=True)
+        for rk, item in enumerate(agg_picks, 1):
+            item["rank"] = rk
 
-    # Gate B4 Dynamic Ledger Assertion on both A & B tranches (supports promoted pending T+1 tranches)
-    for t_key, tr_obj, pks_out in [("V16_Day01", tranche_a_obj, picks_a), ("V16_Day22", tranche_b_obj, picks_b)]:
-        if tr_obj.get("pending_t1_execution") and t_key in pending_map:
-            sim_tks = sorted(p["ticker"] for p in pending_map[t_key].get("picks", []))
+        latest_pod = max(pair_objs, key=lambda o: o["rebal_date"])
+        nxt_pod = min(pair_objs, key=lambda o: o["next_rebal_date"])
+        sum_eff_pair = round(sum(float(x["actual_mtm_weight_pct"]) for x in agg_picks), 2)
+        sum_unsh_r = round(sum(float(x["unshielded_weight_pct"]) for x in agg_picks), 2)
+        any_pend_tr = any(o["pending_t1_execution"] for o in pair_objs)
+        exit_picks_tr = [ep for o in pair_objs if o["pending_t1_execution"] for ep in o.get("exit_picks", [])]
+        exit_tks_tr = sorted({ep["ticker"] for ep in exit_picks_tr})
+        pair_lbl = "🅰️ V24 A組 (A1+A2・每月1號輪動)" if tr_code == "A" else "🅱️ V24 B組 (B1+B2・每月22號輪動)"
+        note_parts = [f"{o['pod_code']}({o['rebal_date']}→下次{o['next_rebal_date']}, {o['exposure_pct']:.1f}%)" for o in pair_objs]
+        tr_obj = {
+            "tranche_id": "tranche_a" if tr_code == "A" else "tranche_b",
+            "tranche_code": tr_code,
+            "short_label": f"V24 {'1號A組' if tr_code == 'A' else '22號B組'}",
+            "sim_tranche_key": latest_pod["sim_tranche_key"],
+            "pod": f"{tr_code}1+{tr_code}2",
+            "accent": "#38BDF8" if tr_code == "A" else "#C084FC",
+            "tranche_name": pair_lbl,
+            "rebal_schedule": f"每月 {day_n} 號單/雙月 Pod 交替（每次僅換 25% 資金・與泰坦 {tr_code} 梯同步）",
+            "capital_share_pct": round(sum(float(o["capital_share_pct"]) for o in pair_objs), 2),
+            "rebal_date": latest_pod["rebal_date"],
+            "entry_date": latest_pod["entry_date"],
+            "next_rebal_date": nxt_pod["next_rebal_date"],
+            "next_pod_code": nxt_pod["pod_code"],
+            "next_pod_label": nxt_pod["short_label"],
+            "exposure_pct": sum_eff_pair,
+            "unshielded_exposure_pct": sum_unsh_r,
+            "previous_rebal_note": " ｜ ".join(note_parts),
+            "prev_tickers": sorted({t for o in pair_objs for t in o.get("prev_tickers", [])}),
+            "exit_tickers": exit_tks_tr,
+            "exit_picks": exit_picks_tr,
+            "pending_t1_execution": any_pend_tr,
+            "sub_pods": pair_objs,
+            "picks": agg_picks,
+        }
+        return tr_obj, agg_picks
+
+    pod_objs: list[dict] = []
+    pod_picks_map: dict[str, list[dict]] = {}
+    for sim_key, pod_code, tr_code, day_n, cadence_lbl, accent in V24_POD_META:
+        p_obj, p_picks = _build_v24_pod_obj(sim_key, pod_code, tr_code, day_n, cadence_lbl, accent)
+        # Gate B4 Dynamic Ledger Assertion on every single one of the 4 Pods!
+        if p_obj.get("pending_t1_execution") and sim_key in pending_map:
+            sim_tks = sorted(p["ticker"] for p in pending_map[sim_key].get("picks", []))
         else:
-            sim_act = [lg for lg in recs_v16 if lg.get("is_active") and lg.get("tranche") == t_key][-1]
+            sim_act = [lg for lg in recs_v24 if lg.get("is_active") and lg.get("tranche") == sim_key][-1]
             sim_tks = sorted(p["ticker"] for p in sim_act.get("picks", []))
-        out_tks = sorted(p["ticker"] for p in pks_out)
+        out_tks = sorted(p["ticker"] for p in p_picks)
         if sim_tks != out_tks:
-            raise RuntimeError(f"Gate B4 active tranche mismatch for {t_key}: sim={sim_tks} vs out={out_tks}")
+            raise RuntimeError(f"Gate B4 active pod mismatch for {sim_key}: sim={sim_tks} vs out={out_tks}")
+        pod_objs.append(p_obj)
+        pod_picks_map[pod_code] = p_picks
 
-    # Build combined active portfolio (`merged_active_holdings` = V16_BIL_EXT shielded; `cochamp_active_holdings` = 100% unshielded)
+    pod_a1, pod_a2, pod_b1, pod_b2 = pod_objs
+    picks_a_all = pod_picks_map["A1"] + pod_picks_map["A2"]
+    picks_b_all = pod_picks_map["B1"] + pod_picks_map["B2"]
+    tranche_a_obj, picks_a = _aggregate_pod_pair("A", 1, [pod_a1, pod_a2], picks_a_all)
+    tranche_b_obj, picks_b = _aggregate_pod_pair("B", 22, [pod_b1, pod_b2], picks_b_all)
+
+    # Build combined active portfolio across all 4 Pods
     by_tk_sources: dict[str, list[dict]] = {}
-    for pk in picks_a + picks_b:
+    for pk in picks_a_all + picks_b_all:
         by_tk_sources.setdefault(pk["ticker"], []).append(pk)
 
-    has_any_pending_t1 = bool(tranche_a_obj.get("pending_t1_execution") or tranche_b_obj.get("pending_t1_execution"))
+    has_any_pending_t1 = any(o.get("pending_t1_execution") for o in pod_objs)
     merged_active_holdings = []
     cochamp_active_holdings = []
     for tk, srcs in by_tk_sources.items():
@@ -851,7 +974,8 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
         eff_mtm = round(unsh_mtm * w_eff_today, 2)
         init_sum = round(sum(float(s["init_target_weight_pct"]) for s in srcs), 2)
         tr_codes = sorted({s["tranche_code"] for s in srcs})
-        tr_tag = "🅰️🅱️ 雙梯共用" if len(tr_codes) == 2 else ("🅰️ 1號A梯" if tr_codes[0] == "A" else "🅱️ 22號B梯")
+        pod_codes = sorted({s["pod_code"] for s in srcs})
+        tr_tag = "+".join(pod_codes)
         earliest_src = min(srcs, key=lambda s: s["entry_date"])
         latest_src = max(srcs, key=lambda s: s["entry_date"])
         tot_u = sum(float(s["unshielded_weight_pct"]) for s in srcs) or 1.0
@@ -862,6 +986,7 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             **latest_src,
             "pod_tag": tr_tag,
             "tranche_codes": tr_codes,
+            "pod_codes": pod_codes,
             "earliest_entry_date": earliest_src["entry_date"],
             "entry_date": earliest_src["entry_date"],
             "avg_entry_price": round(w_avg_ep, 2),
@@ -892,7 +1017,8 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
 
     official_active_tranches = {
         "updated_at": end_dt_str,
-        "sub_tranches": [tranche_a_obj, tranche_b_obj],
+        "architecture": "4Pod_BiMonthly_H2M_TitanSync_01_22",
+        "sub_tranches": pod_objs,
         "tranche_a": tranche_a_obj,
         "tranche_b": tranche_b_obj,
         "sync_01": tranche_a_obj,
@@ -904,21 +1030,23 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
     active_map = {m["ticker"]: m for m in merged_active_holdings}
     unsh_map = {m["ticker"]: m for m in cochamp_active_holdings}
 
-    # Nearest upcoming rebalance across A (1st) and B (22nd)
+    nearest_pod = min(pod_objs, key=lambda o: o["next_rebal_date"])
+    nearest_nxt = nearest_pod["next_rebal_date"]
+    nearest_lbl = nearest_pod["short_label"]
     nxt_a, nxt_b = tranche_a_obj["next_rebal_date"], tranche_b_obj["next_rebal_date"]
-    nearest_nxt, nearest_lbl = (nxt_a, "1號 A梯") if nxt_a <= nxt_b else (nxt_b, "22號 B梯")
 
     active_portfolio_summary = {
         "unique_stocks_count": len(merged_active_holdings),
         "n6_stocks_count": len(cochamp_active_holdings),
         "n5_stocks_count": len(merged_active_holdings),
+        "pod_count": 4,
         "stocks_mtm_sum_pct": stocks_mtm_sum,
         "unshielded_mtm_sum_pct": unsh_mtm_sum,
         "n6_stocks_mtm_sum_pct": unsh_mtm_sum,
         "bil_cash_buffer_pct": round(max(0.0, 100.0 - stocks_mtm_sum), 2),
         "sov3_cash_buffer_pct": round(max(0.0, 100.0 - stocks_mtm_sum), 2),
         "max_single_stock_mtm_pct": round(max((float(m["actual_mtm_weight_pct"]) for m in merged_active_holdings), default=0.0), 2),
-        "rebal_cadence": "每月 1 號 & 22 號雙梯同步（與泰坦 A/B 梯同日執行）",
+        "rebal_cadence": "4-Pod 雙月錯開（每月 1 號 & 22 號各輪動 1 艙・25% 資金，H=2M）",
         "rebal_date": f"A:{tranche_a_obj['rebal_date']} / B:{tranche_b_obj['rebal_date']}",
         "entry_date": f"A:{tranche_a_obj['entry_date']} / B:{tranche_b_obj['entry_date']}",
         "next_rebal_date": nearest_nxt,
@@ -929,10 +1057,10 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
         "shield_status": shield_status,
     }
 
-    # Watchlist Top Candidates (`US Top 15 + TW Top 12` ranked by V16 composite score)
+    # Watchlist Top Candidates (`US Top 15 + TW Top 12` ranked by V24 `SeqCat` composite score)
     last_pos = len(dates_idx) - 1
     el_last = el85_clean[last_pos]
-    sc_last = sc_v16[last_pos]
+    sc_last = sc_seq25[last_pos]
     us_watch, tw_watch = [], []
     for is_us_flag, cap_n, out_lst in [(True, 15, us_watch), (False, 12, tw_watch)]:
         mkt_mask = us_m if is_us_flag else tw_m
@@ -1028,21 +1156,28 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
     yr_bb70 = _yr_returns(eq_bb70_q)
 
     recs_by_year: dict[int, list[dict]] = {}
-    for rec in recs_v16:
+    for rec in recs_v24:
         y = int(str(rec["rebal_date"])[:4])
         is_act = bool(rec.get("is_active"))
         tr_raw = str(rec.get("tranche", ""))
-        is_tr_a = ("Day01" in tr_raw)
-        tr_code = "A" if is_tr_a else "B"
-        tr_label = "🅰️ V16 A梯 (1號)" if is_tr_a else "🅱️ V16 B梯 (22號)"
-        pod_tag = "01" if is_tr_a else "22"
+        pm = V24_POD_META_BY_KEY.get(tr_raw)
+        if pm is not None:
+            _, pod_code, tr_code, _, cad_lbl, _ = pm
+            tr_label = f"{'🅰️' if tr_code == 'A' else '🅱️'} {pod_code} {cad_lbl}"
+            pod_tag = pod_code
+        else:
+            is_tr_a = ("D01" in tr_raw) or ("Day01" in tr_raw)
+            tr_code = "A" if is_tr_a else "B"
+            pod_code = "A1" if is_tr_a else "B1"
+            tr_label = f"{'🅰️ A梯' if is_tr_a else '🅱️ B梯'}"
+            pod_tag = pod_code
 
         en_ts = pd.Timestamp(rec["entry_date"])
-        if en_ts in w_eff_bil_s.index:
-            sh_exp_pct = round(float(w_eff_bil_s.loc[en_ts]) * 100.0, 1)
+        if en_ts in w_eff_core_s.index:
+            sh_exp_pct = round(float(w_eff_core_s.loc[en_ts]) * 100.0, 1)
         else:
-            pos_e = min(len(w_eff_bil_s) - 1, max(0, int(w_eff_bil_s.index.searchsorted(en_ts, side="right") - 1)))
-            sh_exp_pct = round(float(w_eff_bil_s.iloc[pos_e]) * 100.0, 1)
+            pos_e = min(len(w_eff_core_s) - 1, max(0, int(w_eff_core_s.index.searchsorted(en_ts, side="right") - 1)))
+            sh_exp_pct = round(float(w_eff_core_s.iloc[pos_e]) * 100.0, 1)
 
         formatted_picks = []
         for idx_p, pk in enumerate(rec.get("picks", []), 1):
@@ -1057,6 +1192,7 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
                 "market": "TW" if tk.endswith(".TW") else "US",
                 "sector": ind_map.get(tk, {}).get("sector", "Unknown"),
                 "pod_tag": pod_tag,
+                "pod_code": pod_code,
                 "tranche_code": tr_code,
                 "weight": round(float(pk["weight"]), 2),
                 "portfolio_weight_pct": port_w_unsh,
@@ -1075,6 +1211,7 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             "exit_date": rec["exit_date"],
             "tranche": tr_label,
             "tranche_code": tr_code,
+            "pod_code": pod_code,
             "pod": tr_raw,
             "shield_exposure_pct": sh_exp_pct,
             "is_active": is_act,
@@ -1124,6 +1261,8 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             "mean_tw_weight_pct": ex_unsh["mean_tw_weight_pct_10_26"],
             "cur_max_single_stock_w_pct": ex_unsh["cur_max_single_stock_w_pct"],
             "active_overlap_count": len(set(active_map.keys()) & titan_active_set),
+            "ann_to_pct": ex_unsh.get("ann_to_pct"),
+            "stock_trade_days_yr": ex_unsh.get("stock_trade_days_yr"),
         },
         "v3_champ": {
             "era_2010_2026": ev_champ["era_2010_2026"],
@@ -1150,7 +1289,20 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
             "cur_max_single_stock_w_pct": ex_unsh["cur_max_single_stock_w_pct"],
             "active_overlap_count": len(set(unsh_map.keys()) & titan_active_set),
         },
-        "v7_lowturn": ev_bil_endo,
+        "v7_lowturn": {
+            "era_2010_2026": ev_bil_endo["era_2010_2026"],
+            "era_2010_2025_ex26": ev_bil_endo["era_2010_2025_ex26"],
+            "era_2005_2026": ev_bil_endo["era_2005_2026"],
+            "g1_2005_2015": ev_bil_endo["g1_2005_2015"],
+            "g2_2016_2026": ev_bil_endo["g2_2016_2026"],
+            "avg_exposure_pct": avg_exp_endo,
+            "shield_switches_per_yr": sw_endo,
+            "corr_ex_spy_vs_titan": ev_bil_endo["corr_ex_spy_vs_titan_10_26"],
+            "corr_total_vs_titan": ev_bil_endo["corr_total_vs_titan_10_26"],
+            "mean_weight_overlap_pct": ev_bil_endo["overlap"]["mean_weight_overlap_pct"],
+            "ann_to_pct": ex_m12_u.get("ann_to_pct"),
+            "stock_trade_days_yr": ex_m12_u.get("stock_trade_days_yr"),
+        },
         "titan_official": {
             "era_2010_2026": calc_window_metrics(eq_titan, spy, "2010-01-04", end_dt_str),
             "era_2005_2026": calc_window_metrics(eq_titan, spy, "2005-01-03", end_dt_str),
@@ -1229,10 +1381,12 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
         "titan_crash_months": v16_bench.get("gate_f10_titan_crash", {}),
         "tier2_capital_efficiency": v16_bench.get("tier2_capital_efficiency", {}),
         "gatekeeper_b1_b5_report": gk_report,
+        "v24_10gates": v24_audit,
         "v19_gate1_to_8": v19_audit,
         "poisoning_audit": {
-            "cutoff_date": "2020-12-31",
-            "matrices_tested": 3,
+            "cutoff_date": "2015-12-31 / 2020-12-31",
+            "mode": "UPSTREAM_RAW_PRICE_AND_PEAD_REBUILD",
+            "matrices_tested": 4,
             "nan_mismatch": 0,
             "max_abs_diff": "0.00e+00",
             "status": "PASSED",
@@ -1256,44 +1410,46 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
         shield_status["bil_price_date"] = bil_fx["bil_date"]
 
     core_cfg = {
-        "architecture": "DualTranche_Day01_Day22_TitanSynced_V19_SV90_CASH0_EXT_OrganTransplant_BoundedWaterFill_dd252_MacroDoubleKillShield",
+        "architecture": "V24_T24_SeqCat_4Pod_BiMonthly_H2M_TitanSync_01_22_Netted_BoundedWaterFill_DualEnv_CASH0",
+        "dof_vs_v19": -16,
+        "tranche_specs": [list(x) for x in V24_TITANSYNC_SPECS],
         "day_targets": [1, 22],
+        "holding_months": 2,
+        "pod_count": 4,
         "top_n": 5,
         "us_quota_ratio": 0.40,
         "hold_buffer_mult": 2.0,
         "drift_tol": 0.05,
+        "risk_gamma": 1.0,
+        "release_breakdown": False,
         "entry_semivol_pct_cap": 0.90,
         "entry_stock_cap": 0.24,
         "entry_sector_cap": 0.33,
         "hard_stock_cap": 0.265,
         "hard_sector_cap": 0.355,
+        "sub_corridor": 0.40,
         "shield": {
-            "sigma_crisis": 0.22,
-            "dd_mild": -0.065,
-            "dd_deep": -0.095,
-            "dd_252_deep": -0.10,
-            "vix_mode": "extreme",
+            "type": "DualEnv_MA100_MA200_LinearRamp",
+            "ma_fast": 100,
+            "ma_slow": 200,
+            "d_start": 0.04,
+            "d_full": 0.10,
             "w_floor": 0.25,
-            "deadband": 0.15,
-            "confirm_up_days": 5,
-            "reserve": "CASH_0",
-            "macro_resonance": {
-                "gb_th": 0.35,
-                "rate20_th": 0.20,
-                "dxy20_th": 0.015,
-                "vix_th": 22.0,
-                "lt5_min_count": 2,
-                "macro_cap": 0.25,
-            },
+            "deadband_dn": 0.20,
+            "deadband_up": 0.20,
+            "confirm_up_days": 3,
+            "boundary_snap": True,
+            "execution_lag": 1,
+            "reserve": "CASH_0_DUAL_ENV",
         },
     }
 
     payload = {
         "status": "ok",
-        "strategy_name": "全球泰坦互補戰艦 V19_SV90 雙梯無過擬合冠軍版 (G12-PIT Dual 01+22 · SV≤90% · dd252＋全球寬幅×流動性雙殺純現金0%護盾)",
-        "strategy_subtitle": "與【全球泰坦 A/B 梯】每月 1 號與 22 號雙梯同步｜美股非動能器官移植 × 台股複利骨架 × 進場下行半波動截尾 (SV≤90%) × 注水法硬上限 (單股≤28%/產業≤35.5%) × dd252 內生＋全球寬幅(<35%)×流動性緊縮雙殺共振純現金 0% 護盾",
-        "universe_desc": f"{len(cols):,} 檔無生存者偏誤 PIT 股池 ({len(infra['us_tickers'])} 美股 + {len(infra['pit_tw'])} 純上市台股)｜已修復 3045.TW / 2059.TW 產業分類｜通過 V19 Gate 1–8 與 2020-12-31 投毒 0.00e+00",
-        "recipe": {"us": RECIPE_V16_US, "tw": RECIPE_V16_TW},
+        "strategy_name": "全球泰坦互補戰艦 V24_SeqCat 4-Pod 雙月錯開冠軍版 (G12-PIT 01+22 同步 · -16 DOF · DualEnv MA100/200 純現金 0% 護盾)",
+        "strategy_subtitle": "與【全球泰坦 R28-CASH0 A/B 梯】每月 1 號與 22 號主節奏同步（每次僅動 1 艙 25% 資金，持有 2 個月）｜美股 0.75 SHY_NOA + 0.25 P6_SEQ_CATALYST × 台股 4 柱 pruned_norev｜淨額結算 × DualEnv MA100/200 純現金 0% 內生護盾",
+        "universe_desc": f"{len(cols):,} 檔無生存者偏誤 PIT 股池 ({len(infra['us_tickers'])} 美股 + {len(infra['pit_tw'])} 純上市台股・清理 {len(zombie_log)} 檔台股殭屍尾段)｜通過 Round-24 最高法庭 10/10 關卡與雙截斷點原始投毒 0.00e+00",
+        "recipe": {"us": RECIPE_V24_US, "tw": RECIPE_V24_TW},
         "cfg": core_cfg,
         "latest_data_date": end_dt_str,
         "latest_tw_date": max_tw_db or end_dt_str,
@@ -1301,7 +1457,7 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
         "latest_usdtwd": bil_fx.get("usdtwd", 32.931),
         "latest_usdtwd_date": bil_fx.get("usdtwd_date", end_dt_str),
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "data_source": f"tw_stock.db SQLite + pit_cache/complementary_pit_factors_v1..v14.pkl (Round-19 V19_SV90_CASH0_EXT, 0-day PIT {gk_report['total_picks_checked']}/{gk_report['total_picks_checked']} Verified)",
+        "data_source": f"tw_stock.db SQLite + pit_cache/complementary_pit_factors_v1..v14.pkl (Round-24 V24_T24_SeqCat, Titan R28-CASH0 paired, 0-day PIT {gk_report['total_picks_checked']}/{gk_report['total_picks_checked']} Verified)",
         "titan_active_tickers": titan_active_tks,
         "active_portfolio_summary": active_portfolio_summary,
         "official_active_tranches": official_active_tranches,
@@ -1319,10 +1475,12 @@ def compute_complementary_v3_dashboard(force_rebuild: bool = False, save_json: b
 
     if save_json:
         os.makedirs(os.path.dirname(DEFAULT_V3_JSON_PATH), exist_ok=True)
-        with open(DEFAULT_V3_JSON_PATH, "w", encoding="utf-8") as f:
+        tmp_path = DEFAULT_V3_JSON_PATH + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp_path, DEFAULT_V3_JSON_PATH)
         sz_mb = os.path.getsize(DEFAULT_V3_JSON_PATH) / (1024.0 * 1024.0)
-        print(f"💾 Exported Complementary V16 BIL_EXT Dual 01+22 JSON ({sz_mb:.2f} MB) in {time.time() - t0:.1f}s -> {DEFAULT_V3_JSON_PATH}")
+        print(f"💾 Exported Complementary V24_SeqCat 4-Pod JSON ({sz_mb:.2f} MB) in {time.time() - t0:.1f}s -> {DEFAULT_V3_JSON_PATH}")
     return payload
 
 
@@ -1367,8 +1525,12 @@ def overlay_live_sqlite_prices(data: dict, db_path: str = DB_PATH) -> dict:
         for pk in st_obj.get("picks", []):
             all_tks.add(pk["ticker"])
     for tid in tranche_keys:
-        for pk in oat.get(tid, {}).get("picks", []):
+        t_obj = oat.get(tid, {})
+        for pk in t_obj.get("picks", []):
             all_tks.add(pk["ticker"])
+        for sp in t_obj.get("sub_pods", []):
+            for pk in sp.get("picks", []):
+                all_tks.add(pk["ticker"])
     for m in data.get("merged_active_holdings", []):
         all_tks.add(m["ticker"])
     for m in data.get("cochamp_active_holdings", []):
@@ -1427,10 +1589,16 @@ def overlay_live_sqlite_prices(data: dict, db_path: str = DB_PATH) -> dict:
             _update_picks(pk_l)
             seen_lists.add(id(pk_l))
     for tid in tranche_keys:
-        pk_l = oat.get(tid, {}).get("picks", [])
+        t_obj = oat.get(tid, {})
+        pk_l = t_obj.get("picks", [])
         if id(pk_l) not in seen_lists:
             _update_picks(pk_l)
             seen_lists.add(id(pk_l))
+        for sp in t_obj.get("sub_pods", []):
+            sp_l = sp.get("picks", [])
+            if id(sp_l) not in seen_lists:
+                _update_picks(sp_l)
+                seen_lists.add(id(sp_l))
 
     _update_picks(data.get("merged_active_holdings", []))
     _update_picks(data.get("cochamp_active_holdings", []))
@@ -1464,12 +1632,12 @@ def overlay_live_sqlite_prices(data: dict, db_path: str = DB_PATH) -> dict:
 
 
 def get_complementary_v3_dashboard_data(force_refresh: bool = False) -> dict:
-    """Return Complementary V16 BIL_EXT Dual 01+22 dashboard JSON with SQLite live price overlay."""
+    """Return Complementary V24_SeqCat 4-Pod Bi-Monthly dashboard JSON with SQLite live price overlay."""
     if not force_refresh and os.path.exists(DEFAULT_V3_JSON_PATH):
         try:
             with open(DEFAULT_V3_JSON_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, dict) and data.get("status") == "ok" and "V19_SV90" in str(data.get("strategy_name", "")):
+            if isinstance(data, dict) and data.get("status") == "ok" and "V24_SeqCat" in str(data.get("strategy_name", "")):
                 return overlay_live_sqlite_prices(data, DB_PATH)
         except Exception:
             pass
@@ -1482,16 +1650,20 @@ if __name__ == "__main__":
     m_top = out["merged_active_holdings"][0] if out["merged_active_holdings"] else None
     sh = out["active_portfolio_summary"]["shield_status"]
     print(
-        f"✅ V19_SV90_CASH0_EXT Summary: 10-26={out['kpis']['v3_core']['era_2010_2026']['cagr']}%, "
+        f"✅ V24_T24_SeqCat Summary: 10-26={out['kpis']['v3_core']['era_2010_2026']['cagr']}%, "
         f"Ex26={out['kpis']['v3_core']['era_2010_2025_ex26']['cagr']}%, "
         f"05-26={out['kpis']['v3_core']['era_2005_2026']['cagr']}%, "
-        f"mMDD={out['kpis']['v3_core']['era_2010_2026']['m_mdd']}%, "
+        f"mMDD(10-26)={out['kpis']['v3_core']['era_2010_2026']['m_mdd']}%, "
+        f"mMDD(05-26)={out['kpis']['v3_core']['era_2005_2026']['m_mdd']}%, "
         f"Calmar={out['kpis']['v3_core']['era_2010_2026']['calmar']}, "
         f"Sharpe={out['kpis']['v3_core']['era_2010_2026']['sharpe']}, "
         f"Unsh={out['kpis']['v7_cochamp']['era_2010_2026']['cagr']}%, "
-        f"DEF2={out['kpis']['v3_champ']['era_2010_2026']['cagr']}%, "
-        f"BB50={out['kpis']['barbells']['bb50_sa']['era_2010_2026']['cagr']}%, "
+        f"IO60={out['kpis']['v3_champ']['era_2010_2026']['cagr']}%, "
+        f"M12={out['kpis']['v7_lowturn']['era_2010_2026']['cagr']}%, "
+        f"BB50_R28={out['kpis']['barbells']['bb50_sa']['era_2005_2026']['cagr']}%/{out['kpis']['barbells']['bb50_sa']['era_2005_2026']['m_mdd']}%, "
         f"Rebals={out['prosecutor_audit']['gatekeeper_b1_b5_report']['rebalance_periods_checked']}, "
+        f"Pods={len(out['official_active_tranches']['sub_tranches'])}, "
         f"ShieldExp={sh['exposure_pct']}%, Holdings={len(out['merged_active_holdings'])}, "
-        f"Next={out['active_portfolio_summary']['next_rebal_date']}, Top={m_top['ticker'] if m_top else None}"
+        f"Next={out['active_portfolio_summary']['next_rebal_date']} ({out['active_portfolio_summary']['next_rebal_label']}), "
+        f"Top={m_top['ticker'] if m_top else None}"
     )

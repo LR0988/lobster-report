@@ -4378,7 +4378,7 @@ function StockDashboard() {
   const sidebarStrategies = [
     { id: 'command_center', label: '今日決策總控台', dotColor: 'cyan' },
     { id: 'global_sovereign', label: '全球主權泰坦', dotColor: quantOverview?.byId?.global_sovereign?.dotColor || 'amber' },
-    { id: 'complementary_v3', label: '泰坦互補 V19', dotColor: quantOverview?.byId?.complementary_v3?.dotColor || 'emerald' },
+    { id: 'complementary_v3', label: '泰坦互補 V24', dotColor: quantOverview?.byId?.complementary_v3?.dotColor || 'emerald' },
     { id: 'taiwan_causal_titan', label: '台股因果泰坦', dotColor: quantOverview?.byId?.taiwan_causal_titan?.dotColor || 'amber' },
     { id: 'commodity_cta', label: '全球原物料 CTA', dotColor: quantOverview?.byId?.commodity_cta?.dotColor || 'amber' },
     { id: 'oversold_sniper', label: '恐慌快打 4.1', dotColor: quantOverview?.byId?.oversold_sniper?.dotColor || 'slate' },
@@ -4405,7 +4405,7 @@ function StockDashboard() {
   const activeMetaMap = {
     command_center: { title: '今日決策總控台', sub: '每日 5 秒看盤結論 — 6 大策略護盾燈號與買賣清單' },
     global_sovereign: { title: '全球主權泰坦', sub: '美台聯合市場動能與純現金防禦護盾' },
-    complementary_v3: { title: '全球泰坦互補 V19', sub: '雙梯輪動精選與 dd252 雙殺控管' },
+    complementary_v3: { title: '全球泰坦互補 V24_SeqCat', sub: '4-Pod 雙月輪動精選與 DualEnv 雙均線控管' },
     taiwan_causal_titan: { title: '台股因果泰坦', sub: '純產品 GICS 雙引擎鎖碼與 0050 母艦瀑布護盾' },
     commodity_cta: { title: '全球原物料 CTA', sub: '19 大期貨期限結構與 BIL 短債生息護盾' },
     oversold_sniper: { title: '台股恐慌快打 4.1', sub: '每日 20:00 極端超賣反轉雷達' },

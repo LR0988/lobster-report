@@ -45,7 +45,7 @@ export default function CommandCenterDashboard({ overview, onSelectTab }) {
           <div>
             <span className={`lq-pill ${offenseCount > 0 ? 'emerald' : 'slate'}`}>
               {activeV19 && activeV19.exposurePct > 0
-                ? `V19 雙梯總曝險 ${activeV19.exposurePct.toFixed(1)}%`
+                ? `V24 4-Pod 總曝險 ${activeV19.exposurePct.toFixed(1)}%`
                 : '全市場空倉保護本金'}
             </span>
           </div>

@@ -476,5 +476,26 @@
    - **10/10 審計全通關**：`Grid-54 = 54/54` 全勝修漏 V6.0；`K=1` 五相均 **`21.29%`** (最低 `19.90%`)；`12bps = 19.44%`；`CME-14 = 16.59%`；`24h T+1 Close = 18.10%`；`JK Drop-Top3 = 17.03% / Top5 = 13.92%`；雙截點 (`2015 & 2025`) 未來投毒 **`0.00e+00`**；`Gate 10` **主權三柱零槓桿槓鈴 (`40% Titan + 40% Comp V19 + 20% CTA V7.0`)** 達 **`31.51% CAGR / -12.38% mMDD / Sharpe 1.61 / Sortino 4.87 / Calmar 2.55`**（`2008 +16.29%`, `2022 +2.86%`, `SPY<-3% CTA +2.67%`）。
    - **部署檔案與 `2026-12-11` 實盤**：[`commodity_cta_service.py`](file:///Users/huanggin-chen/openclaw_test/commodity_cta_service.py)、[`verify_commodity_cta_v7_torture_suite.py`](file:///Users/huanggin-chen/openclaw_test/verify_commodity_cta_v7_torture_suite.py)、[`CommodityCtaDashboard.js`](file:///Users/huanggin-chen/openclaw_test/frontend/src/components/CommodityCtaDashboard.js)、Supabase 與 `lobster-report.vercel.app`；實盤 `CT=F (+17.0%) / HG=F (-6.8%) / ZW=F (-6.8%) / BIL 95.4%`。
 
+---
+
+## 🛡️ 二十三、 2026-12-25 全球泰坦互補戰艦 `V24_T24_SeqCat` (`-16 DOF` · 4-Pod `H=2M` · `DualEnv MA100/200 CASH0`) 正式部署上線
+
+1. **核心極簡架構與最高法庭裁決 (`APPROVE_FOR_LIVE_CANDIDATE`, `10/10 Gates PASS`, 較 `V19` 淨減 `-16 DOF`)**：
+   - **選股正交核心**：美股 S&P 500 PIT **`0.75 P16_US_SHY_NOA_SAFE22Y + 0.25 P6_SEQ_CATALYST`** × 台股 `0050∪0051` PIT 4 柱 **`pruned_norev`**（`P3_CBOP_PROF 30% + P3_ACQ_VAL 20% + P3_FUND_GROWTH 16% + P7_TW_REV_DIFFUSION_22Y 14%`）；剔除 `H=2M` 下冗餘之 `P9_OP_LEV` 與台股第 5 柱 `rev21/oplev`。
+   - **4-Pod 雙月錯開同步排程 (`H=2M`, `24/yr`, 主節奏與泰坦 `R28-CASH0` `01+22` 同步)**：`A1` 單數月1號 / `A2` 雙數月1號 / `B1` 單數月22號 / `B2` 雙數月22號（各 `25%` 資金、每次僅動 1 艙、同日買賣自動淨額抵銷，清理 `30` 檔台股殭屍尾段）。
+   - **零 `bfill` 內生雙均線護盾 (`DualEnv MA100/200`, `CASH0_STRICT`, `0.0%` 純現金息, `+1D lag`)**：`d_start=4%, d_full=10%, w_floor=25%, deadband=20%, confirm_up=3d, boundary_snap=True`；`complementary_v24_engine.py` 確認 `0` 處 `bfill`，並修復 `_reinvest_tranche_cash` 換手記帳。
+2. **權威實證績效（截至 `2026-12-24`, `CASH0_STRICT`, Gen-2 `528` 期 / `2,636` 筆選股 `B1~B5 PASS`）**：
+   - **`V24_T24_SeqCat` (Flagship P0)**：`10-26 = 25.24% / mMDD -12.62% / dMDD -15.61% / Calmar 2.00 / Sharpe 1.87`｜`Ex26 (10-25) = 23.35%`｜`05-26 = 23.27% (96.32x) / mMDD -15.42% / dMDD -17.64% / Calmar 1.51 / Sharpe 1.80 / WY 19/22`｜`G1 = 14.04% / G2 = 33.21%`｜`2008 = -12.38% / 2022 = -8.10% / 2026 = +58.87%`｜`avgExp = 90.4% / TO = 344.3% / Days = 24.1/yr / Overlap vs R28 = 0.44%`。
+   - **對照與備案**：純股無盾 `Unsh`: `10-26 = 29.34% / -19.52%` (`05-26 = 26.40% / 166.62x`)｜`#2 V24_T24_IO60 (-17 DOF)`: `10-26 = 25.63% / -12.33% / Ex26 = 24.16%`｜`#3 V24_M12_SeqCat (12/yr)`: `10-26 = 25.18% / -13.31% / Days = 11.9/yr`。
+   - **與現行實盤 `Titan R28-CASH0` (`43.36% / 2,678.9x / mMDD -22.58% / Cal 1.92`) 槓鈴**：
+     - `50/50 半年再平衡 (BB50_R28)`: **`05-26 = 34.39% (635.31x) / Ex26 = 32.45% / mMDD -12.06% / dMDD -18.23% / Calmar 2.85 / Sharpe 1.77 / WY 20/22`**（季再平衡 `33.92% / -11.99% / Cal 2.83`；`60/40`: `35.87% / -13.81%`；`70/30`: `37.76% / -15.89%`；vs `50/50 R28+SPY`: `27.99% / -26.43% / Cal 1.06`）。
+     - R24 研發跨引擎基準（`2026-12-23/24`）：`40% R28 + 40% V24 + 20% CTA V7` = `31.90% / -10.13% / Cal 3.15`；動態閒置現金路由 `R28-Pure-Alpha -> V24` = `47.21% / -18.77% / Cal 2.51`。
+3. **上線當日 `2026-12-24` 實盤狀態 (`14` 檔合併持股 / `DualEnv 曝險 100.0%` / 下次換倉 `2027-01-04 A1 單月1號`)**：
+   - `A1 (2026-11-02->11-03, 28.75%)`: `2207.TW / 2395.TW / 1709.TW / DLTR / HPQ`
+   - `A2 (2026-12-01->12-02, 21.77%)`: `1476.TW / AMP / DLTR / 2330.TW / 2451.TW`
+   - `B1 (2026-11-23->11-24, 32.77%)`: `2615.TW / 3034.TW / AMP / 2451.TW / GM`
+   - `B2 (2026-12-22->12-23, 13.38%)`: `2207.TW / 7750.TW / AMP / 2451.TW / GDDY`
+   - **部署檔案**：[`complementary_v24_engine.py`](file:///Users/huanggin-chen/openclaw_test/complementary_v24_engine.py)、[`complementary_v3_service.py`](file:///Users/huanggin-chen/openclaw_test/complementary_v3_service.py)、[`GlobalComplementaryV3Dashboard.js`](file:///Users/huanggin-chen/openclaw_test/frontend/src/components/GlobalComplementaryV3Dashboard.js)、[`defaultComplementaryV3Data.json`](file:///Users/huanggin-chen/openclaw_test/frontend/src/data/defaultComplementaryV3Data.json)。
+
 
 

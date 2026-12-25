@@ -56,10 +56,11 @@ function normalizeStrategies(bundle) {
   ].filter(Boolean);
   const latestDate = dates.length > 0 ? dates.sort().slice(-1)[0] : '--';
 
-  // 1. Complementary V19 (泰坦互補 V19)
+  // 1. Complementary V24_SeqCat (泰坦互補 V24_SeqCat 4-Pod H=2M)
   const v19Oat = v19?.official_active_tranches || {};
   const v19TrA = v19Oat.tranche_a || v19Oat.sync_01 || {};
   const v19TrB = v19Oat.tranche_b || v19Oat.sync_22 || {};
+  const v19Pods = Array.isArray(v19Oat.sub_tranches) ? v19Oat.sub_tranches : [];
   const v19ExpA = Number(v19TrA.exposure_pct ?? 0);
   const v19ExpB = Number(v19TrB.exposure_pct ?? 0);
   const v19TotalExp = Number(
@@ -77,39 +78,44 @@ function normalizeStrategies(bundle) {
       ticker: tk,
       name: cleanTickerName(tk, p.name),
       weightPct: Number.isFinite(w) ? Number(w.toFixed(1)) : 0,
-      action: p.action_badge || '續抱',
+      action: p.action_badge || p.pod_tag || '續抱',
     };
   });
-  const v19NextDates = [normDateStr(v19TrA.next_rebal_date), normDateStr(v19TrB.next_rebal_date)]
+  const v19NextDates = (
+    v19Pods.length > 0
+      ? v19Pods.map((pod) => normDateStr(pod.next_rebal_date))
+      : [normDateStr(v19TrA.next_rebal_date), normDateStr(v19TrB.next_rebal_date)]
+  )
     .filter((d) => d && d >= latestDate)
     .sort();
   const v19NextRebal =
     v19NextDates[0] ||
+    normDateStr(v19?.active_portfolio_summary?.next_rebal_date) ||
     normDateStr(v19TrB.next_rebal_date) ||
     normDateStr(v19TrA.next_rebal_date) ||
     '';
   const v19IsOffense = v19TotalExp > 0.5 && v19Picks.length > 0;
-  const v19Era = v19?.kpis?.v3_champ?.era_2005_2026 || v19?.kpis?.v3_core?.era_2005_2026 || {};
+  const v19Era = v19?.kpis?.v3_core?.era_2005_2026 || v19?.kpis?.v3_core?.era_2010_2026 || {};
 
   const sV19 = {
     id: 'complementary_v3',
-    shortName: '泰坦互補 V19',
-    fullName: '全球泰坦互補 V19',
+    shortName: '泰坦互補 V24',
+    fullName: '全球泰坦互補 V24_SeqCat',
     status: v19IsOffense ? 'offense' : 'shield',
     dotColor: v19IsOffense ? 'emerald' : 'amber',
     statusBadge: v19IsOffense
-      ? `精選進攻・曝險 ${v19TotalExp.toFixed(1)}%`
-      : '護盾啟動・100% 現金',
+      ? `4-Pod 進攻・曝險 ${v19TotalExp.toFixed(1)}%`
+      : 'DualEnv 護盾・100% 現金',
     summaryLine: v19IsOffense
-      ? `dd252 與宏觀濾網正常，A/B 雙梯精選 ${v19Merged.length || v19Picks.length} 檔標的（A梯 ${v19ExpA.toFixed(1)}% · B梯 ${v19ExpB.toFixed(1)}%）`
-      : 'dd252 與雙殺護盾啟動，全數轉入純現金待機',
+      ? `DualEnv MA100/200 內生護盾正常，4-Pod 雙月錯開精選 ${v19Merged.length || v19Picks.length} 檔（A組 ${v19ExpA.toFixed(1)}% · B組 ${v19ExpB.toFixed(1)}%）`
+      : 'DualEnv MA100/200 護盾啟動，保留純現金待機',
     exposurePct: v19TotalExp,
     cashPct: Math.max(0, 100 - v19TotalExp),
     picks: v19IsOffense ? v19Picks : [],
     emptyMessage: '目前無買進標的 · 資金保留純現金 0% 曝險',
-    footerLeft: v19NextRebal ? `下次換倉 ${v19NextRebal}` : '每月 1 號 / 22 號雙梯',
+    footerLeft: v19NextRebal ? `下次換倉 ${v19NextRebal}` : '每月 1 號 / 22 號 4-Pod 輪動',
     nextRebalDate: v19NextRebal,
-    nextRebalLabel: 'V19 雙梯定期調倉',
+    nextRebalLabel: 'V24 4-Pod 雙月輪動',
     kpis: [
       { label: '22Y CAGR', value: v19Era.cagr != null ? `${v19Era.cagr}%` : '--' },
       { label: '最大回撤', value: v19Era.m_mdd != null ? `${v19Era.m_mdd}%` : '--' },
