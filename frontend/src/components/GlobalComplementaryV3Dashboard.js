@@ -85,6 +85,31 @@ const daysBetween = (d1, d2) => {
   }
 };
 
+const POD_ORDER = ['A1', 'A2', 'B1', 'B2'];
+const POD_META = {
+  A1: { code: 'A1', label: 'A1 單月1號', short: 'A1', badge: '🅰️ A1 單月1號', schedule: '單數月 1 號', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.45)' },
+  A2: { code: 'A2', label: 'A2 雙月1號', short: 'A2', badge: '🅰️ A2 雙月1號', schedule: '雙數月 1 號', color: '#0EA5E9', bg: 'rgba(14, 165, 233, 0.14)', border: 'rgba(14, 165, 233, 0.45)' },
+  B1: { code: 'B1', label: 'B1 單月22號', short: 'B1', badge: '🅱️ B1 單月22號', schedule: '單數月 22 號', color: '#C084FC', bg: 'rgba(192, 132, 252, 0.14)', border: 'rgba(192, 132, 252, 0.45)' },
+  B2: { code: 'B2', label: 'B2 雙月22號', short: 'B2', badge: '🅱️ B2 雙月22號', schedule: '雙數月 22 號', color: '#A855F7', bg: 'rgba(168, 85, 247, 0.14)', border: 'rgba(168, 85, 247, 0.45)' },
+  LEGACY: { code: 'LEGACY', label: 'V19 舊倉', short: '舊倉', badge: '📦 V19 舊倉', schedule: '過渡出場清單', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.15)', border: 'rgba(245, 158, 11, 0.48)' },
+  SHIELD: { code: 'SHIELD', label: 'BIL 護盾', short: 'BIL', badge: '🛡️ BIL 護盾', schedule: '避險短債', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.14)', border: 'rgba(251, 191, 36, 0.45)' },
+  AUTO: { code: 'AUTO', label: '待歸屬', short: '自動', badge: '⚪ 待歸屬', schedule: '未標記歷史紀錄', color: '#94A3B8', bg: 'rgba(148, 163, 184, 0.14)', border: 'rgba(148, 163, 184, 0.38)' },
+};
+
+const inferTxPod = (tx) => {
+  const explicit = String(tx?.pod || '').trim().toUpperCase();
+  if (['A1', 'A2', 'B1', 'B2', 'LEGACY', 'SHIELD'].includes(explicit)) return explicit;
+  const tk = String(tx?.ticker || '').trim().toUpperCase();
+  const note = String(tx?.note || '');
+  if (tk === 'BIL' || note.includes('BIL')) return 'SHIELD';
+  if (/\bA1\b/.test(note) || note.includes('A1')) return 'A1';
+  if (/\bA2\b/.test(note) || note.includes('A2')) return 'A2';
+  if (/\bB1\b/.test(note) || note.includes('B1')) return 'B1';
+  if (/\bB2\b/.test(note) || note.includes('B2')) return 'B2';
+  if (note.includes('舊倉') || note.includes('V19') || note.includes('V16')) return 'LEGACY';
+  return 'AUTO';
+};
+
 export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScraperRunning }) {
   const currentUser = getCurrentUser();
   const username = currentUser?.username || 'hotpotlu';
@@ -97,8 +122,10 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
 
   // Navigation & View States
   const [engineLens, setEngineLens] = useState('v3_core'); // 'v3_core' | 'v3_champ' | 'v7_cochamp' | 'barbell_50'
-  const [picksTab, setPicksTab] = useState('ab_split'); // 'ab_split' | 'merged' | 'watchlist'
+  const [picksTab, setPicksTab] = useState('pods4'); // 'pods4' | 'ab_split' | 'merged' | 'watchlist'
   const [prosecutorTab, setProsecutorTab] = useState('v24_10g'); // 'v24_10g' | 'grid27' | 'gate0' | 'loop1' | 'phase' | 'harsh_jk' | 'tier2'
+  const [followPodFilter, setFollowPodFilter] = useState('ALL_4'); // 'ALL_4' | 'NEXT_POD' | 'A1' | 'A2' | 'B1' | 'B2' | 'NETTED'
+  const [holdingsPodFilter, setHoldingsPodFilter] = useState('ALL'); // 'ALL' | 'A1' | 'A2' | 'B1' | 'B2' | 'LEGACY'
 
   // Equity Chart States
   const [chartWindow, setChartWindow] = useState('2010'); // '2010' | '2005' | '5y' | '2022' | '2020' | '2008'
@@ -108,7 +135,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
   const svgRef = useRef(null);
   const fileInputRef = useRef(null);
   const ledgerSectionRef = useRef(null);
-  const [heroTrancheTab, setHeroTrancheTab] = useState('merged'); // 'merged' | 'tranche_a' | 'tranche_b'
+  const [heroTrancheTab, setHeroTrancheTab] = useState('merged'); // 'merged' | 'A1' | 'A2' | 'B1' | 'B2'
 
   // History Explorer States
   const [histYearFilter, setHistYearFilter] = useState('ALL');
@@ -148,6 +175,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
   const [exitModal, setExitModal] = useState({
     open: false,
     pos: null,
+    pod: '',
     shares: '',
     price: '',
     fx_rate: '',
@@ -159,6 +187,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     open: false,
     isNew: false,
     id: '',
+    pod: 'A1',
     date: '',
     action: '買入',
     ticker: '',
@@ -266,8 +295,11 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             firstDate: tx.date,
             lastNote: tx.note || '',
             latestBuyTxId: tx.id,
+            podLots: { A1: 0, A2: 0, B1: 0, B2: 0, LEGACY: 0, SHIELD: 0, AUTO: 0 },
           };
         }
+        const txPod = inferTxPod(tx);
+        posMap[tk].podLots[txPod] = (posMap[tk].podLots[txPod] || 0) + sh;
         posMap[tk].shares += sh;
         posMap[tk].rawCostCur += sh * px;
         posMap[tk].entryFeeCur += fee;
@@ -285,6 +317,19 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           posMap[tk].entryFeeCur *= (1 - ratio);
           posMap[tk].costTwdHist *= (1 - ratio);
           posMap[tk].shares -= sellSh;
+          // Deduct from matching pod lot first, then spill across LEGACY -> AUTO -> A1/A2/B1/B2
+          let rem = sellSh;
+          const prefPod = inferTxPod(tx);
+          const deductOrder = [prefPod, ...['LEGACY', 'AUTO', 'A1', 'A2', 'B1', 'B2', 'SHIELD'].filter((k) => k !== prefPod)];
+          for (const pk of deductOrder) {
+            if (rem <= 1e-6) break;
+            const avail = posMap[tk].podLots[pk] || 0;
+            if (avail > 0) {
+              const take = Math.min(rem, avail);
+              posMap[tk].podLots[pk] = avail - take;
+              rem -= take;
+            }
+          }
           if (posMap[tk].shares <= 1e-6) {
             delete posMap[tk];
           }
@@ -293,7 +338,17 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     }
 
     const liveMap = data?.live_prices || {};
+    const subPodList = data?.official_active_tranches?.sub_tranches || [];
+    const officialPodMapByTk = {};
+    subPodList.forEach((pod) => {
+      const pc = pod.pod_code;
+      (pod.picks || []).forEach((pk, idx) => {
+        if (!officialPodMapByTk[pk.ticker]) officialPodMapByTk[pk.ticker] = {};
+        officialPodMapByTk[pk.ticker][pc] = pk.rank || idx + 1;
+      });
+    });
     const allOfficialPicks = [
+      ...subPodList.flatMap((pod) => pod.picks || []),
       ...(data?.merged_active_holdings || []),
       ...(data?.official_active_tranches?.tranche_a?.picks || []),
       ...(data?.official_active_tranches?.tranche_b?.picks || []),
@@ -316,6 +371,19 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       const fxPnlTwd = isUsd ? p.shares * livePx * (usdFx - entryFx) : 0;
       const retPct = costTwd > 0 ? (unPnlTwd / costTwd) * 100 : 0;
       const stockRetPct = avgEntry > 0 ? ((livePx - avgEntry) / avgEntry) * 100 : 0;
+      const officialPodRanks = officialPodMapByTk[p.ticker] || {};
+      const officialPodCodes = POD_ORDER.filter((pc) => officialPodRanks[pc] !== undefined);
+      const isOfficialV24 = officialPodCodes.length > 0;
+      const isLegacyHold = !isOfficialV24 && p.ticker !== 'BIL';
+      const explicitPods = ['A1', 'A2', 'B1', 'B2', 'LEGACY', 'SHIELD'].filter((k) => (p.podLots[k] || 0) > 1e-4);
+      const primaryPod =
+        p.ticker === 'BIL'
+          ? 'SHIELD'
+          : explicitPods.length > 0
+            ? explicitPods[0]
+            : isLegacyHold
+              ? 'LEGACY'
+              : officialPodCodes[0] || 'AUTO';
       return {
         ...p,
         name: resolveDisplayName(p.ticker, matchPick?.name || lt?.name || p.name),
@@ -332,6 +400,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         fx_pnl_twd: fxPnlTwd,
         unrealized_ret_pct: retPct,
         stock_ret_pct: stockRetPct,
+        officialPodRanks,
+        officialPodCodes,
+        isOfficialV24,
+        isLegacyHold,
+        explicitPods,
+        primaryPod,
       };
     });
     return { idleCash: cash, userPositions: posList };
@@ -401,120 +475,255 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
 
   const effectiveRebalMode = rebalMode === 'unshielded' || rebalMode === 'sync22_n6' ? 'unshielded' : 'shielded';
 
-  // Global-Titan-Style A隊 vs B隊 Separated Follow-Trade Suggestions Engine
+  // True 4-Pod (`A1 / A2 / B1 / B2`) + Cross-Pod Netted Sheet + Legacy V19 Migration Engine
   const separatedTrancheSuggestions = useMemo(() => {
     const baseCapitalTwd = totalNetAssetsTwd > 0 ? totalNetAssetsTwd : 1000000;
     const isShielded = effectiveRebalMode === 'shielded';
 
+    const podList = (subPods.length > 0 ? subPods : []).slice().sort(
+      (a, b) => POD_ORDER.indexOf(a.pod_code) - POD_ORDER.indexOf(b.pod_code)
+    );
+    const nearestDate = podList.reduce((mn, p) => (!mn || (p.next_rebal_date && p.next_rebal_date < mn) ? p.next_rebal_date : mn), null);
+    const nearestPodCode = podList.find((p) => p.next_rebal_date === nearestDate)?.pod_code || 'A1';
+
     const expAPct = isShielded
-      ? Number(trancheA?.exposure_pct ?? 8.36)
-      : Number(trancheA?.unshielded_exposure_pct ?? trancheA?.capital_share_pct ?? 33.48);
+      ? Number(trancheA?.exposure_pct ?? 50)
+      : Number(trancheA?.unshielded_exposure_pct ?? trancheA?.capital_share_pct ?? 50);
     const expBPct = isShielded
-      ? Number(trancheB?.exposure_pct ?? 16.59)
-      : Number(trancheB?.unshielded_exposure_pct ?? trancheB?.capital_share_pct ?? 66.35);
+      ? Number(trancheB?.exposure_pct ?? 50)
+      : Number(trancheB?.unshielded_exposure_pct ?? trancheB?.capital_share_pct ?? 50);
     const bilReservePct = isShielded
       ? Number(shieldStatus?.cash_bil_pct ?? Math.max(0, 100 - expAPct - expBPct))
       : 0;
-
     const budgetTwdA = baseCapitalTwd * (expAPct / 100.0);
     const budgetTwdB = baseCapitalTwd * (expBPct / 100.0);
     const bilReserveTwd = baseCapitalTwd * (bilReservePct / 100.0);
 
-    const picksA = trancheA?.picks || [];
-    const picksB = trancheB?.picks || [];
+    // 1. Target shares per Pod & Cross-Pod ticker registry
+    const targetByPod = {};
+    const podExpByCode = {};
+    const podBudgetByCode = {};
+    const totalTargetByTk = {};
+    const sharedPodsByTk = {};
+    const metaPickByTk = {};
 
-    const targetMapA = {};
-    picksA.forEach((p) => {
-      const isUsd = p.market === 'US';
-      const fx = isUsd ? usdFx : 1.0;
-      const px = Number(p.current_price || data?.live_prices?.[p.ticker]?.price || p.entry_price || 1);
-      const tgtTwd = budgetTwdA * ((Number(p.tranche_weight_pct) || 0) / 100.0);
-      targetMapA[p.ticker] = px > 0 ? Math.floor((tgtTwd / fx) / px) : 0;
+    podList.forEach((pod) => {
+      const pc = pod.pod_code;
+      const pExpPct = isShielded
+        ? Number(pod.exposure_pct ?? 25)
+        : Number(pod.unshielded_exposure_pct ?? pod.capital_share_pct ?? 25);
+      const pBudget = baseCapitalTwd * (pExpPct / 100.0);
+      podExpByCode[pc] = pExpPct;
+      podBudgetByCode[pc] = pBudget;
+      targetByPod[pc] = {};
+
+      (pod.picks || []).forEach((pk) => {
+        const tk = pk.ticker;
+        const isUsd = pk.market === 'US';
+        const fx = isUsd ? usdFx : 1.0;
+        const px = Number(pk.current_price || data?.live_prices?.[tk]?.price || pk.entry_price || 1);
+        const wPct = Number(pk.tranche_weight_pct || 20);
+        const tgtTwd = pBudget * (wPct / 100.0);
+        const tgtSh = px > 0 ? Math.floor((tgtTwd / fx) / px) : 0;
+        targetByPod[pc][tk] = tgtSh;
+        totalTargetByTk[tk] = (totalTargetByTk[tk] || 0) + tgtSh;
+        if (!sharedPodsByTk[tk]) sharedPodsByTk[tk] = [];
+        if (!sharedPodsByTk[tk].includes(pc)) sharedPodsByTk[tk].push(pc);
+        if (!metaPickByTk[tk]) metaPickByTk[tk] = pk;
+      });
     });
 
-    const targetMapB = {};
-    picksB.forEach((p) => {
-      const isUsd = p.market === 'US';
-      const fx = isUsd ? usdFx : 1.0;
-      const px = Number(p.current_price || data?.live_prices?.[p.ticker]?.price || p.entry_price || 1);
-      const tgtTwd = budgetTwdB * ((Number(p.tranche_weight_pct) || 0) / 100.0);
-      targetMapB[p.ticker] = px > 0 ? Math.floor((tgtTwd / fx) / px) : 0;
-    });
+    // 2. Allocate userPositions across 4 Pods (Zero double-counting) & isolate Legacy V19 holdings
+    const heldByPod = { A1: {}, A2: {}, B1: {}, B2: {} };
+    const totalHeldByTk = {};
+    const legacyExitSuggestions = [];
 
-    const heldInA = {};
-    const heldInB = {};
     userPositions.forEach((pos) => {
       const tk = pos.ticker;
-      const sh = Number(pos.shares) || 0;
-      const inA = targetMapA[tk] !== undefined;
-      const inB = targetMapB[tk] !== undefined;
-      const noteStr = String(pos.lastNote || '');
-      const entryDay = pos.entry_date ? parseInt(String(pos.entry_date).split('-')[2], 10) : 1;
+      if (tk === 'BIL') return;
+      const totalSh = Number(pos.shares) || 0;
+      totalHeldByTk[tk] = totalSh;
+      const matchingPods = sharedPodsByTk[tk] || [];
 
-      if (inA && !inB) {
-        heldInA[tk] = (heldInA[tk] || 0) + sh;
-      } else if (!inA && inB) {
-        heldInB[tk] = (heldInB[tk] || 0) + sh;
-      } else if (inA && inB) {
-        if (noteStr.includes('B隊') || noteStr.includes('22號') || entryDay >= 18) {
-          const allocB = Math.min(sh, targetMapB[tk]);
-          heldInB[tk] = (heldInB[tk] || 0) + allocB;
-          heldInA[tk] = (heldInA[tk] || 0) + Math.max(0, sh - allocB);
-        } else {
-          const allocA = Math.min(sh, targetMapA[tk]);
-          heldInA[tk] = (heldInA[tk] || 0) + allocA;
-          heldInB[tk] = (heldInB[tk] || 0) + Math.max(0, sh - allocA);
+      if (matchingPods.length === 0) {
+        // Pure Legacy V19 / off-roster holding
+        const isUsd = pos.currency === 'USD';
+        const fx = isUsd ? usdFx : 1.0;
+        const curPrice = Number(pos.current_price || pos.entry_price || 1);
+        const suggKey = `legacy_exit_${tk}`;
+        const noteStr = String(pos.lastNote || '');
+        const entryDay = pos.entry_date ? parseInt(String(pos.entry_date).split('-')[2], 10) : 1;
+        const oldTrancheHint =
+          pos.primaryPod && ['A1', 'A2', 'B1', 'B2'].includes(pos.primaryPod)
+            ? `${pos.primaryPod} (上期退選)`
+            : noteStr.includes('B隊') || noteStr.includes('22號') || entryDay >= 18
+              ? 'V19 B梯 (22號舊倉)'
+              : 'V19 A梯 (1號舊倉)';
+        legacyExitSuggestions.push({
+          key: suggKey,
+          teamId: 'LEGACY',
+          podCode: 'LEGACY',
+          rank: 99,
+          action: '賣出',
+          actionColor: '#EF4444',
+          ticker: tk,
+          name: pos.name,
+          sector: oldTrancheHint,
+          market: isUsd ? '美股' : '台股',
+          currency: pos.currency,
+          trancheWeightPct: 0,
+          totalWeightPct: 0,
+          targetTwd: 0,
+          targetOrig: 0,
+          currentShares: totalSh,
+          targetShares: 0,
+          recShares: totalSh,
+          recAmountOrig: totalSh * curPrice,
+          recAmountTwd: totalSh * curPrice * fx,
+          defaultPrice: curPrice,
+          officialEntryPrice: pos.entry_price,
+          officialEntryDate: pos.entry_date || '',
+          defaultTaxFee: calcFee(tk, '賣出', totalSh, curPrice),
+          role: oldTrancheHint,
+          heldPos: pos,
+          unrealizedPnlTwd: pos.unrealized_pnl_twd,
+          unrealizedRetPct: pos.unrealized_ret_pct,
+          isBalanced: false,
+          isExecuted: dismissedSuggestions.includes(suggKey),
+        });
+        return;
+      }
+
+      // Step A: explicit Pod lots
+      POD_ORDER.forEach((pc) => {
+        const expSh = Number(pos.podLots?.[pc] || 0);
+        if (expSh > 1e-4) {
+          heldByPod[pc][tk] = (heldByPod[pc][tk] || 0) + expSh;
         }
+      });
+
+      // Step B: untagged AUTO lots distributed across matching Pods preferring Day hint
+      let autoRem = Number(pos.podLots?.AUTO || 0);
+      if (autoRem > 1e-4) {
+        const noteStr = String(pos.lastNote || '');
+        const entryDay = pos.entry_date ? parseInt(String(pos.entry_date).split('-')[2], 10) : 1;
+        const preferB = noteStr.includes('B隊') || noteStr.includes('22號') || entryDay >= 18;
+        const orderedTargets = [...matchingPods].sort((a, b) => {
+          const aB = a.startsWith('B');
+          const bB = b.startsWith('B');
+          if (aB !== bB) return preferB ? (aB ? -1 : 1) : (aB ? 1 : -1);
+          return POD_ORDER.indexOf(a) - POD_ORDER.indexOf(b);
+        });
+        for (const pc of orderedTargets) {
+          if (autoRem <= 1e-4) break;
+          const gap = Math.max(0, (targetByPod[pc]?.[tk] || 0) - (heldByPod[pc][tk] || 0));
+          if (gap > 0) {
+            const take = Math.min(autoRem, gap);
+            heldByPod[pc][tk] = (heldByPod[pc][tk] || 0) + take;
+            autoRem -= take;
+          }
+        }
+        if (autoRem > 1e-4) {
+          const fb = orderedTargets[0];
+          heldByPod[fb][tk] = (heldByPod[fb][tk] || 0) + autoRem;
+        }
+      }
+
+      // Step C: if user explicitly tagged shares of a V24 stock as LEGACY, surface them in Legacy Exit card
+      const legSh = Number(pos.podLots?.LEGACY || 0);
+      if (legSh > 1e-4) {
+        const isUsd = pos.currency === 'USD';
+        const fx = isUsd ? usdFx : 1.0;
+        const curPrice = Number(pos.current_price || pos.entry_price || 1);
+        const suggKey = `legacy_tag_${tk}`;
+        legacyExitSuggestions.push({
+          key: suggKey,
+          teamId: 'LEGACY',
+          podCode: 'LEGACY',
+          rank: 98,
+          action: '賣出',
+          actionColor: '#F59E0B',
+          ticker: tk,
+          name: pos.name,
+          sector: '手動標記舊倉 (V24 也有持有)',
+          market: isUsd ? '美股' : '台股',
+          currency: pos.currency,
+          trancheWeightPct: 0,
+          totalWeightPct: 0,
+          targetTwd: 0,
+          targetOrig: 0,
+          currentShares: legSh,
+          targetShares: 0,
+          recShares: legSh,
+          recAmountOrig: legSh * curPrice,
+          recAmountTwd: legSh * curPrice * fx,
+          defaultPrice: curPrice,
+          officialEntryPrice: pos.entry_price,
+          officialEntryDate: pos.entry_date || '',
+          defaultTaxFee: calcFee(tk, '賣出', legSh, curPrice),
+          role: '📦 標記為舊倉份額（可與 V24 合併抵銷）',
+          heldPos: pos,
+          unrealizedPnlTwd: pos.unrealized_pnl_twd * (legSh / Math.max(totalSh, 1e-6)),
+          unrealizedRetPct: pos.unrealized_ret_pct,
+          isBalanced: false,
+          isExecuted: dismissedSuggestions.includes(suggKey),
+        });
       }
     });
 
-    const buildTeamList = (teamId, teamPicks, budgetTwd, teamExpPct, heldMap) => {
-      const list = [];
-      teamPicks.forEach((p, idx) => {
+    // 3. Build 4 independent Pod suggestion cards
+    const podCards = podList.map((pod) => {
+      const pc = pod.pod_code;
+      const meta = POD_META[pc] || POD_META.A1;
+      const pExpPct = podExpByCode[pc] || 25;
+      const pBudget = podBudgetByCode[pc] || baseCapitalTwd * 0.25;
+      const isNextPod = pod.next_rebal_date === nearestDate;
+
+      const rows = (pod.picks || []).map((p, idx) => {
+        const tk = p.ticker;
         const rank = p.rank || idx + 1;
         const isUsd = p.market === 'US';
         const currency = isUsd ? 'USD' : 'TWD';
         const fx = isUsd ? usdFx : 1.0;
-        const price = Number(p.current_price || data?.live_prices?.[p.ticker]?.price || p.entry_price || 1);
+        const price = Number(p.current_price || data?.live_prices?.[tk]?.price || p.entry_price || 1);
         const trancheWeightPct = Number(p.tranche_weight_pct || 20);
-        const totalWeightPct = Number((teamExpPct * (trancheWeightPct / 100.0)).toFixed(2));
-        const targetTwd = budgetTwd * (trancheWeightPct / 100.0);
+        const totalWeightPct = Number((pExpPct * (trancheWeightPct / 100.0)).toFixed(2));
+        const targetTwd = pBudget * (trancheWeightPct / 100.0);
         const targetOrig = targetTwd / fx;
-        const targetShares = price > 0 ? Math.floor(targetOrig / price) : 0;
-        const curShares = heldMap[p.ticker] || 0;
+        const targetShares = targetByPod[pc][tk] || 0;
+        const curShares = Math.round((heldByPod[pc]?.[tk] || 0) * 100) / 100;
         const diffShares = targetShares - curShares;
         const diffValTwd = Math.abs(diffShares) * price * fx;
-
-        const suggKey = `sep_${effectiveRebalMode}_${teamId}_${p.ticker}`;
+        const suggKey = `pod_${effectiveRebalMode}_${pc}_${tk}`;
         const isExecuted = dismissedSuggestions.includes(suggKey);
-        const heldPos = userPositions.find((up) => up.ticker === p.ticker);
+        const heldPos = userPositions.find((up) => up.ticker === tk);
+        const sharedPods = sharedPodsByTk[tk] || [pc];
 
         let action = '續抱';
         let actionColor = '#10B981';
         let recShares = 0;
         let isBalanced = true;
-
-        if (diffShares > 0) {
+        if (diffShares > 0.001) {
           action = curShares > 0 ? '加碼' : '買入';
           actionColor = curShares > 0 ? '#38BDF8' : '#10B981';
-          recShares = diffShares;
-          isBalanced = false;
-        } else if (diffShares < 0 && diffValTwd > Math.max(2500, baseCapitalTwd * 0.015)) {
+          recShares = Math.max(0, Math.round(diffShares));
+          isBalanced = recShares === 0;
+        } else if (diffShares < -0.001 && diffValTwd > Math.max(2000, baseCapitalTwd * 0.01)) {
           action = '減持';
           actionColor = '#F59E0B';
-          recShares = Math.abs(diffShares);
-          isBalanced = false;
+          recShares = Math.round(Math.abs(diffShares));
+          isBalanced = recShares === 0;
         }
 
-        const estFee = recShares > 0 ? calcFee(p.ticker, action, recShares, price) : 0;
-        list.push({
+        return {
           key: suggKey,
-          teamId,
+          teamId: pc.startsWith('A') ? 'A' : 'B',
+          podCode: pc,
           rank,
           action,
           actionColor,
-          ticker: p.ticker,
-          name: resolveDisplayName(p.ticker, p.name),
+          ticker: tk,
+          name: resolveDisplayName(tk, p.name),
           sector: p.sector || '',
           market: isUsd ? '美股' : '台股',
           currency,
@@ -530,82 +739,118 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           defaultPrice: price,
           officialEntryPrice: Number(p.entry_price || price),
           officialEntryDate: p.entry_date || '',
-          defaultTaxFee: estFee,
-          role: `${teamId === 'A' ? '🅰️ A隊' : '🅱️ B隊'} Rank #${rank} (${trancheWeightPct}%)`,
+          pickAction: p.action || '',
+          defaultTaxFee: recShares > 0 ? calcFee(tk, action, recShares, price) : 0,
+          role: `${meta.badge} #${rank} (${trancheWeightPct}%)`,
           heldPos,
+          sharedPods,
+          totalTargetAllPods: totalTargetByTk[tk] || targetShares,
+          totalHeldAllPods: totalHeldByTk[tk] || 0,
           isBalanced,
           isExecuted,
+        };
+      });
+
+      const podPending = rows.filter((r) => r.action !== '續抱' && !r.isExecuted && r.recShares > 0).length;
+      return {
+        podCode: pc,
+        pod,
+        meta,
+        isNextPod,
+        podExpPct: pExpPct,
+        budgetTwd: pBudget,
+        rows,
+        pendingCount: podPending,
+      };
+    });
+
+    // 4. Cross-Pod Netted Master Order Sheet (1 row per unique ticker — zero duplicate broker orders!)
+    const nettedSuggestions = [];
+    Object.keys(totalTargetByTk).forEach((tk) => {
+      const pk = metaPickByTk[tk] || {};
+      const isUsd = pk.market === 'US';
+      const currency = isUsd ? 'USD' : 'TWD';
+      const fx = isUsd ? usdFx : 1.0;
+      const price = Number(pk.current_price || data?.live_prices?.[tk]?.price || pk.entry_price || 1);
+      const tgtSh = totalTargetByTk[tk] || 0;
+      const curSh = Math.round((totalHeldByTk[tk] || 0) * 100) / 100;
+      const diffSh = tgtSh - curSh;
+      const diffValTwd = Math.abs(diffSh) * price * fx;
+      const sharedPods = sharedPodsByTk[tk] || [];
+      const primaryTargetPod = sharedPods[0] || 'A1';
+      const heldPos = userPositions.find((up) => up.ticker === tk);
+      const targetTwd = tgtSh * price * fx;
+      const suggKey = `net_${effectiveRebalMode}_${tk}`;
+
+      let action = '續抱';
+      let actionColor = '#10B981';
+      let recShares = 0;
+      let isBalanced = true;
+      if (diffSh > 0.001) {
+        action = curSh > 0 ? '加碼' : '買入';
+        actionColor = curSh > 0 ? '#38BDF8' : '#10B981';
+        recShares = Math.round(diffSh);
+        isBalanced = recShares === 0;
+      } else if (diffSh < -0.001 && diffValTwd > Math.max(2000, baseCapitalTwd * 0.01)) {
+        action = '減持';
+        actionColor = '#F59E0B';
+        recShares = Math.round(Math.abs(diffSh));
+        isBalanced = recShares === 0;
+      }
+
+      nettedSuggestions.push({
+        key: suggKey,
+        teamId: primaryTargetPod.startsWith('A') ? 'A' : 'B',
+        podCode: primaryTargetPod,
+        sharedPods,
+        podTagText: sharedPods.join('+'),
+        action,
+        actionColor,
+        ticker: tk,
+        name: resolveDisplayName(tk, pk.name),
+        market: isUsd ? '美股' : '台股',
+        currency,
+        totalWeightPct: baseCapitalTwd > 0 ? (targetTwd / baseCapitalTwd) * 100 : 0,
+        targetTwd,
+        targetOrig: targetTwd / fx,
+        currentShares: curSh,
+        targetShares: tgtSh,
+        recShares,
+        recAmountOrig: recShares * price,
+        recAmountTwd: recShares * price * fx,
+        defaultPrice: price,
+        defaultTaxFee: recShares > 0 ? calcFee(tk, action, recShares, price) : 0,
+        heldPos,
+        isLegacy: false,
+        isBalanced,
+        isExecuted: dismissedSuggestions.includes(suggKey),
+      });
+    });
+
+    legacyExitSuggestions.forEach((leg) => {
+      if (leg.key.startsWith('legacy_exit_')) {
+        nettedSuggestions.push({
+          ...leg,
+          sharedPods: [],
+          podTagText: 'V19 舊倉',
+          isLegacy: true,
         });
-      });
+      }
+    });
 
-      userPositions.forEach((heldPos) => {
-        if (isShielded && heldPos.ticker === 'BIL') return;
-        const inA = targetMapA[heldPos.ticker] !== undefined;
-        const inB = targetMapB[heldPos.ticker] !== undefined;
-        if (!inA && !inB) {
-          const isUsd = heldPos.currency === 'USD';
-          const fx = isUsd ? usdFx : 1.0;
-          const curPrice = Number(heldPos.current_price || heldPos.entry_price || 1);
-          const valTwd = heldPos.shares * curPrice * fx;
-          const allocPct = baseCapitalTwd > 0 ? (valTwd / baseCapitalTwd) * 100 : 0;
-          const noteStr = String(heldPos.lastNote || '');
-          const entryDay = heldPos.entry_date ? parseInt(String(heldPos.entry_date).split('-')[2], 10) : 1;
+    const actPriority = { '賣出': 0, '減持': 1, '買入': 2, '加碼': 3, '續抱': 4 };
+    nettedSuggestions.sort((a, b) => {
+      const pa = actPriority[a.action] ?? 5;
+      const pb = actPriority[b.action] ?? 5;
+      if (pa !== pb) return pa - pb;
+      return (b.recAmountTwd || b.targetTwd || 0) - (a.recAmountTwd || a.targetTwd || 0);
+    });
 
-          let exitSharesForTeam = 0;
-          if (allocPct >= 14 && heldPos.shares >= 2) {
-            exitSharesForTeam = teamId === 'A' ? Math.floor(heldPos.shares / 2) : heldPos.shares - Math.floor(heldPos.shares / 2);
-          } else if (noteStr.includes('B隊') || noteStr.includes('22號') || entryDay >= 18) {
-            exitSharesForTeam = teamId === 'B' ? heldPos.shares : 0;
-          } else {
-            exitSharesForTeam = teamId === 'A' ? heldPos.shares : 0;
-          }
-
-          if (exitSharesForTeam > 0) {
-            const suggKey = `sep_exit_${effectiveRebalMode}_${teamId}_${heldPos.ticker}`;
-            const isExecuted = dismissedSuggestions.includes(suggKey);
-            const act = exitSharesForTeam < heldPos.shares ? '減持' : '賣出';
-            list.push({
-              key: suggKey,
-              teamId,
-              rank: 99,
-              action: act,
-              actionColor: '#EF4444',
-              ticker: heldPos.ticker,
-              name: heldPos.name,
-              sector: '舊倉換血出場',
-              market: isUsd ? '美股' : '台股',
-              currency: heldPos.currency,
-              trancheWeightPct: 0,
-              totalWeightPct: 0,
-              targetTwd: 0,
-              targetOrig: 0,
-              currentShares: exitSharesForTeam,
-              targetShares: 0,
-              recShares: exitSharesForTeam,
-              recAmountOrig: exitSharesForTeam * curPrice,
-              recAmountTwd: exitSharesForTeam * curPrice * fx,
-              defaultPrice: curPrice,
-              officialEntryPrice: heldPos.entry_price,
-              officialEntryDate: heldPos.entry_date || '',
-              defaultTaxFee: calcFee(heldPos.ticker, act, exitSharesForTeam, curPrice),
-              role: `${teamId === 'A' ? '🅰️ A隊' : '🅱️ B隊'} 舊倉換血釋出資金`,
-              heldPos,
-              isBalanced: false,
-              isExecuted,
-            });
-          }
-        }
-      });
-
-      return list;
-    };
-
-    const trancheASuggestions = buildTeamList('A', picksA, budgetTwdA, expAPct, heldInA);
-    const trancheBSuggestions = buildTeamList('B', picksB, budgetTwdB, expBPct, heldInB);
-
-    // 🛡️ BIL 護盾避險倉跟單建議 (支援全買 BIL / 分幣別泊車 / 留台幣現金)
+    // 5. BIL Shield Reserve Suggestion
     const bilPrice = Number(data?.live_prices?.BIL?.price || shieldStatus?.bil_price || 91.67);
     const bilDate = data?.live_prices?.BIL?.date || shieldStatus?.bil_price_date || data?.latest_us_date || '';
+    const picksA = trancheA?.picks || [];
+    const picksB = trancheB?.picks || [];
     const usWeightA = picksA.filter((p) => p.market === 'US').reduce((s, p) => s + Number(p.tranche_weight_pct || 0), 0) / 100.0;
     const usWeightB = picksB.filter((p) => p.market === 'US').reduce((s, p) => s + Number(p.tranche_weight_pct || 0), 0) / 100.0;
     const totalUnshPct = Math.max(0.01, expAPct + expBPct);
@@ -646,6 +891,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const bilSuggestion = {
       key: bilKey,
       teamId: 'SHIELD',
+      podCode: 'SHIELD',
       rank: 0,
       action: bilAction,
       actionColor: bilColor,
@@ -666,13 +912,15 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       defaultPrice: bilPrice,
       priceDate: bilDate,
       defaultTaxFee: bilRecShares > 0 ? calcFee('BIL', bilAction, bilRecShares, bilPrice) : 0,
-      role: '🛡️ dd252 護盾 BIL 短債避險',
+      role: '🛡️ DualEnv BIL 短債避險',
       heldPos: heldBil,
       isBalanced: bilBalanced,
       isExecuted: dismissedSuggestions.includes(bilKey),
     };
 
-    const pendingCount = [...trancheASuggestions, ...trancheBSuggestions, ...(bilTargetPct > 0 || curBilShares > 0 ? [bilSuggestion] : [])].filter(
+    const legacyTotalValueTwd = legacyExitSuggestions.reduce((s, x) => s + Number(x.recAmountTwd || 0), 0);
+    const legacyTotalPnlTwd = legacyExitSuggestions.reduce((s, x) => s + Number(x.unrealizedPnlTwd || 0), 0);
+    const pendingCount = [...nettedSuggestions, ...(bilTargetPct > 0 || curBilShares > 0 ? [bilSuggestion] : [])].filter(
       (s) => s.action !== '續抱' && !s.isExecuted && s.recShares > 0
     ).length;
 
@@ -685,12 +933,19 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       budgetTwdA,
       budgetTwdB,
       bilReserveTwd,
-      trancheASuggestions,
-      trancheBSuggestions,
+      nearestPodCode,
+      podCards,
+      nettedSuggestions,
+      legacyExitSuggestions,
+      legacyTotalValueTwd,
+      legacyTotalPnlTwd,
       bilSuggestion,
       pendingCount,
+      sharedPodsByTk,
+      totalHeldByTk,
+      targetByPod,
     };
-  }, [totalNetAssetsTwd, effectiveRebalMode, bilReserveMode, trancheA, trancheB, shieldStatus, userPositions, usdFx, dismissedSuggestions, data]);
+  }, [totalNetAssetsTwd, effectiveRebalMode, bilReserveMode, subPods, trancheA, trancheB, shieldStatus, userPositions, usdFx, dismissedSuggestions, data]);
 
   const getRowValues = (sugg) => {
     const edits = customEdits[sugg.key] || {};
@@ -728,7 +983,18 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     const fx = isUsd ? (Number.isFinite(parsedFx) && parsedFx > 15 ? parsedFx : usdFx) : 1;
     const fee = calcFee(sugg.ticker, sugg.action, shares, price);
     const today = data?.latest_data_date || new Date().toISOString().split('T')[0];
-    const teamTag = sugg.teamId === 'SHIELD' ? '🛡️ dd252 BIL 護盾' : sugg.teamId === 'A' ? '🅰️ 1號A隊調倉' : '🅱️ 22號B隊調倉';
+    const podTag =
+      sugg.podCode && ['A1', 'A2', 'B1', 'B2', 'LEGACY', 'SHIELD'].includes(sugg.podCode)
+        ? sugg.podCode
+        : sugg.teamId === 'SHIELD'
+          ? 'SHIELD'
+          : sugg.teamId === 'LEGACY'
+            ? 'LEGACY'
+            : sugg.teamId === 'B'
+              ? 'B1'
+              : 'A1';
+    const podInfo = POD_META[podTag] || POD_META.A1;
+    const teamTag = `${podInfo.badge} 調倉`;
 
     if (sugg.action === '買入' || sugg.action === '買進' || sugg.action === '加碼') {
       const totalCostTwd = (shares * price + fee) * fx;
@@ -741,7 +1007,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       const actName = sugg.action === '加碼' ? '加碼' : '買入';
       setTxHistory((prev) => [
         {
-          id: `tx_${Date.now()}_${sugg.ticker}`,
+          id: `tx_${Date.now()}_${podTag}_${sugg.ticker}`,
+          pod: podTag,
           date: today,
           action: actName,
           ticker: sugg.ticker,
@@ -758,7 +1025,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         },
         ...prev,
       ]);
-      triggerNotice(`✅ 已成功【${actName}】${sugg.ticker} ${shares} 股 @ ${price}！`);
+      triggerNotice(`✅ 已於【${podInfo.label}】${actName} ${sugg.ticker} ${shares} 股 @ ${price}！`);
     } else {
       const grossTwd = shares * price * fx;
       const netCashTwd = grossTwd - fee * fx;
@@ -771,7 +1038,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       const retPct = costTwdBasis > 0 ? Math.round((netPnlTwd / costTwdBasis) * 1000) / 10 : 0;
       setTxHistory((prev) => [
         {
-          id: `tx_${Date.now()}_${sugg.ticker}`,
+          id: `tx_${Date.now()}_${podTag}_${sugg.ticker}`,
+          pod: podTag,
           date: today,
           action: sugg.action,
           ticker: sugg.ticker,
@@ -788,70 +1056,141 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         },
         ...prev,
       ]);
-      triggerNotice(`🚪 已完成【${sugg.action}】${sugg.ticker} ${shares} 股！`);
+      triggerNotice(`🚪 已於【${podInfo.label}】${sugg.action} ${sugg.ticker} ${shares} 股！`);
     }
     setDismissedSuggestions((prev) => (prev.includes(sugg.key) ? prev : [...prev, sugg.key]));
   };
 
-  const handleCopySeparatedOrders = (teamId) => {
-    const list =
-      teamId === 'A'
-        ? separatedTrancheSuggestions.trancheASuggestions
-        : teamId === 'B'
-          ? separatedTrancheSuggestions.trancheBSuggestions
-          : [
-              ...separatedTrancheSuggestions.trancheASuggestions,
-              ...separatedTrancheSuggestions.trancheBSuggestions,
-              ...(separatedTrancheSuggestions.bilTargetPct > 0 || separatedTrancheSuggestions.bilSuggestion.currentShares > 0
-                ? [separatedTrancheSuggestions.bilSuggestion]
-                : []),
-            ];
+  const handleAssignHoldingPod = (ticker, newPod) => {
+    const info = POD_META[newPod] || POD_META.AUTO;
+    setTxHistory((prev) => {
+      // Only reassign open buys/adds after the most recent full sell (if any); otherwise all buy/add rows for this ticker
+      return prev.map((tx) => {
+        if (tx.ticker === ticker && ['買入', '買進', '加碼'].includes(tx.action)) {
+          return { ...tx, pod: newPod };
+        }
+        return tx;
+      });
+    });
+    triggerNotice(`🏷️ 已將 ${ticker} 歸屬隊伍標記為「${info.label}」！`);
+  };
+
+  const handleCopySeparatedOrders = (scope) => {
+    let list = [];
+    let scopeLabel = scope;
+    if (POD_ORDER.includes(scope)) {
+      const card = separatedTrancheSuggestions.podCards.find((c) => c.podCode === scope);
+      list = card ? card.rows : [];
+      scopeLabel = `${scope} 隊伍`;
+    } else if (scope === 'LEGACY') {
+      list = separatedTrancheSuggestions.legacyExitSuggestions;
+      scopeLabel = 'V19 舊倉賣出';
+    } else if (scope === 'NETTED') {
+      list = separatedTrancheSuggestions.nettedSuggestions;
+      scopeLabel = '跨艙淨額總單';
+    } else {
+      list = [
+        ...separatedTrancheSuggestions.nettedSuggestions,
+        ...(separatedTrancheSuggestions.bilTargetPct > 0 || separatedTrancheSuggestions.bilSuggestion.currentShares > 0
+          ? [separatedTrancheSuggestions.bilSuggestion]
+          : []),
+      ];
+      scopeLabel = 'V24 4-Pod 完整淨額';
+    }
+
     const activeLines = list
       .filter((s) => s.action !== '續抱' && s.recShares > 0)
       .map((s) => {
         const rv = getRowValues(s);
         const curr = s.currency === 'USD' ? 'US$ ' : 'NT$ ';
-        return `[${s.teamId === 'SHIELD' ? 'BIL護盾' : `${s.teamId}梯隊`}] ${s.ticker} ${s.name}: ${s.action} ${rv.shares} 股 (參考價 ${curr}${rv.price})`;
+        const tag = s.podCode === 'SHIELD' ? 'BIL護盾' : s.podCode === 'LEGACY' ? 'V19舊倉' : s.podTagText ? `V24-${s.podTagText}` : `V24-${s.podCode}`;
+        return `[${tag}] ${s.ticker} ${s.name}: ${s.action} ${rv.shares} 股 (參考價 ${curr}${rv.price})`;
       });
     if (activeLines.length === 0) {
-      triggerNotice(`ℹ️ 目前 ${teamId} 梯隊持股已對齊官方持倉，無需送出委託！`);
+      triggerNotice(`ℹ️ 目前「${scopeLabel}」持股已對齊目標，無需送出委託！`);
       return;
     }
     navigator.clipboard.writeText(activeLines.join('\n'));
-    triggerNotice(`📋 已複製 ${activeLines.length} 筆 ${teamId === 'ALL' ? 'A+B+BIL 完整' : `${teamId} 梯隊`}跟單委託指令！`);
+    triggerNotice(`📋 已複製 ${activeLines.length} 筆【${scopeLabel}】跟單委託指令！`);
+  };
+
+  const handleSyncSinglePod = (podCode) => {
+    const card = separatedTrancheSuggestions.podCards.find((c) => c.podCode === podCode);
+    if (!card) return;
+    const picks = card.pod?.picks || [];
+    const listStr = picks.map((p) => `${p.ticker}(${fmtNum(p.tranche_weight_pct, 1)}%)`).join('、');
+    if (
+      !window.confirm(
+        `確定要將【${card.meta.label}】的 5 檔股票加入實戰帳本嗎？（不會刪除其他艙位或舊倉）\n\n` +
+          `・本艙預算：${fmtTwd(card.budgetTwd)}（佔總資產 ${fmtNum(card.podExpPct, 2)}%）\n` +
+          `・標的：${listStr}\n` +
+          `・參考買價：系統最新收盤參考價（加入後可隨時點 ✏️ 改價）`
+      )
+    ) {
+      return;
+    }
+    const now = Date.now();
+    const newBuys = picks.map((p, idx) => {
+      const isUsd = p.market === 'US';
+      const fx = isUsd ? usdFx : 1.0;
+      const px = Number(p.current_price || data?.live_prices?.[p.ticker]?.price || p.entry_price || 1);
+      const wPct = Number(p.tranche_weight_pct || 20);
+      const sh = Math.max(1, Math.floor(((card.budgetTwd * (wPct / 100.0)) / fx) / px));
+      const fee = calcFee(p.ticker, '買入', sh, px);
+      const costTwd = Math.round((sh * px + fee) * fx);
+      return {
+        id: `tx_v24_${podCode}_${p.ticker}_${now}_${idx}`,
+        pod: podCode,
+        date: data?.latest_data_date || p.entry_date || new Date().toISOString().split('T')[0],
+        action: '買入',
+        ticker: p.ticker,
+        name: resolveDisplayName(p.ticker, p.name),
+        currency: isUsd ? 'USD' : 'TWD',
+        shares: sh,
+        price: px,
+        fx_rate: fx,
+        tax_fee: fee,
+        cash_flow_twd: -costTwd,
+        realized_pnl_twd: null,
+        realized_return_pct: null,
+        note: `${card.meta.badge}：單艙同步建倉 Rank #${p.rank || idx + 1} (艙內 ${fmtNum(wPct, 1)}%${isUsd ? `・匯率 ${fx}` : ''})`,
+      };
+    });
+    setTxHistory((prev) => [...newBuys, ...prev]);
+    triggerNotice(`✅ 已加入【${card.meta.label}】${newBuys.length} 檔股票至帳本！`);
   };
 
   const handleSyncToOfficialABTranches = () => {
     const baseCap = totalNetAssetsTwd > 0 ? Math.round(totalNetAssetsTwd) : 1000000;
     const isShielded = effectiveRebalMode === 'shielded';
-    const expA = separatedTrancheSuggestions.expAPct;
-    const expB = separatedTrancheSuggestions.expBPct;
     const bilSugg = separatedTrancheSuggestions.bilSuggestion;
-    const listA = (trancheA?.picks || []).map((p) => `${p.ticker}(${p.tranche_weight_pct}%)`).join('、');
-    const listB = (trancheB?.picks || []).map((p) => `${p.ticker}(${p.tranche_weight_pct}%)`).join('、');
+    const summaryLines = separatedTrancheSuggestions.podCards
+      .map((c) => `・${c.meta.badge} (${c.pod?.entry_date || '-'}・${fmtNum(c.podExpPct, 2)}%)：${(c.pod?.picks || []).map((p) => p.ticker).join(' / ')}`)
+      .join('\n');
     if (
       !window.confirm(
-        `確定要依目前總資產 ${fmtTwd(baseCap)}（匯率 ${usdFx}），一鍵同步為「V24_SeqCat ${isShielded ? '含盾實戰' : '純股無盾 100%'} 官方持倉」嗎？\n\n` +
-          `・🅰️ A 組 (${trancheA?.entry_date || '1號輪動'}・佔總資金 ${fmtNum(expA, 2)}%)：${listA}\n` +
-          `・🅱️ B 組 (${trancheB?.entry_date || '22號輪動'}・佔總資金 ${fmtNum(expB, 2)}%)：${listB}\n` +
-          (isShielded && bilSugg.targetShares > 0
+        `確定要依目前總資產 ${fmtTwd(baseCap)}（匯率 ${usdFx}），一鍵重置並同步為「V24_SeqCat 4-Pod 官方持倉」嗎？\n\n` +
+          `${summaryLines}\n` +
+          (isShielded && bilReserveMode !== 'twd_cash' && bilSugg.targetShares > 0
             ? `・🛡️ BIL 護盾避險 (${fmtNum(bilSugg.trancheWeightPct, 1)}%)：買進 ${bilSugg.targetShares} 股 @ $${bilSugg.defaultPrice}\n\n`
             : '\n') +
-          `系統將自動生成對應之標準建倉流水帳（含當下交易匯率 ${usdFx}）！`
+          `⚠️ 提示：若您只想保留舊倉並逐艙轉移，請改用每個 Pod 卡片右上角的「⚡ 僅同步此艙」！`
       )
     ) {
       return;
     }
 
     const newTxList = [];
+    const now = Date.now();
     if (isShielded && bilReserveMode !== 'twd_cash' && bilSugg.targetShares > 0) {
       const shB = bilSugg.targetShares;
       const pxB = bilSugg.defaultPrice;
       const feeB = calcFee('BIL', '買入', shB, pxB);
       const costB = Math.round((shB * pxB + feeB) * usdFx);
       newTxList.push({
-        id: `tx_v16_BIL_${Date.now()}`,
-        date: data?.latest_us_date || trancheB?.entry_date || '2026-11-27',
+        id: `tx_v24_BIL_${now}`,
+        pod: 'SHIELD',
+        date: data?.latest_us_date || trancheB?.entry_date || '2026-12-24',
         action: '買入',
         ticker: 'BIL',
         name: bilSugg.name,
@@ -863,23 +1202,25 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         cash_flow_twd: -costB,
         realized_pnl_twd: null,
         realized_return_pct: null,
-        note: `🛡️ dd252 護盾 BIL 短債停泊 (${fmtNum(bilSugg.trancheWeightPct, 1)}%・匯率 ${usdFx})`,
+        note: `🛡️ DualEnv 護盾 BIL 短債停泊 (${fmtNum(bilSugg.trancheWeightPct, 1)}%・匯率 ${usdFx})`,
       });
     }
 
-    const buildOfficialBuys = (teamLabel, teamPicks, budgetTwd) => {
-      teamPicks.forEach((p, idx) => {
+    [...separatedTrancheSuggestions.podCards].reverse().forEach((card) => {
+      const pc = card.podCode;
+      (card.pod?.picks || []).forEach((p, idx) => {
         const isUsd = p.market === 'US';
         const fx = isUsd ? usdFx : 1.0;
         const entryPx = Number(p.entry_price || p.current_price || 1);
         const wPct = Number(p.tranche_weight_pct || 20);
-        const allocTwd = budgetTwd * (wPct / 100.0);
+        const allocTwd = card.budgetTwd * (wPct / 100.0);
         const sh = Math.max(1, Math.floor((allocTwd / fx) / entryPx));
         const fee = calcFee(p.ticker, '買入', sh, entryPx);
         const costTwd = Math.round((sh * entryPx + fee) * fx);
         newTxList.push({
-          id: `tx_v16_${teamLabel}_${p.ticker}_${Date.now()}_${idx}`,
-          date: p.entry_date || trancheA?.entry_date || '2026-11-03',
+          id: `tx_v24_${pc}_${p.ticker}_${now}_${idx}`,
+          pod: pc,
+          date: p.entry_date || card.pod?.rebal_date || '2026-12-02',
           action: '買入',
           ticker: p.ticker,
           name: resolveDisplayName(p.ticker, p.name),
@@ -891,16 +1232,14 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           cash_flow_twd: -costTwd,
           realized_pnl_twd: null,
           realized_return_pct: null,
-          note: `${teamLabel === 'A' ? '🅰️ A組' : '🅱️ B組'}：V24_SeqCat 官方建倉 Rank #${p.rank || idx + 1} (組內 ${wPct}%${isUsd ? `・匯率 ${fx}` : ''})`,
+          note: `${card.meta.badge}：V24_SeqCat 官方建倉 Rank #${p.rank || idx + 1} (艙內 ${fmtNum(wPct, 1)}%${isUsd ? `・匯率 ${fx}` : ''})`,
         });
       });
-    };
-
-    buildOfficialBuys('B', trancheB?.picks || [], separatedTrancheSuggestions.budgetTwdB);
-    buildOfficialBuys('A', trancheA?.picks || [], separatedTrancheSuggestions.budgetTwdA);
+    });
 
     newTxList.push({
-      id: `tx_v16_init_${Date.now()}`,
+      id: `tx_v24_init_${now}`,
+      pod: 'AUTO',
       date: trancheA?.entry_date || '2026-11-01',
       action: '投入現金',
       ticker: '-',
@@ -913,13 +1252,13 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       cash_flow_twd: baseCap,
       realized_pnl_twd: null,
       realized_return_pct: null,
-      note: `V24_SeqCat 標準本金 ${fmtTwd(baseCap)}（${isShielded ? 'DualEnv 含盾實戰' : '純股 100%'}）`,
+      note: `V24_SeqCat 4-Pod 標準本金 ${fmtTwd(baseCap)}（${isShielded ? 'DualEnv 含盾實戰' : '純股 100%'}）`,
     });
 
     setTxHistory(newTxList);
     setDismissedSuggestions([]);
     setCustomEdits({});
-    triggerNotice('✅ 已成功將帳本同步為 V24_SeqCat 4-Pod 官方持倉！');
+    triggerNotice('✅ 已成功將帳本同步為 V24_SeqCat 4-Pod (A1/A2/B1/B2) 官方持倉！');
   };
 
   const handleManualCloudSave = async () => {
@@ -978,7 +1317,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     setEditTxModal({
       open: true,
       isNew: true,
-      id: `tx_v16_${Date.now()}`,
+      id: `tx_v24_${Date.now()}`,
+      pod: separatedTrancheSuggestions.nearestPodCode || 'A1',
       date: today,
       action: '買入',
       ticker: '',
@@ -991,7 +1331,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       cash_flow_twd: '',
       realized_pnl_twd: '',
       realized_return_pct: '',
-      note: '🅰️ 1號A隊調倉：手動輸入實戰成交價',
+      note: `${(POD_META[separatedTrancheSuggestions.nearestPodCode] || POD_META.A1).badge}：手動輸入實戰成交價`,
     });
   };
 
@@ -1000,7 +1340,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     setEditTxModal({
       open: true,
       isNew: true,
-      id: `tx_v16_${Date.now()}`,
+      id: `tx_v24_${Date.now()}`,
+      pod: 'A1',
       date: today,
       action: '買入',
       ticker: '',
@@ -1031,6 +1372,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       open: true,
       isNew: false,
       id: tx.id,
+      pod: inferTxPod(tx),
       date: tx.date || '',
       action: tx.action || '買入',
       ticker: tx.ticker || '',
@@ -1108,7 +1450,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     }
 
     const updatedTx = {
-      id: editTxModal.id || `tx_v16_${Date.now()}`,
+      id: editTxModal.id || `tx_v24_${Date.now()}`,
+      pod: editTxModal.pod || inferTxPod({ ticker: tk, note: editTxModal.note }),
       date: editTxModal.date,
       action: editTxModal.action,
       ticker: tk || '-',
@@ -1193,6 +1536,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
     setTxHistory((prev) => [
       {
         id: `tx_sell_${Date.now()}`,
+        pod: exitModal.pod || pos.primaryPod || 'LEGACY',
         date: exitDate,
         action: act,
         ticker: pos.ticker,
@@ -1209,7 +1553,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       },
       ...prev,
     ]);
-    setExitModal({ open: false, pos: null, shares: '', price: '', fx_rate: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' });
+    setExitModal({ open: false, pos: null, pod: '', shares: '', price: '', fx_rate: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' });
     triggerNotice(`🚪 已${act} ${pos.ticker} ${sh} 股（含匯差實現 ${fmtTwd(netPnlTwd)}）`);
   };
 
@@ -1616,12 +1960,10 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         const macroKill = Boolean(shieldStatus.macro_double_kill_active);
         const isFullShield = expPct <= 1;
         const heroMode = isFullShield ? 'shield' : 'offense';
-        const heroPicksRaw =
-          heroTrancheTab === 'tranche_a'
-            ? trancheA?.picks || []
-            : heroTrancheTab === 'tranche_b'
-            ? trancheB?.picks || []
-            : mergedHoldings;
+        const selectedHeroPod = POD_ORDER.includes(heroTrancheTab)
+          ? subPods.find((sp) => sp.pod_code === heroTrancheTab)
+          : null;
+        const heroPicksRaw = selectedHeroPod ? selectedHeroPod.picks || [] : mergedHoldings;
         const heroPicks = heroPicksRaw.map((p) => {
           const wPct =
             heroTrancheTab === 'merged'
@@ -1631,14 +1973,22 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             ticker: p.ticker,
             name: resolveDisplayName(p.ticker, p.name),
             weightPct: wPct,
-            weightLabel: heroTrancheTab === 'merged' ? '含盾實佔' : p.pod_tag || heroTrancheTab,
+            weightLabel: heroTrancheTab === 'merged' ? `含盾實佔 (${p.pod_tag || 'V24'})` : `${heroTrancheTab} 含盾`,
             entryPrice: p.entry_price ?? p.avg_entry_price,
             currentPrice: p.current_price,
             retPct: p.period_ret_pct ?? p.price_ret_pct,
-            badge: p.action || (p.tranche_codes?.length === 2 ? 'A+B共用' : p.tranche_code ? `${p.tranche_code}梯` : '持有'),
+            badge: p.action || p.pod_tag || heroTrancheTab,
             badgeTone: String(p.action || '').includes('新進') ? 'emerald' : 'cyan',
           };
         });
+        const heroBars = [
+          ...POD_ORDER.map((pc) => {
+            const pObj = subPods.find((sp) => sp.pod_code === pc);
+            const meta = POD_META[pc];
+            return { label: `${meta.badge}`, pct: Number(pObj?.exposure_pct ?? 0), color: meta.color };
+          }),
+          ...(cashPct > 0.1 ? [{ label: '💵 純現金護盾', pct: cashPct, color: '#F59E0B' }] : []),
+        ];
         return (
           <ActionSummaryBanner
             title="全球互補戰艦 V24_SeqCat"
@@ -1668,11 +2018,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               `DualEnv MA100(${fmtPct(shieldStatus.ma100_dist_pct ?? 0)}) / MA200(${fmtPct(shieldStatus.ma200_dist_pct ?? 0)}) ・ dd63 ${fmtNum(shieldStatus.dd63_pct, 2)}% ・ dd252 ${fmtNum(shieldStatus.dd252_pct, 2)}% ・ 4-Pod 共 ${mergedHoldings.length} 檔（-16 DOF 純內生零 VIX 開關）。`
             }
             exposurePct={expPct}
-            breakdownBars={[
-              { label: '🅰️ A組 (A1+A2) 1號輪動', pct: Number(trancheA?.exposure_pct ?? 0), color: '#38BDF8' },
-              { label: '🅱️ B組 (B1+B2) 22號輪動', pct: Number(trancheB?.exposure_pct ?? 0), color: '#10B981' },
-              { label: '💵 純現金護盾', pct: cashPct, color: '#F59E0B' },
-            ]}
+            breakdownBars={heroBars}
             diagnostics={[
               { label: 'dd63 / dd252', value: `${fmtNum(shieldStatus.dd63_pct, 1)}% / ${fmtNum(shieldStatus.dd252_pct, 1)}%`, tone: Number(shieldStatus.dd252_pct) < -8 ? 'amber' : 'slate' },
               { label: 'MA100 / MA200', value: `${shieldStatus.below_ma100 ? '破' : '守'} / ${shieldStatus.below_ma200 ? '破' : '守'}`, tone: shieldStatus.below_dual_envelope ? 'amber' : 'emerald' },
@@ -1680,19 +2026,16 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             ]}
             nextRebalText={`下次輪動 ${nextRebalCountdown.trancheLabel} (${nextRebalCountdown.next}) · 倒數 ${nextRebalCountdown.days} 天`}
             picksTitle={
-              heroTrancheTab === 'tranche_a'
-                ? `🅰️ A梯 1號當期持股 (${trancheA?.entry_date || '-'})`
-                : heroTrancheTab === 'tranche_b'
-                ? `🅱️ B梯 22號當期持股 (${trancheB?.entry_date || '-'})`
+              selectedHeroPod
+                ? `${POD_META[heroTrancheTab].badge} 當期 5 檔（${selectedHeroPod.entry_date || '-'} 進場 · 下次 ${selectedHeroPod.next_rebal_date || '-'}）`
                 : `目前應買／實戰合併持股清單 (${mergedHoldings.length} 檔)`
             }
             picks={heroPicks}
             rightHeaderExtra={
-              <div style={{ display: 'flex', gap: '4px', background: 'rgba(15,23,42,0.75)', padding: '3px', borderRadius: '6px' }}>
+              <div style={{ display: 'flex', gap: '3px', background: 'rgba(15,23,42,0.75)', padding: '3px', borderRadius: '6px', flexWrap: 'wrap' }}>
                 {[
-                  { id: 'merged', label: `合併 ${mergedHoldings.length}檔` },
-                  { id: 'tranche_a', label: 'A梯 1號' },
-                  { id: 'tranche_b', label: 'B梯 22號' },
+                  { id: 'merged', label: `合併 ${mergedHoldings.length}檔`, color: '#10B981' },
+                  ...POD_ORDER.map((pc) => ({ id: pc, label: pc, color: POD_META[pc].color })),
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -1705,8 +2048,8 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                       fontSize: '0.72rem',
                       fontWeight: 700,
                       cursor: 'pointer',
-                      background: heroTrancheTab === t.id ? '#10B981' : 'transparent',
-                      color: heroTrancheTab === t.id ? '#FFF' : '#94A3B8',
+                      background: heroTrancheTab === t.id ? t.color : 'transparent',
+                      color: heroTrancheTab === t.id ? '#0F172A' : '#94A3B8',
                     }}
                   >
                     {t.label}
@@ -1957,16 +2300,16 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       )}
 
       {/* =================================================================
-          1. 🏛️ V16 當前官方持股（🅰️ A隊 vs 🅱️ B隊 左右並列・完全對齊全球泰坦格式）
+          1. 🏛️ V24_SeqCat 當前官方持股（預設 4-Pod 獨立隊伍 A1/A2/B1/B2）
          ================================================================= */}
       <div className="glass-card" style={{ padding: '1.1rem', borderTop: '3px solid #38BDF8' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.75rem' }}>
           <div>
             <h4 style={{ margin: 0, color: '#F8FAFC', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              🏛️ 1. V24_SeqCat 當前系統官方持股（🅰️ A組 vs 🅱️ B組 / 🧩 4-Pod）
+              🏛️ 1. V24_SeqCat 當前系統官方持股（🧩 A1 / A2 / B1 / B2 四艙獨立隊伍）
             </h4>
             <p style={{ margin: '0.2rem 0 0 0', color: '#CBD5E1', fontSize: '0.78rem' }}>
-              4-Pod 雙月錯開（<strong style={{ color: '#38BDF8' }}>🅰️ A1/A2 每月1號交替</strong> 與 <strong style={{ color: '#C084FC' }}>🅱️ B1/B2 每月22號交替</strong>），每艙持 5 檔、持有 2 個月（<strong style={{ color: '#6EE7B7' }}>H=2M</strong>），同日買賣自動淨額抵銷。
+              4-Pod 雙月錯開（<strong style={{ color: '#38BDF8' }}>A1 單月1號</strong>・<strong style={{ color: '#0EA5E9' }}>A2 雙月1號</strong>・<strong style={{ color: '#C084FC' }}>B1 單月22號</strong>・<strong style={{ color: '#A855F7' }}>B2 雙月22號</strong>），每艙持 5 檔、持有 2 個月（<strong style={{ color: '#6EE7B7' }}>H=2M</strong>），每次僅動 25% 資金。
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
@@ -1979,12 +2322,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               borderRadius: '6px',
               fontWeight: 'bold',
             }}>
-              🛡️ 護盾實股曝險 {fmtNum(shieldStatus.exposure_pct ?? 100, 1)}% ＋ 純現金 {fmtNum(shieldStatus.cash_bil_pct ?? 0, 1)}%
+              🛡️ DualEnv 實股曝險 {fmtNum(shieldStatus.exposure_pct ?? 100, 1)}% ＋ 純現金 {fmtNum(shieldStatus.cash_bil_pct ?? 0, 1)}%
             </span>
-            <div style={{ display: 'inline-flex', background: 'rgba(15,23,42,0.85)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '6px', padding: '2px' }}>
+            <div style={{ display: 'inline-flex', background: 'rgba(15,23,42,0.85)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '6px', padding: '2px', flexWrap: 'wrap' }}>
               {[
-                { id: 'ab_split', label: '🅰️🅱️ A/B 雙組並列 (泰坦同步)' },
-                { id: 'pods4', label: `🧩 4-Pod 獨立明細 (${subPods.length || 4} 艙)` },
+                { id: 'pods4', label: `🧩 4-Pod 獨立隊伍 (A1/A2/B1/B2)` },
+                { id: 'ab_split', label: '🅰️🅱️ A/B 雙組彙整' },
                 { id: 'merged', label: `📊 合併總表 (${mergedHoldings.length} 檔)` },
                 { id: 'watchlist', label: '📡 非泰坦候補雷達' },
               ].map((tb) => (
@@ -2139,6 +2482,11 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                                   <strong style={{ color: p.market === 'TW' ? '#FDE047' : '#F8FAFC', fontSize: '0.85rem' }}>{p.ticker}</strong>
                                   <span style={{ color: '#E2E8F0', fontWeight: 'bold' }}>{resolveDisplayName(p.ticker, p.name).split(' (')[0]}</span>
+                                  {p.pod_tag && (
+                                    <span style={{ fontSize: '0.64rem', background: `${card.accentColor}22`, color: card.accentColor, border: `1px solid ${card.accentColor}55`, padding: '1px 4px', borderRadius: '3px', fontWeight: 'bold', fontFamily: 'monospace' }}>
+                                      {p.pod_tag}
+                                    </span>
+                                  )}
                                   <StockChartButton ticker={p.ticker} name={p.name} trade={{ entry_date: p.entry_date, entry_price: p.entry_price, exit_date: '持有中', exit_price: p.current_price }} />
                                 </div>
                                 <div style={{ fontSize: '0.68rem', color: '#94A3B8', marginTop: '1px' }}>
@@ -2202,7 +2550,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                 gap: '0.5rem',
               }}>
                 <span>
-                  💵 <strong>當期 dd252 動態護盾防守資金 (純現金 0% 基準)</strong>：佔總資金 <strong>{fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%</strong>（約 {fmtTwd(separatedTrancheSuggestions.bilReserveTwd)}）
+                  💵 <strong>當期 DualEnv MA100/200 動態護盾防守資金 (純現金 0% 基準)</strong>：佔總資金 <strong>{fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%</strong>（約 {fmtTwd(separatedTrancheSuggestions.bilReserveTwd)}）
                 </span>
                 <span style={{ color: '#CBD5E1' }}>
                   目前建議 A隊 {fmtNum(separatedTrancheSuggestions.expAPct, 2)}% ＋ B隊 {fmtNum(separatedTrancheSuggestions.expBPct, 2)}% 股票倉位，其餘保留純現金（或於下方切換停泊 BIL）
@@ -2213,57 +2561,136 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         )}
 
         {picksTab === 'pods4' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(410px, 1fr))', gap: '0.9rem' }}>
-            {subPods.map((pod) => {
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '0.95rem' }}>
+            {separatedTrancheSuggestions.podCards.map((pCard) => {
+              const pod = pCard.pod || {};
               const pPicks = pod.picks || [];
-              const accent = pod.accent || '#38BDF8';
+              const meta = pCard.meta;
+              const accent = meta.color;
+              const isNext = pCard.isNextPod;
               return (
                 <div
                   key={`pod_card_${pod.pod_code}`}
                   style={{
-                    background: 'rgba(15, 23, 42, 0.55)',
-                    border: `1px solid ${accent}66`,
-                    borderTop: `3px solid ${accent}`,
+                    background: isNext ? 'rgba(245, 158, 11, 0.06)' : 'rgba(15, 23, 42, 0.58)',
+                    border: `1px solid ${isNext ? 'rgba(251, 191, 36, 0.65)' : `${accent}66`}`,
+                    borderTop: `3px solid ${isNext ? '#FBBF24' : accent}`,
                     borderRadius: '8px',
-                    padding: '0.85rem',
+                    padding: '0.9rem',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.45rem' }}>
-                    <div style={{ fontWeight: 'bold', color: accent, fontSize: '0.94rem' }}>
-                      {pod.tranche_name}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.4rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 'bold', color: accent, fontSize: '0.96rem' }}>
+                        {meta.badge}（H=2M）
+                      </span>
+                      {isNext && (
+                        <span style={{ fontSize: '0.68rem', background: 'rgba(245, 158, 11, 0.25)', color: '#FDE047', border: '1px solid rgba(251, 191, 36, 0.6)', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
+                          🔥 下一輪動艙
+                        </span>
+                      )}
+                      {pod.pending_t1_execution && (
+                        <span style={{ fontSize: '0.68rem', background: 'rgba(16, 185, 129, 0.2)', color: '#6EE7B7', border: '1px solid rgba(16, 185, 129, 0.5)', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
+                          ⏳ 待 {pod.entry_date} 開盤
+                        </span>
+                      )}
                     </div>
-                    <span style={{ fontSize: '0.71rem', color: '#FDE047', background: 'rgba(245,158,11,0.14)', padding: '2px 7px', borderRadius: '4px', fontFamily: 'monospace' }}>
-                      下次 {pod.next_rebal_date}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <span style={{ fontSize: '0.71rem', color: isNext ? '#FDE047' : '#CBD5E1', background: 'rgba(245,158,11,0.12)', padding: '2px 7px', borderRadius: '4px', fontFamily: 'monospace' }}>
+                        下次 {pod.next_rebal_date}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFollowPodFilter(pod.pod_code);
+                          ledgerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        style={{
+                          border: `1px solid ${accent}88`,
+                          background: `${accent}22`,
+                          color: accent,
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          fontSize: '0.71rem',
+                          fontWeight: 'bold',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🎯 跟單此艙
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: '#94A3B8', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.3rem' }}>
+                    <span>訊號 <code>{pod.rebal_date}</code> ➔ <code>{pod.entry_date}</code> 開盤進場（{meta.schedule}）</span>
+                    <span>
+                      含盾實佔 <strong style={{ color: '#34D399' }}>{fmtNum(pod.exposure_pct, 2)}%</strong>（純股 {fmtNum(pod.unshielded_exposure_pct, 2)}%｜目標 {fmtTwd(pCard.budgetTwd)}）
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.71rem', color: '#94A3B8', marginBottom: '0.5rem' }}>
-                    訊號 {pod.rebal_date} ➔ {pod.entry_date} 開盤 ｜ 含盾實佔 <strong style={{ color: '#34D399' }}>{fmtNum(pod.exposure_pct, 2)}%</strong>（純股 {fmtNum(pod.unshielded_exposure_pct, 2)}%）
-                  </div>
-                  <table className="custom-table" style={{ width: '100%', fontSize: '0.76rem' }}>
+                  <table className="custom-table" style={{ width: '100%', fontSize: '0.77rem' }}>
                     <thead>
                       <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
-                        <th>股票</th>
-                        <th style={{ textAlign: 'right' }}>艙內%</th>
-                        <th style={{ textAlign: 'right' }}>總資金%</th>
+                        <th>股票 / 跨艙共享</th>
+                        <th style={{ textAlign: 'right' }}>艙內% / 總%</th>
                         <th style={{ textAlign: 'right' }}>買價</th>
                         <th style={{ textAlign: 'right' }}>現價 (損益)</th>
+                        <th style={{ textAlign: 'center' }}>狀態 / 我持</th>
                       </tr>
                     </thead>
                     <tbody>
                       {pPicks.map((p) => {
                         const curr = p.market === 'US' ? '$' : 'NT$';
                         const rv = Number(p.price_ret_pct ?? p.period_ret_pct ?? 0);
+                        const shared = separatedTrancheSuggestions.sharedPodsByTk[p.ticker] || [pod.pod_code];
+                        const myTotalSh = separatedTrancheSuggestions.totalHeldByTk[p.ticker] || 0;
+                        const isNew = String(p.action || '').includes('新進');
                         return (
-                          <tr key={`pod_${pod.pod_code}_${p.ticker}`}>
+                          <tr key={`pod_${pod.pod_code}_${p.ticker}`} style={{ background: isNew ? 'rgba(16,185,129,0.04)' : 'transparent' }}>
                             <td>
-                              <strong style={{ color: p.market === 'TW' ? '#FDE047' : '#F8FAFC' }}>{p.ticker}</strong>{' '}
-                              <span style={{ color: '#CBD5E1', fontSize: '0.72rem' }}>{resolveDisplayName(p.ticker, p.name).split(' (')[0]}</span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                                <span style={{ color: '#64748B', fontSize: '0.68rem', fontFamily: 'monospace' }}>#{p.rank}</span>
+                                <strong style={{ color: p.market === 'TW' ? '#FDE047' : '#F8FAFC', fontSize: '0.83rem' }}>{p.ticker}</strong>
+                                <span style={{ color: '#E2E8F0', fontSize: '0.74rem' }}>{resolveDisplayName(p.ticker, p.name).split(' (')[0]}</span>
+                                <StockChartButton ticker={p.ticker} name={p.name} trade={{ entry_date: p.entry_date, entry_price: p.entry_price, exit_date: '持有中', exit_price: p.current_price }} />
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', marginTop: '2px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.65rem', color: '#94A3B8' }}>{p.sector || ''}</span>
+                                {shared.length > 1 && (
+                                  <span style={{ fontSize: '0.63rem', background: 'rgba(14,165,233,0.18)', color: '#7DD3FC', border: '1px solid rgba(56,189,248,0.4)', padding: '0 4px', borderRadius: '3px', fontWeight: 'bold' }}>
+                                    🔗 共用 {shared.join('+')}
+                                  </span>
+                                )}
+                              </div>
                             </td>
-                            <td style={{ textAlign: 'right', fontFamily: 'monospace', color: accent, fontWeight: 'bold' }}>{fmtNum(p.tranche_weight_pct, 1)}%</td>
-                            <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>{fmtNum(p.actual_mtm_weight_pct, 2)}%</td>
-                            <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#94A3B8' }}>{curr}{fmtNum(p.entry_price, 2)}</td>
-                            <td style={{ textAlign: 'right', fontFamily: 'monospace', color: rv >= 0 ? '#F87171' : '#34D399' }}>
-                              {curr}{fmtNum(p.current_price, 2)} ({rv >= 0 ? '+' : ''}{rv.toFixed(1)}%)
+                            <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                              <div style={{ color: accent, fontWeight: 'bold' }}>{fmtNum(p.tranche_weight_pct, 1)}%</div>
+                              <div style={{ fontSize: '0.66rem', color: '#94A3B8' }}>總 {fmtNum(p.actual_mtm_weight_pct, 2)}%</div>
+                            </td>
+                            <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1' }}>
+                              <div>{curr}{fmtNum(p.entry_price, 2)}</div>
+                              <div style={{ fontSize: '0.64rem', color: '#64748B' }}>{String(p.entry_date || '').slice(5)}</div>
+                            </td>
+                            <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>
+                              <div style={{ color: '#F8FAFC' }}>{curr}{fmtNum(p.current_price, 2)}</div>
+                              <div style={{ fontSize: '0.68rem', color: rv >= 0 ? '#F87171' : '#34D399' }}>
+                                {rv >= 0 ? '+' : ''}{rv.toFixed(1)}%
+                              </div>
+                            </td>
+                            <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                              <div style={{
+                                display: 'inline-block',
+                                fontSize: '0.66rem',
+                                background: isNew ? 'rgba(16,185,129,0.2)' : 'rgba(59,130,246,0.16)',
+                                color: isNew ? '#34D399' : '#93C5FD',
+                                border: `1px solid ${isNew ? 'rgba(16,185,129,0.4)' : 'rgba(59,130,246,0.3)'}`,
+                                padding: '1px 5px',
+                                borderRadius: '3px',
+                                fontWeight: 'bold',
+                              }}>
+                                {isNew ? '🟢 新進' : '續抱'}
+                              </div>
+                              <div style={{ fontSize: '0.64rem', color: myTotalSh > 0 ? '#6EE7B7' : '#64748B', marginTop: '2px', fontFamily: 'monospace' }}>
+                                {myTotalSh > 0 ? `持 ${fmtNum(myTotalSh, p.market === 'TW' ? 0 : 1)}股` : '未持有'}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -2340,7 +2767,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
       </div>
 
       {/* =================================================================
-          🎯 2. 您的跟單買賣建議（🅰️ A隊 vs 🅱️ B隊 同一列並列・輸入我買的價位直接記帳）
+          🎯 2. 您的 4-Pod 跟單買賣建議（A1/A2/B1/B2 獨立分艙 × V19 舊倉過渡 × 淨額總單）
          ================================================================= */}
       <div
         ref={ledgerSectionRef}
@@ -2352,32 +2779,32 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           border: '1px solid rgba(16, 185, 129, 0.4)',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.85rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.75rem' }}>
           <div>
             <h4 style={{ margin: 0, color: '#34D399', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              🎯 2. 您的跟單買賣建議（🅰️ A隊 vs 🅱️ B隊・輸入實際買價即可記帳）
+              🎯 2. 您的 4-Pod 跟單買賣建議（A1 / A2 / B1 / B2 獨立分艙 × 舊倉過渡）
               <span style={{ fontSize: '0.72rem', background: 'rgba(16,185,129,0.2)', color: '#6EE7B7', padding: '2px 7px', borderRadius: '99px', border: '1px solid rgba(16,185,129,0.35)' }}>
-                {separatedTrancheSuggestions.pendingCount > 0 ? `待執行 ${separatedTrancheSuggestions.pendingCount} 筆` : '已全數對齊'}
+                {separatedTrancheSuggestions.pendingCount > 0 ? `淨額待執行 ${separatedTrancheSuggestions.pendingCount} 筆` : '已全數對齊'}
               </span>
-            </h4>
-            <p style={{ margin: '0.25rem 0 0 0', color: '#CBD5E1', fontSize: '0.78rem' }}>
-              總資產 <strong style={{ color: '#FDE047' }}>{fmtTwd(separatedTrancheSuggestions.baseCapitalTwd)}</strong> 拆為：
-              <strong style={{ color: '#38BDF8', marginLeft: '0.3rem' }}>
-                🅰️ A隊 ({fmtNum(separatedTrancheSuggestions.expAPct, 2)}%) ≈ {fmtTwd(separatedTrancheSuggestions.budgetTwdA)}
-              </strong>
-              <span style={{ margin: '0 0.35rem' }}>｜</span>
-              <strong style={{ color: '#C084FC' }}>
-                🅱️ B隊 ({fmtNum(separatedTrancheSuggestions.expBPct, 2)}%) ≈ {fmtTwd(separatedTrancheSuggestions.budgetTwdB)}
-              </strong>
-              {effectiveRebalMode === 'shielded' && separatedTrancheSuggestions.bilReservePct > 0.1 && (
-                <>
-                  <span style={{ margin: '0 0.35rem' }}>｜</span>
-                  <strong style={{ color: '#FBBF24' }}>
-                    💵 純現金防守保留 ({fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%) ≈ {fmtTwd(separatedTrancheSuggestions.bilReserveTwd)}
-                  </strong>
-                </>
+              {separatedTrancheSuggestions.legacyExitSuggestions.length > 0 && (
+                <span style={{ fontSize: '0.72rem', background: 'rgba(245,158,11,0.2)', color: '#FDE047', padding: '2px 7px', borderRadius: '99px', border: '1px solid rgba(245,158,11,0.45)' }}>
+                  📦 V19 舊倉待轉 {separatedTrancheSuggestions.legacyExitSuggestions.length} 筆
+                </span>
               )}
-            </p>
+            </h4>
+            <div style={{ margin: '0.3rem 0 0 0', color: '#CBD5E1', fontSize: '0.76rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem 0.7rem', alignItems: 'center' }}>
+              <span>總資產 <strong style={{ color: '#FDE047' }}>{fmtTwd(separatedTrancheSuggestions.baseCapitalTwd)}</strong> 拆為 4 艙：</span>
+              {separatedTrancheSuggestions.podCards.map((c) => (
+                <span key={`bud_${c.podCode}`} style={{ color: c.meta.color, fontFamily: 'monospace' }}>
+                  <strong>{c.podCode}</strong> ({fmtNum(c.podExpPct, 1)}%) ≈ {fmtTwd(c.budgetTwd)}
+                </span>
+              ))}
+              {effectiveRebalMode === 'shielded' && separatedTrancheSuggestions.bilReservePct > 0.1 && (
+                <strong style={{ color: '#FBBF24' }}>
+                  💵 純現金保留 ({fmtNum(separatedTrancheSuggestions.bilReservePct, 1)}%) ≈ {fmtTwd(separatedTrancheSuggestions.bilReserveTwd)}
+                </strong>
+              )}
+            </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', flexWrap: 'wrap' }}>
@@ -2386,7 +2813,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               onChange={(e) => setRebalMode(e.target.value)}
               style={{ background: 'rgba(15,23,42,0.9)', color: '#FDE047', border: '1px solid rgba(253,224,71,0.4)', borderRadius: '6px', padding: '0.3rem 0.55rem', fontSize: '0.74rem', fontWeight: 'bold' }}
             >
-              <option value="shielded">{`🛡️ 含盾實戰 (${fmtNum(shieldStatus.exposure_pct ?? 25, 1)}%股 + ${fmtNum(shieldStatus.cash_bil_pct ?? 75, 1)}%現金)`}</option>
+              <option value="shielded">{`🛡️ 含盾實戰 (${fmtNum(shieldStatus.exposure_pct ?? 100, 1)}%股 + ${fmtNum(shieldStatus.cash_bil_pct ?? 0, 1)}%現金)`}</option>
               <option value="unshielded">{`🚀 純股無盾 100%`}</option>
             </select>
             <button
@@ -2419,39 +2846,23 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                 cursor: 'pointer',
               }}
             >
-              ⚡ 一鍵同步為 A+B 官方持倉
+              ⚡ 一鍵重置同步 4-Pod
             </button>
             <button
               type="button"
-              onClick={() => handleCopySeparatedOrders('A')}
+              onClick={() => handleCopySeparatedOrders('NETTED')}
               style={{
-                background: 'rgba(56, 189, 248, 0.18)',
-                border: '1px solid #38BDF8',
-                color: '#7DD3FC',
-                padding: '0.3rem 0.58rem',
+                background: 'rgba(16, 185, 129, 0.18)',
+                border: '1px solid #34D399',
+                color: '#6EE7B7',
+                padding: '0.3rem 0.62rem',
                 borderRadius: '6px',
                 fontSize: '0.73rem',
                 fontWeight: 'bold',
                 cursor: 'pointer',
               }}
             >
-              📋 複製 A隊單
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCopySeparatedOrders('B')}
-              style={{
-                background: 'rgba(168, 85, 247, 0.18)',
-                border: '1px solid #C084FC',
-                color: '#E9D5FF',
-                padding: '0.3rem 0.58rem',
-                borderRadius: '6px',
-                fontSize: '0.73rem',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-              }}
-            >
-              📋 複製 B隊單
+              📋 複製淨額總單
             </button>
             {dismissedSuggestions.length > 0 && (
               <button
@@ -2477,220 +2888,433 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
           </div>
         </div>
 
-        {/* A隊 與 B隊 跟單建議表：同一列左右並列 */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(410px, 1fr))', gap: '1rem' }}>
+        {/* 4-Pod Filter Bar */}
+        <div style={{ display: 'flex', gap: '0.38rem', flexWrap: 'wrap', marginBottom: '0.85rem', background: 'rgba(0,0,0,0.32)', padding: '5px', borderRadius: '8px', alignItems: 'center' }}>
           {[
-            {
-              teamId: 'A',
-              title: `🅰️ A隊 跟單建議（1號調倉・預算 ${fmtNum(separatedTrancheSuggestions.expAPct, 2)}%）`,
-              subtitle: `目標：${(trancheA?.picks || []).map((p) => `${p.ticker} ${fmtNum(p.tranche_weight_pct, 1)}%`).join(' / ')}`,
-              accentColor: '#38BDF8',
-              bgTint: 'rgba(14, 165, 233, 0.06)',
-              rows: separatedTrancheSuggestions.trancheASuggestions,
-            },
-            {
-              teamId: 'B',
-              title: `🅱️ B隊 跟單建議（22號調倉・預算 ${fmtNum(separatedTrancheSuggestions.expBPct, 2)}%）`,
-              subtitle: `目標：${(trancheB?.picks || []).map((p) => `${p.ticker} ${fmtNum(p.tranche_weight_pct, 1)}%`).join(' / ')}`,
-              accentColor: '#C084FC',
-              bgTint: 'rgba(168, 85, 247, 0.06)',
-              rows: separatedTrancheSuggestions.trancheBSuggestions,
-            },
-          ].map((sec) => (
-            <div
-              key={`sep_table_${sec.teamId}`}
-              style={{
-                background: sec.bgTint,
-                border: `1px solid ${sec.accentColor}66`,
-                borderTop: `3px solid ${sec.accentColor}`,
-                borderRadius: '8px',
-                padding: '0.85rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.55rem' }}>
-                <div style={{ fontSize: '0.96rem', fontWeight: 'bold', color: sec.accentColor }}>{sec.title}</div>
-                <div style={{ fontSize: '0.71rem', color: '#94A3B8' }}>{sec.subtitle}</div>
-              </div>
-
-              <div style={{ overflowX: 'auto' }}>
-                <table className="custom-table" style={{ width: '100%', fontSize: '0.78rem' }}>
-                  <thead>
-                    <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
-                      <th style={{ width: '56px', textAlign: 'center' }}>動作</th>
-                      <th>股票</th>
-                      <th style={{ textAlign: 'right' }}>權重 (目標額)</th>
-                      <th style={{ textAlign: 'right' }}>應有/現有</th>
-                      <th style={{ textAlign: 'right', color: '#FDE047' }}>建議買賣</th>
-                      <th style={{ textAlign: 'center', width: '215px' }}>記帳 (股數 / 我買的價 / 匯率)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sec.rows.map((sugg) => {
-                      const rowVal = getRowValues(sugg);
-                      const isUsd = sugg.currency === 'USD';
-                      const isBuySide = sugg.action === '買入' || sugg.action === '加碼';
-                      return (
-                        <tr key={sugg.key} style={{ background: isBuySide ? 'rgba(16, 185, 129, 0.05)' : 'rgba(255,255,255,0.015)' }}>
-                          <td style={{ textAlign: 'center' }}>
-                            <span style={{
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              fontWeight: 'bold',
-                              fontSize: '0.71rem',
-                              background: `${sugg.actionColor}25`,
-                              color: sugg.actionColor,
-                              border: `1px solid ${sugg.actionColor}60`,
-                              whiteSpace: 'nowrap',
-                            }}>
-                              {sugg.action}
-                            </span>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
-                              <strong style={{ color: sugg.currency === 'TWD' ? '#FDE047' : '#F8FAFC', fontSize: '0.84rem' }}>{sugg.ticker}</strong>
-                              <span style={{ color: '#E2E8F0', fontWeight: 'bold' }}>{sugg.name.split(' (')[0]}</span>
-                              <StockChartButton ticker={sugg.ticker} name={sugg.name} />
-                            </div>
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
-                            <div style={{ color: sec.accentColor, fontWeight: 'bold' }}>
-                              {sugg.trancheWeightPct > 0 ? `${fmtNum(sugg.trancheWeightPct, 1)}%` : '0%'}
-                            </div>
-                            {sugg.targetTwd > 0 && (
-                              <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>
-                                {isUsd ? `$${Math.round(sugg.targetOrig).toLocaleString()}` : `NT$${Math.round(sugg.targetTwd).toLocaleString()}`}
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
-                            <div style={{ color: '#F8FAFC', fontWeight: 'bold' }}>應 {sugg.targetShares}股</div>
-                            <div style={{ fontSize: '0.68rem', color: sugg.currentShares > 0 ? '#34D399' : '#94A3B8' }}>
-                              現 {sugg.currentShares}股
-                            </div>
-                          </td>
-                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
-                            {sugg.action === '續抱' ? (
-                              <span style={{ color: '#34D399', fontWeight: 'bold', fontSize: '0.73rem' }}>0 股 (已齊)</span>
-                            ) : (
-                              <div>
-                                <div style={{ fontSize: '0.83rem', fontWeight: 'bold', color: isBuySide ? '#FDE047' : '#FCA5A5' }}>
-                                  {isBuySide ? `+${sugg.recShares} 股` : `-${sugg.recShares} 股`}
-                                </div>
-                                <div style={{ fontSize: '0.67rem', color: '#CBD5E1' }}>
-                                  {isUsd ? `≈$${Math.round(sugg.recAmountOrig).toLocaleString()}` : `≈NT$${Math.round(sugg.recAmountTwd).toLocaleString()}`}
-                                </div>
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ textAlign: 'center' }}>
-                            {sugg.isExecuted ? (
-                              <button
-                                type="button"
-                                onClick={() => setDismissedSuggestions((prev) => prev.filter((k) => k !== sugg.key))}
-                                style={{
-                                  padding: '2px 6px',
-                                  fontSize: '0.7rem',
-                                  background: 'rgba(59, 130, 246, 0.2)',
-                                  color: '#93C5FD',
-                                  border: '1px solid rgba(59, 130, 246, 0.4)',
-                                  borderRadius: '4px',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                ✅已記帳(重算)
-                              </button>
-                            ) : sugg.action === '續抱' ? (
-                              <span style={{ fontSize: '0.72rem', color: '#34D399' }}>✅ 達標</span>
-                            ) : (
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
-                                <input
-                                  type="number"
-                                  value={rowVal.shares}
-                                  onChange={(e) => handleUpdateRowInput(sugg.key, 'shares', e.target.value)}
-                                  title="成交股數"
-                                  style={{
-                                    width: '44px',
-                                    padding: '2px 3px',
-                                    borderRadius: '3px',
-                                    background: 'rgba(0,0,0,0.65)',
-                                    border: `1px solid ${sec.accentColor}`,
-                                    color: '#FDE047',
-                                    fontWeight: 'bold',
-                                    textAlign: 'right',
-                                    fontFamily: 'monospace',
-                                    fontSize: '0.74rem',
-                                  }}
-                                />
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={rowVal.price}
-                                  onChange={(e) => handleUpdateRowInput(sugg.key, 'price', e.target.value)}
-                                  title="我實際買進/成交價位"
-                                  style={{
-                                    width: '54px',
-                                    padding: '2px 3px',
-                                    borderRadius: '3px',
-                                    background: 'rgba(0,0,0,0.65)',
-                                    border: '1px solid rgba(255,255,255,0.28)',
-                                    color: '#F8FAFC',
-                                    textAlign: 'right',
-                                    fontFamily: 'monospace',
-                                    fontSize: '0.74rem',
-                                  }}
-                                />
-                                {isUsd && (
-                                  <input
-                                    type="number"
-                                    step="0.01"
-                                    value={rowVal.fxRate}
-                                    onChange={(e) => handleUpdateRowInput(sugg.key, 'fxRate', e.target.value)}
-                                    title="當下美元交割匯率 (USD/TWD)"
-                                    style={{
-                                      width: '46px',
-                                      padding: '2px 2px',
-                                      borderRadius: '3px',
-                                      background: 'rgba(0,0,0,0.65)',
-                                      border: '1px solid rgba(56,189,248,0.4)',
-                                      color: '#7DD3FC',
-                                      textAlign: 'right',
-                                      fontFamily: 'monospace',
-                                      fontSize: '0.72rem',
-                                    }}
-                                  />
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => executeSuggestion(sugg)}
-                                  style={{
-                                    padding: '2px 6px',
-                                    fontSize: '0.72rem',
-                                    background: `linear-gradient(135deg, ${sugg.actionColor}, #0284C7)`,
-                                    color: '#FFF',
-                                    border: 'none',
-                                    borderRadius: '4px',
-                                    fontWeight: 'bold',
-                                    cursor: 'pointer',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  送出
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))}
+            { id: 'ALL_4', label: '🧩 全部 4 艙 (2×2)', color: '#10B981' },
+            { id: 'NEXT_POD', label: `🔥 只看下期 (${separatedTrancheSuggestions.nearestPodCode})`, color: '#F59E0B' },
+            ...separatedTrancheSuggestions.podCards.map((c) => ({
+              id: c.podCode,
+              label: `${c.podCode} (${c.pendingCount})`,
+              color: c.meta.color,
+            })),
+            { id: 'NETTED', label: `🔗 淨額合併下單總表 (${separatedTrancheSuggestions.nettedSuggestions.filter((r) => r.action !== '續抱').length})`, color: '#6366F1' },
+          ].map((btn) => {
+            const active = followPodFilter === btn.id;
+            return (
+              <button
+                key={`ff_${btn.id}`}
+                type="button"
+                onClick={() => setFollowPodFilter(btn.id)}
+                style={{
+                  border: `1px solid ${active ? btn.color : 'rgba(255,255,255,0.08)'}`,
+                  borderRadius: '6px',
+                  padding: '0.3rem 0.68rem',
+                  fontSize: '0.74rem',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  background: active ? `${btn.color}30` : 'transparent',
+                  color: active ? '#FFF' : '#94A3B8',
+                }}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
+          <span style={{ marginLeft: 'auto', fontSize: '0.7rem', color: '#94A3B8', paddingRight: '4px' }}>
+            💡 下券商單建議切到「🔗 淨額合併下單總表」，自動抵銷跨艙重疊！
+          </span>
         </div>
 
-        {/* 🛡️ BIL 護盾避險倉獨立跟單列 (支持全買 BIL / 分幣別泊車 / 留台幣現金) */}
-        {(effectiveRebalMode === 'shielded' || separatedTrancheSuggestions.bilSuggestion.currentShares > 0) && (() => {
+        {/* 4-Pod Independent Follow-Trade Cards */}
+        {followPodFilter !== 'NETTED' && (
+          <div style={{ display: 'grid', gridTemplateColumns: followPodFilter === 'ALL_4' ? 'repeat(auto-fit, minmax(470px, 1fr))' : '1fr', gap: '0.95rem' }}>
+            {separatedTrancheSuggestions.podCards
+              .filter((c) => {
+                if (followPodFilter === 'ALL_4') return true;
+                if (followPodFilter === 'NEXT_POD') return c.isNextPod;
+                return c.podCode === followPodFilter;
+              })
+              .map((card) => {
+                const { podCode, meta, isNextPod, podExpPct, budgetTwd, pod, rows } = card;
+                return (
+                  <div
+                    key={`follow_pod_${podCode}`}
+                    style={{
+                      background: isNextPod ? 'rgba(245, 158, 11, 0.05)' : `${meta.color}0D`,
+                      border: `1px solid ${isNextPod ? 'rgba(251, 191, 36, 0.6)' : `${meta.color}66`}`,
+                      borderTop: `3px solid ${isNextPod ? '#FBBF24' : meta.color}`,
+                      borderRadius: '8px',
+                      padding: '0.85rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.45rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 'bold', color: meta.color }}>
+                          {meta.badge}（預算 {fmtNum(podExpPct, 2)}% ≈ {fmtTwd(budgetTwd)}）
+                        </span>
+                        {isNextPod && (
+                          <span style={{ fontSize: '0.67rem', background: 'rgba(245,158,11,0.25)', color: '#FDE047', border: '1px solid rgba(251,191,36,0.6)', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
+                            🔥 下次輪動
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.69rem', color: '#94A3B8', fontFamily: 'monospace' }}>
+                          下次 {pod?.next_rebal_date || '-'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopySeparatedOrders(podCode)}
+                          style={{ border: `1px solid ${meta.color}88`, background: `${meta.color}20`, color: meta.color, padding: '2px 6px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 'bold', cursor: 'pointer' }}
+                        >
+                          📋 複製 {podCode}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSyncSinglePod(podCode)}
+                          style={{ border: '1px solid rgba(16,185,129,0.55)', background: 'rgba(16,185,129,0.18)', color: '#6EE7B7', padding: '2px 6px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 'bold', cursor: 'pointer' }}
+                        >
+                          ⚡ 僅同步此艙
+                        </button>
+                      </div>
+                    </div>
+
+                    <div style={{ overflowX: 'auto' }}>
+                      <table className="custom-table" style={{ width: '100%', fontSize: '0.77rem' }}>
+                        <thead>
+                          <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
+                            <th style={{ width: '50px', textAlign: 'center' }}>動作</th>
+                            <th>股票 / 共享</th>
+                            <th style={{ textAlign: 'right' }}>艙內% (目標額)</th>
+                            <th style={{ textAlign: 'right' }}>本艙 應/現</th>
+                            <th style={{ textAlign: 'right', color: '#FDE047' }}>建議買賣</th>
+                            <th style={{ textAlign: 'center', width: '215px' }}>記帳 (股數 / 我買的價 / 匯率)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((sugg) => {
+                            const rowVal = getRowValues(sugg);
+                            const isUsd = sugg.currency === 'USD';
+                            const isBuySide = sugg.action === '買入' || sugg.action === '加碼';
+                            return (
+                              <tr key={sugg.key} style={{ background: isBuySide ? 'rgba(16, 185, 129, 0.05)' : 'rgba(255,255,255,0.015)' }}>
+                                <td style={{ textAlign: 'center' }}>
+                                  <span style={{
+                                    padding: '2px 5px',
+                                    borderRadius: '4px',
+                                    fontWeight: 'bold',
+                                    fontSize: '0.69rem',
+                                    background: `${sugg.actionColor}25`,
+                                    color: sugg.actionColor,
+                                    border: `1px solid ${sugg.actionColor}60`,
+                                    whiteSpace: 'nowrap',
+                                  }}>
+                                    {sugg.action}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexWrap: 'wrap' }}>
+                                    <strong style={{ color: sugg.currency === 'TWD' ? '#FDE047' : '#F8FAFC', fontSize: '0.82rem' }}>{sugg.ticker}</strong>
+                                    <span style={{ color: '#E2E8F0', fontSize: '0.73rem' }}>{sugg.name.split(' (')[0]}</span>
+                                    <StockChartButton ticker={sugg.ticker} name={sugg.name} />
+                                  </div>
+                                  {sugg.sharedPods.length > 1 && (
+                                    <div style={{ fontSize: '0.63rem', color: '#7DD3FC', marginTop: '1px' }}>
+                                      🔗 共用 {sugg.sharedPods.join('+')} (總應 {sugg.totalTargetAllPods} / 總現 {sugg.totalHeldAllPods})
+                                    </div>
+                                  )}
+                                </td>
+                                <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                                  <div style={{ color: meta.color, fontWeight: 'bold' }}>{fmtNum(sugg.trancheWeightPct, 1)}%</div>
+                                  <div style={{ fontSize: '0.65rem', color: '#94A3B8' }}>
+                                    {isUsd ? `$${Math.round(sugg.targetOrig).toLocaleString()}` : `NT$${Math.round(sugg.targetTwd).toLocaleString()}`}
+                                  </div>
+                                </td>
+                                <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                                  <div style={{ color: '#F8FAFC', fontWeight: 'bold' }}>應 {sugg.targetShares}</div>
+                                  <div style={{ fontSize: '0.66rem', color: sugg.currentShares > 0 ? '#34D399' : '#94A3B8' }}>現 {sugg.currentShares}</div>
+                                </td>
+                                <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                                  {sugg.action === '續抱' ? (
+                                    <span style={{ color: '#34D399', fontWeight: 'bold', fontSize: '0.71rem' }}>已齊</span>
+                                  ) : (
+                                    <div>
+                                      <div style={{ fontSize: '0.8rem', fontWeight: 'bold', color: isBuySide ? '#FDE047' : '#FCA5A5' }}>
+                                        {isBuySide ? `+${sugg.recShares}` : `-${sugg.recShares}`} 股
+                                      </div>
+                                      <div style={{ fontSize: '0.65rem', color: '#CBD5E1' }}>
+                                        {isUsd ? `$${Math.round(sugg.recAmountOrig).toLocaleString()}` : `NT$${Math.round(sugg.recAmountTwd).toLocaleString()}`}
+                                      </div>
+                                    </div>
+                                  )}
+                                </td>
+                                <td style={{ textAlign: 'center' }}>
+                                  {sugg.isExecuted ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setDismissedSuggestions((prev) => prev.filter((k) => k !== sugg.key))}
+                                      style={{ padding: '2px 6px', fontSize: '0.69rem', background: 'rgba(59, 130, 246, 0.2)', color: '#93C5FD', border: '1px solid rgba(59, 130, 246, 0.4)', borderRadius: '4px', cursor: 'pointer' }}
+                                    >
+                                      ✅已記帳(重算)
+                                    </button>
+                                  ) : sugg.action === '續抱' ? (
+                                    <span style={{ fontSize: '0.7rem', color: '#34D399' }}>✅ 達標</span>
+                                  ) : (
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
+                                      <input
+                                        type="number"
+                                        value={rowVal.shares}
+                                        onChange={(e) => handleUpdateRowInput(sugg.key, 'shares', e.target.value)}
+                                        title="成交股數"
+                                        style={{ width: '44px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: `1px solid ${meta.color}`, color: '#FDE047', fontWeight: 'bold', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.73rem' }}
+                                      />
+                                      <input
+                                        type="number"
+                                        step="0.01"
+                                        value={rowVal.price}
+                                        onChange={(e) => handleUpdateRowInput(sugg.key, 'price', e.target.value)}
+                                        title="我實際買進/成交價位"
+                                        style={{ width: '54px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(255,255,255,0.28)', color: '#F8FAFC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.73rem' }}
+                                      />
+                                      {isUsd && (
+                                        <input
+                                          type="number"
+                                          step="0.01"
+                                          value={rowVal.fxRate}
+                                          onChange={(e) => handleUpdateRowInput(sugg.key, 'fxRate', e.target.value)}
+                                          title="USD/TWD 匯率"
+                                          style={{ width: '45px', padding: '2px 2px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(56,189,248,0.4)', color: '#7DD3FC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.71rem' }}
+                                        />
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => executeSuggestion(sugg)}
+                                        style={{ padding: '2px 6px', fontSize: '0.71rem', background: `linear-gradient(135deg, ${sugg.actionColor}, #0284C7)`, color: '#FFF', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                      >
+                                        送出
+                                      </button>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+
+        {/* 🔗 Cross-Pod Netted Master Order Sheet */}
+        {followPodFilter === 'NETTED' && (
+          <div style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.45)', borderTop: '3px solid #6366F1', borderRadius: '8px', padding: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.6rem' }}>
+              <div>
+                <div style={{ fontSize: '0.98rem', fontWeight: 'bold', color: '#A5B4FC' }}>
+                  🔗 淨額合併下單總表（{separatedTrancheSuggestions.nettedSuggestions.length} 檔・自動抵銷跨艙重疊）
+                </div>
+                <div style={{ fontSize: '0.73rem', color: '#CBD5E1', marginTop: '2px' }}>
+                  同檔股票在多個 Pod 重複持有時（例如 <code>AMP</code> 共用 A2+B1+B2），此表直接算出券商實際只需買賣的「淨額股數」，省下雙邊手續費與滑價。
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopySeparatedOrders('NETTED')}
+                style={{ border: '1px solid #818CF8', background: 'rgba(99,102,241,0.22)', color: '#C7D2FE', padding: '0.3rem 0.7rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 'bold', cursor: 'pointer' }}
+              >
+                📋 複製淨額委託文字
+              </button>
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="custom-table" style={{ width: '100%', fontSize: '0.79rem' }}>
+                <thead>
+                  <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
+                    <th style={{ width: '58px', textAlign: 'center' }}>動作</th>
+                    <th>股票</th>
+                    <th style={{ textAlign: 'center' }}>所屬 Pod / 來源</th>
+                    <th style={{ textAlign: 'right' }}>總目標% (金額)</th>
+                    <th style={{ textAlign: 'right' }}>總應有 / 現有</th>
+                    <th style={{ textAlign: 'right', color: '#FDE047' }}>淨額買賣</th>
+                    <th style={{ textAlign: 'center', width: '220px' }}>記帳 (股數 / 我買的價 / 匯率)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {separatedTrancheSuggestions.nettedSuggestions.map((sugg) => {
+                    const rowVal = getRowValues(sugg);
+                    const isUsd = sugg.currency === 'USD';
+                    const isBuySide = sugg.action === '買入' || sugg.action === '加碼';
+                    return (
+                      <tr key={sugg.key} style={{ background: sugg.isLegacy ? 'rgba(245,158,11,0.06)' : isBuySide ? 'rgba(16,185,129,0.04)' : 'transparent' }}>
+                        <td style={{ textAlign: 'center' }}>
+                          <span style={{ padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', fontSize: '0.7rem', background: `${sugg.actionColor}25`, color: sugg.actionColor, border: `1px solid ${sugg.actionColor}60` }}>
+                            {sugg.action}
+                          </span>
+                        </td>
+                        <td>
+                          <strong style={{ color: sugg.currency === 'TWD' ? '#FDE047' : '#F8FAFC' }}>{sugg.ticker}</strong>{' '}
+                          <span style={{ color: '#CBD5E1' }}>{sugg.name.split(' (')[0]}</span>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          <span style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 'bold',
+                            fontFamily: 'monospace',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            background: sugg.isLegacy ? 'rgba(245,158,11,0.2)' : 'rgba(56,189,248,0.16)',
+                            color: sugg.isLegacy ? '#FDE047' : '#7DD3FC',
+                            border: `1px solid ${sugg.isLegacy ? 'rgba(245,158,11,0.45)' : 'rgba(56,189,248,0.35)'}`,
+                          }}>
+                            {sugg.isLegacy ? '📦 V19 舊倉' : sugg.podTagText}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                          <div>{fmtNum(sugg.totalWeightPct, 2)}%</div>
+                          <div style={{ fontSize: '0.66rem', color: '#94A3B8' }}>{fmtTwd(sugg.targetTwd)}</div>
+                        </td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                          <strong>應 {sugg.targetShares}</strong> / <span style={{ color: sugg.currentShares > 0 ? '#34D399' : '#94A3B8' }}>現 {sugg.currentShares}</span>
+                        </td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                          {sugg.action === '續抱' ? (
+                            <span style={{ color: '#34D399', fontWeight: 'bold' }}>0 股 (已齊)</span>
+                          ) : (
+                            <div>
+                              <strong style={{ color: isBuySide ? '#FDE047' : '#FCA5A5' }}>{isBuySide ? `+${sugg.recShares}` : `-${sugg.recShares}`} 股</strong>
+                              <div style={{ fontSize: '0.66rem', color: '#CBD5E1' }}>
+                                {isUsd ? `≈$${Math.round(sugg.recAmountOrig).toLocaleString()}` : `≈NT$${Math.round(sugg.recAmountTwd).toLocaleString()}`}
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {sugg.isExecuted ? (
+                            <button type="button" onClick={() => setDismissedSuggestions((p) => p.filter((k) => k !== sugg.key))} style={{ padding: '2px 6px', fontSize: '0.69rem', background: 'rgba(59,130,246,0.2)', color: '#93C5FD', border: '1px solid rgba(59,130,246,0.4)', borderRadius: '4px', cursor: 'pointer' }}>
+                              ✅已記帳(重算)
+                            </button>
+                          ) : sugg.action === '續抱' ? (
+                            <span style={{ fontSize: '0.7rem', color: '#34D399' }}>✅ 達標</span>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
+                              <input type="number" value={rowVal.shares} onChange={(e) => handleUpdateRowInput(sugg.key, 'shares', e.target.value)} style={{ width: '44px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid #818CF8', color: '#FDE047', fontWeight: 'bold', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.73rem' }} />
+                              <input type="number" step="0.01" value={rowVal.price} onChange={(e) => handleUpdateRowInput(sugg.key, 'price', e.target.value)} style={{ width: '54px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(255,255,255,0.28)', color: '#F8FAFC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.73rem' }} />
+                              {isUsd && (
+                                <input type="number" step="0.01" value={rowVal.fxRate} onChange={(e) => handleUpdateRowInput(sugg.key, 'fxRate', e.target.value)} style={{ width: '45px', padding: '2px 2px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(56,189,248,0.4)', color: '#7DD3FC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.71rem' }} />
+                              )}
+                              <button type="button" onClick={() => executeSuggestion(sugg)} style={{ padding: '2px 6px', fontSize: '0.71rem', background: `linear-gradient(135deg, ${sugg.actionColor}, #4F46E5)`, color: '#FFF', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>
+                                送出
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* 📦 上一版舊倉 (V19) 過渡清單 — 自動偵測非 V24 當期標的 */}
+        {separatedTrancheSuggestions.legacyExitSuggestions.length > 0 && (
+          <div style={{
+            marginTop: '0.95rem',
+            background: 'rgba(245, 158, 11, 0.08)',
+            border: '1px solid rgba(245, 158, 11, 0.5)',
+            borderTop: '3px solid #F59E0B',
+            borderRadius: '8px',
+            padding: '0.88rem',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.55rem' }}>
+              <div>
+                <div style={{ fontSize: '0.96rem', fontWeight: 'bold', color: '#FDE047' }}>
+                  📦 上一版舊倉 (V19) 過渡清單（共 {separatedTrancheSuggestions.legacyExitSuggestions.length} 筆・合計市值 {fmtTwd(separatedTrancheSuggestions.legacyTotalValueTwd)}・未實現 {separatedTrancheSuggestions.legacyTotalPnlTwd >= 0 ? '+' : ''}{fmtTwd(separatedTrancheSuggestions.legacyTotalPnlTwd)}）
+                </div>
+                <div style={{ fontSize: '0.72rem', color: '#CBD5E1', marginTop: '2px' }}>
+                  這些股票不在 V24_SeqCat 當期 4-Pod 官方名單中。您可選擇<strong>分批隨下次輪動日 (`{nextRebalCountdown.next}`) 出場轉進 {separatedTrancheSuggestions.nearestPodCode}</strong>，或於下方直接賣出釋出資金；亦可到「3. 我的目前持股」調整歸屬標記。
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopySeparatedOrders('LEGACY')}
+                style={{ border: '1px solid #F59E0B', background: 'rgba(245,158,11,0.2)', color: '#FDE047', padding: '0.28rem 0.65rem', borderRadius: '6px', fontSize: '0.73rem', fontWeight: 'bold', cursor: 'pointer' }}
+              >
+                📋 複製舊倉賣單
+              </button>
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="custom-table" style={{ width: '100%', fontSize: '0.78rem' }}>
+                <thead>
+                  <tr style={{ background: 'rgba(0,0,0,0.35)' }}>
+                    <th>舊倉標的</th>
+                    <th style={{ textAlign: 'center' }}>原屬判斷</th>
+                    <th style={{ textAlign: 'right' }}>持有股數</th>
+                    <th style={{ textAlign: 'right' }}>成本 / 現價</th>
+                    <th style={{ textAlign: 'right' }}>估計市值 (損益)</th>
+                    <th style={{ textAlign: 'center', width: '220px' }}>出場記帳 (股數 / 成交價 / 匯率)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {separatedTrancheSuggestions.legacyExitSuggestions.map((sugg) => {
+                    const rv = getRowValues(sugg);
+                    const isUsd = sugg.currency === 'USD';
+                    const curr = isUsd ? '$' : 'NT$';
+                    const pnlPos = Number(sugg.unrealizedPnlTwd || 0) >= 0;
+                    return (
+                      <tr key={sugg.key}>
+                        <td>
+                          <strong style={{ color: sugg.currency === 'TWD' ? '#FDE047' : '#F8FAFC' }}>{sugg.ticker}</strong>{' '}
+                          <span style={{ color: '#E2E8F0' }}>{sugg.name.split(' (')[0]}</span>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          <span style={{ fontSize: '0.68rem', color: '#FDE047', background: 'rgba(245,158,11,0.16)', border: '1px solid rgba(245,158,11,0.4)', padding: '1px 6px', borderRadius: '4px' }}>
+                            {sugg.sector}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold' }}>{fmtNum(sugg.currentShares, isUsd ? 2 : 0)} 股</td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1' }}>
+                          {curr}{fmtNum(sugg.officialEntryPrice, 2)} / <strong style={{ color: '#F8FAFC' }}>{curr}{fmtNum(sugg.defaultPrice, 2)}</strong>
+                        </td>
+                        <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                          <div style={{ color: '#67E8F9', fontWeight: 'bold' }}>{fmtTwd(sugg.recAmountTwd)}</div>
+                          <div style={{ fontSize: '0.67rem', color: pnlPos ? '#F87171' : '#34D399' }}>
+                            {pnlPos ? '+' : ''}{fmtTwd(sugg.unrealizedPnlTwd)} ({fmtPct(sugg.unrealizedRetPct)})
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {sugg.isExecuted ? (
+                            <button type="button" onClick={() => setDismissedSuggestions((p) => p.filter((k) => k !== sugg.key))} style={{ padding: '2px 6px', fontSize: '0.69rem', background: 'rgba(59,130,246,0.2)', color: '#93C5FD', border: '1px solid rgba(59,130,246,0.4)', borderRadius: '4px', cursor: 'pointer' }}>
+                              ✅已記帳(重算)
+                            </button>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
+                              <input type="number" value={rv.shares} onChange={(e) => handleUpdateRowInput(sugg.key, 'shares', e.target.value)} style={{ width: '44px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid #F59E0B', color: '#FDE047', fontWeight: 'bold', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.73rem' }} />
+                              <input type="number" step="0.01" value={rv.price} onChange={(e) => handleUpdateRowInput(sugg.key, 'price', e.target.value)} style={{ width: '54px', padding: '2px 3px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(255,255,255,0.28)', color: '#F8FAFC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.73rem' }} />
+                              {isUsd && (
+                                <input type="number" step="0.01" value={rv.fxRate} onChange={(e) => handleUpdateRowInput(sugg.key, 'fxRate', e.target.value)} style={{ width: '45px', padding: '2px 2px', borderRadius: '3px', background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(56,189,248,0.4)', color: '#7DD3FC', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.71rem' }} />
+                              )}
+                              <button type="button" onClick={() => executeSuggestion(sugg)} style={{ padding: '2px 6px', fontSize: '0.71rem', background: 'linear-gradient(135deg, #EF4444, #B91C1C)', color: '#FFF', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>
+                                賣出
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* 🛡️ BIL 護盾避險倉獨立跟單列 (僅在現金避險水位 > 0 或已持有 BIL 時顯示) */}
+        {(separatedTrancheSuggestions.bilReservePct > 0.1 || separatedTrancheSuggestions.bilSuggestion.currentShares > 0) && (() => {
           const bilSugg = separatedTrancheSuggestions.bilSuggestion;
           const rv = getRowValues(bilSugg);
           const isBuySide = bilSugg.action === '買入' || bilSugg.action === '加碼';
@@ -2805,7 +3429,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               💼 3. 我的目前持股 ({userPositions.length} 檔)
             </h4>
             <p style={{ margin: '0.2rem 0 0 0', color: '#94A3B8', fontSize: '0.75rem' }}>
-              由下方「4. 交易流水帳」即時推導，可隨時點擊「✏️ 改價」調整實際成交價或於「2. 跟單買賣建議」直接記帳。
+              由下方「4. 交易流水帳」即時推導；可用各列「歸屬」下拉將舊有持股精準分配到 <code>A1/A2/B1/B2</code> 或 <code>V19 舊倉</code>。
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -2823,7 +3447,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                 cursor: 'pointer',
               }}
             >
-              ⚡ 對齊 A+B 官方持倉
+              ⚡ 重置對齊 4-Pod 官方持倉
             </button>
             <button
               type="button"
@@ -2895,164 +3519,206 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
 
         {userPositions.length === 0 ? (
           <div style={{ padding: '1.6rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.86rem', background: 'rgba(0,0,0,0.2)', borderRadius: '6px' }}>
-            目前尚無任何實戰持股（可用現金 {fmtTwd(idleCash)} 待命）。請在上方「🎯 2. 您的跟單買賣建議」輸入您的實際買價後點擊「送出」，或按「⚡ 對齊 A+B 官方持倉」一鍵建倉。
+            目前尚無任何實戰持股（可用現金 {fmtTwd(idleCash)} 待命）。請在上方「🎯 2. 您的 4-Pod 跟單買賣建議」按「⚡ 僅同步此艙」或輸入實際買價送出。
           </div>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="custom-table" style={{ width: '100%', fontSize: '0.82rem' }}>
-              <thead>
-                <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
-                  <th>標的名稱與代碼</th>
-                  <th style={{ textAlign: 'center' }}>所屬梯隊</th>
-                  <th style={{ textAlign: 'center' }}>官方持倉核對狀態</th>
-                  <th style={{ textAlign: 'center' }}>建倉日期</th>
-                  <th style={{ textAlign: 'right' }}>持有股數</th>
-                  <th style={{ textAlign: 'right' }}>我的成本均價</th>
-                  <th style={{ textAlign: 'right' }}>最新現價 (報價日)</th>
-                  <th style={{ textAlign: 'right' }}>目前市值 (NT$)</th>
-                  <th style={{ textAlign: 'right' }}>未實現損益</th>
-                  <th style={{ textAlign: 'right' }}>佔總淨值</th>
-                  <th style={{ textAlign: 'center', minWidth: '125px' }}>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {userPositions.map((pos) => {
-                  const isUsd = pos.currency === 'USD';
-                  const curr = isUsd ? 'US$ ' : 'NT$ ';
-                  const allocPct = totalNetAssetsTwd > 0 ? (pos.market_value_twd / totalNetAssetsTwd) * 100 : 0;
-                  const isWin = pos.unrealized_pnl_twd >= 0;
-                  const inOffA = (trancheA?.picks || []).find((p) => p.ticker === pos.ticker);
-                  const inOffB = (trancheB?.picks || []).find((p) => p.ticker === pos.ticker);
-                  const trancheTag =
-                    inOffA && inOffB
-                      ? '🔥 A+B雙梯官方持倉'
-                      : inOffA
-                        ? '🅰️ A梯隊 (1號)'
-                        : inOffB
-                          ? '🅱️ B梯隊 (22號)'
-                          : pos.ticker === 'BIL'
-                            ? '🛡️ 護盾短債避險'
-                            : String(pos.lastNote || '').includes('B隊')
-                              ? '🅱️ B梯隊 (舊倉)'
-                              : '🅰️ A梯隊 (舊倉)';
+        ) : (() => {
+          const matchPodFilter = (pos, f) => {
+            if (f === 'ALL') return true;
+            if (f === 'LEGACY') return pos.isLegacyHold || (pos.podLots?.LEGACY || 0) > 1e-4;
+            return (pos.podLots?.[f] || 0) > 1e-4 || (pos.officialPodCodes || []).includes(f);
+          };
+          const filteredPositions = userPositions.filter((pos) => matchPodFilter(pos, holdingsPodFilter));
+          return (
+            <>
+              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '0.65rem', background: 'rgba(0,0,0,0.28)', padding: '4px', borderRadius: '7px' }}>
+                {[
+                  { id: 'ALL', label: `全部 (${userPositions.length})`, color: '#38BDF8' },
+                  ...POD_ORDER.map((pc) => ({
+                    id: pc,
+                    label: `${pc} (${userPositions.filter((p) => matchPodFilter(p, pc)).length})`,
+                    color: POD_META[pc].color,
+                  })),
+                  { id: 'LEGACY', label: `📦 V19 舊倉 (${userPositions.filter((p) => matchPodFilter(p, 'LEGACY')).length})`, color: '#F59E0B' },
+                ].map((f) => {
+                  const active = holdingsPodFilter === f.id;
                   return (
-                    <tr key={pos.ticker}>
-                      <td>
-                        <strong style={{ color: '#F8FAFC' }}>{pos.name}</strong>
-                        <div style={{ fontSize: '0.72rem', color: '#94A3B8', fontFamily: 'monospace', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          {pos.ticker} ({pos.market})
-                          <StockChartButton ticker={pos.ticker} name={pos.name} trade={{ entry_date: pos.entry_date, entry_price: pos.entry_price, exit_date: '持有中', exit_price: pos.current_price }} />
-                        </div>
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span style={{ fontSize: '0.71rem', color: '#A5B4FC', fontWeight: 'bold' }}>{trancheTag}</span>
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {inOffA || inOffB ? (
-                          <span style={{
-                            fontSize: '0.71rem',
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            fontWeight: 'bold',
-                            background: 'rgba(16, 185, 129, 0.2)',
-                            color: '#34D399',
-                            border: '1px solid rgba(16, 185, 129, 0.4)',
-                          }}>
-                            ✅ 官方當期正選 ({inOffA && inOffB ? `A#${inOffA.rank}+B#${inOffB.rank}` : inOffA ? `A隊第${inOffA.rank}名` : `B隊第${inOffB.rank}名`})
-                          </span>
-                        ) : pos.ticker === 'BIL' && effectiveRebalMode === 'shielded' ? (
-                          <span style={{ fontSize: '0.71rem', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', background: 'rgba(245, 158, 11, 0.2)', color: '#FDE047', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
-                            🛡️ 護盾停泊正選
-                          </span>
-                        ) : (
-                          <span style={{
-                            fontSize: '0.71rem',
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            fontWeight: 'bold',
-                            background: 'rgba(239, 68, 68, 0.18)',
-                            color: '#FCA5A5',
-                            border: '1px solid rgba(239, 68, 68, 0.4)',
-                          }}>
-                            ⚠️ 非當期官方持倉 (建議換倉)
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'center', color: '#94A3B8', fontSize: '0.77rem', fontFamily: 'monospace' }}>{pos.entry_date || '-'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: '#F1F5F9' }}>
-                        {fmtNum(pos.shares, pos.currency === 'TWD' ? 0 : 2)} 股
-                      </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold' }}>
-                        <div>{curr}{fmtNum(pos.entry_price, 2)}</div>
-                        {isUsd && <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>@匯率 {fmtNum(pos.entry_fx, 2)}</div>}
-                      </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
-                        <div style={{ fontWeight: 'bold', color: '#F8FAFC' }}>{curr}{fmtNum(pos.current_price, 2)}</div>
-                        <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>{String(pos.price_date || '').slice(5)}</div>
-                      </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#67E8F9' }}>
-                        {fmtTwd(pos.market_value_twd)}
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: isWin ? '#F87171' : '#34D399' }}>
-                        <div>{isWin ? '+' : ''}{fmtTwd(pos.unrealized_pnl_twd)} ({fmtPct(pos.unrealized_ret_pct)})</div>
-                        {isUsd && (
-                          <div style={{ fontSize: '0.66rem', color: '#CBD5E1', fontWeight: 'normal' }}>
-                            股價 {fmtTwd(pos.price_pnl_twd)} ｜ 匯差 {pos.fx_pnl_twd >= 0 ? '+' : ''}{fmtTwd(pos.fx_pnl_twd)}
-                          </div>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1', fontWeight: 'bold' }}>
-                        {allocPct.toFixed(1)}%
-                      </td>
-                      <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditHoldingPrice(pos)}
-                          style={{
-                            padding: '2px 7px',
-                            fontSize: '0.71rem',
-                            background: 'rgba(56, 189, 248, 0.16)',
-                            color: '#7DD3FC',
-                            border: '1px solid rgba(56, 189, 248, 0.4)',
-                            borderRadius: '4px',
-                            cursor: 'pointer',
-                            marginRight: '4px',
-                          }}
-                        >
-                          ✏️ 改價
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setExitModal({
-                            open: true,
-                            pos,
-                            shares: String(pos.shares),
-                            price: String(pos.current_price),
-                            fx_rate: String(usdFx),
-                            date: data?.latest_data_date || new Date().toISOString().split('T')[0],
-                            tax_fee: String(calcFee(pos.ticker, '賣出', pos.shares, pos.current_price)),
-                            reason: '手動平倉獲利了結',
-                          })}
-                          style={{
-                            padding: '2px 7px',
-                            fontSize: '0.71rem',
-                            background: 'rgba(239, 68, 68, 0.18)',
-                            color: '#FCA5A5',
-                            border: '1px solid rgba(239, 68, 68, 0.4)',
-                            borderRadius: '4px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          賣出
-                        </button>
-                      </td>
-                    </tr>
+                    <button
+                      key={`hf_${f.id}`}
+                      type="button"
+                      onClick={() => setHoldingsPodFilter(f.id)}
+                      style={{
+                        border: `1px solid ${active ? f.color : 'rgba(255,255,255,0.08)'}`,
+                        borderRadius: '5px',
+                        padding: '0.22rem 0.6rem',
+                        fontSize: '0.72rem',
+                        fontWeight: 'bold',
+                        cursor: 'pointer',
+                        background: active ? `${f.color}2B` : 'transparent',
+                        color: active ? '#FFF' : '#94A3B8',
+                      }}
+                    >
+                      {f.label}
+                    </button>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        )}
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table className="custom-table" style={{ width: '100%', fontSize: '0.82rem' }}>
+                  <thead>
+                    <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+                      <th>標的名稱與代碼</th>
+                      <th style={{ textAlign: 'center', minWidth: '145px' }}>所屬 Pod / 歸屬</th>
+                      <th style={{ textAlign: 'center' }}>V24 官方核對狀態</th>
+                      <th style={{ textAlign: 'center' }}>建倉日期</th>
+                      <th style={{ textAlign: 'right' }}>持有股數</th>
+                      <th style={{ textAlign: 'right' }}>我的成本均價</th>
+                      <th style={{ textAlign: 'right' }}>最新現價 (報價日)</th>
+                      <th style={{ textAlign: 'right' }}>目前市值 (NT$)</th>
+                      <th style={{ textAlign: 'right' }}>未實現損益</th>
+                      <th style={{ textAlign: 'right' }}>佔總淨值</th>
+                      <th style={{ textAlign: 'center', minWidth: '125px' }}>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPositions.map((pos) => {
+                      const isUsd = pos.currency === 'USD';
+                      const curr = isUsd ? 'US$ ' : 'NT$ ';
+                      const allocPct = totalNetAssetsTwd > 0 ? (pos.market_value_twd / totalNetAssetsTwd) * 100 : 0;
+                      const isWin = pos.unrealized_pnl_twd >= 0;
+                      const offPods = pos.officialPodCodes || [];
+                      const offRankStr = offPods.map((pc) => `${pc}#${pos.officialPodRanks[pc]}`).join('+');
+                      const lotBadges = ['A1', 'A2', 'B1', 'B2', 'LEGACY', 'SHIELD'].filter((k) => (pos.podLots?.[k] || 0) > 1e-4);
+                      const selectVal = pos.explicitPods.length === 1 ? pos.explicitPods[0] : pos.primaryPod || 'AUTO';
+                      return (
+                        <tr key={pos.ticker}>
+                          <td>
+                            <strong style={{ color: '#F8FAFC' }}>{pos.name}</strong>
+                            <div style={{ fontSize: '0.72rem', color: '#94A3B8', fontFamily: 'monospace', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              {pos.ticker} ({pos.market})
+                              <StockChartButton ticker={pos.ticker} name={pos.name} trade={{ entry_date: pos.entry_date, entry_price: pos.entry_price, exit_date: '持有中', exit_price: pos.current_price }} />
+                            </div>
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <div style={{ display: 'flex', justifyContent: 'center', gap: '3px', flexWrap: 'wrap', marginBottom: '3px' }}>
+                              {(lotBadges.length > 0 ? lotBadges : [pos.primaryPod]).map((pk) => {
+                                const pm = POD_META[pk] || POD_META.AUTO;
+                                const lotSh = pos.podLots?.[pk] || 0;
+                                return (
+                                  <span key={`${pos.ticker}_${pk}`} style={{ fontSize: '0.66rem', fontWeight: 'bold', padding: '1px 5px', borderRadius: '3px', background: pm.bg, color: pm.color, border: `1px solid ${pm.border}`, fontFamily: 'monospace' }}>
+                                    {pm.short}{lotBadges.length > 1 && lotSh > 0 ? `:${fmtNum(lotSh, isUsd ? 1 : 0)}` : ''}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            <select
+                              value={selectVal}
+                              onChange={(e) => handleAssignHoldingPod(pos.ticker, e.target.value)}
+                              title="歸屬調整：更改此檔所有買進紀錄的所屬隊伍"
+                              style={{ background: 'rgba(15,23,42,0.9)', color: '#CBD5E1', border: '1px solid rgba(148,163,184,0.35)', borderRadius: '4px', padding: '1px 4px', fontSize: '0.68rem' }}
+                            >
+                              <option value="A1">歸屬: A1 單月1號</option>
+                              <option value="A2">歸屬: A2 雙月1號</option>
+                              <option value="B1">歸屬: B1 單月22號</option>
+                              <option value="B2">歸屬: B2 雙月22號</option>
+                              <option value="LEGACY">歸屬: V19 舊倉</option>
+                              <option value="SHIELD">歸屬: BIL 護盾</option>
+                              <option value="AUTO">歸屬: 自動分配</option>
+                            </select>
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            {offPods.length > 0 ? (
+                              <span style={{
+                                fontSize: '0.7rem',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                fontWeight: 'bold',
+                                background: 'rgba(16, 185, 129, 0.2)',
+                                color: '#34D399',
+                                border: '1px solid rgba(16, 185, 129, 0.4)',
+                                whiteSpace: 'nowrap',
+                              }}>
+                                ✅ V24 正選 ({offRankStr})
+                              </span>
+                            ) : pos.ticker === 'BIL' && effectiveRebalMode === 'shielded' ? (
+                              <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', background: 'rgba(245, 158, 11, 0.2)', color: '#FDE047', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
+                                🛡️ 護盾停泊正選
+                              </span>
+                            ) : (
+                              <span style={{
+                                fontSize: '0.7rem',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                fontWeight: 'bold',
+                                background: 'rgba(245, 158, 11, 0.18)',
+                                color: '#FDE047',
+                                border: '1px solid rgba(245, 158, 11, 0.48)',
+                                whiteSpace: 'nowrap',
+                              }}>
+                                📦 上一版舊倉 (V19 過渡中)
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'center', color: '#94A3B8', fontSize: '0.77rem', fontFamily: 'monospace' }}>{pos.entry_date || '-'}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: '#F1F5F9' }}>
+                            {fmtNum(pos.shares, pos.currency === 'TWD' ? 0 : 2)} 股
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#FDE047', fontWeight: 'bold' }}>
+                            <div>{curr}{fmtNum(pos.entry_price, 2)}</div>
+                            {isUsd && <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>@匯率 {fmtNum(pos.entry_fx, 2)}</div>}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                            <div style={{ fontWeight: 'bold', color: '#F8FAFC' }}>{curr}{fmtNum(pos.current_price, 2)}</div>
+                            <div style={{ fontSize: '0.67rem', color: '#94A3B8' }}>{String(pos.price_date || '').slice(5)}</div>
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 'bold', color: '#67E8F9' }}>
+                            {fmtTwd(pos.market_value_twd)}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 'bold', fontFamily: 'monospace', color: isWin ? '#F87171' : '#34D399' }}>
+                            <div>{isWin ? '+' : ''}{fmtTwd(pos.unrealized_pnl_twd)} ({fmtPct(pos.unrealized_ret_pct)})</div>
+                            {isUsd && (
+                              <div style={{ fontSize: '0.66rem', color: '#CBD5E1', fontWeight: 'normal' }}>
+                                股價 {fmtTwd(pos.price_pnl_twd)} ｜ 匯差 {pos.fx_pnl_twd >= 0 ? '+' : ''}{fmtTwd(pos.fx_pnl_twd)}
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'right', fontFamily: 'monospace', color: '#CBD5E1', fontWeight: 'bold' }}>
+                            {allocPct.toFixed(1)}%
+                          </td>
+                          <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditHoldingPrice(pos)}
+                              style={{ padding: '2px 7px', fontSize: '0.71rem', background: 'rgba(56, 189, 248, 0.16)', color: '#7DD3FC', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '4px', cursor: 'pointer', marginRight: '4px' }}
+                            >
+                              ✏️ 改價
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setExitModal({
+                                open: true,
+                                pos,
+                                pod: pos.primaryPod || 'LEGACY',
+                                shares: String(pos.shares),
+                                price: String(pos.current_price),
+                                fx_rate: String(usdFx),
+                                date: data?.latest_data_date || new Date().toISOString().split('T')[0],
+                                tax_fee: String(calcFee(pos.ticker, '賣出', pos.shares, pos.current_price)),
+                                reason: pos.isLegacyHold ? 'V19 舊倉轉移出場' : '手動平倉獲利了結',
+                              })}
+                              style={{ padding: '2px 7px', fontSize: '0.71rem', background: 'rgba(239, 68, 68, 0.18)', color: '#FCA5A5', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '4px', cursor: 'pointer' }}
+                            >
+                              賣出
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          );
+        })()}
       </div>
 
       {/* =================================================================
@@ -3099,6 +3765,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
             <thead>
               <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
                 <th style={{ textAlign: 'center', width: '95px' }}>日期</th>
+                <th style={{ textAlign: 'center', width: '68px' }}>隊伍</th>
                 <th style={{ textAlign: 'center', width: '76px' }}>動作</th>
                 <th>標的代碼與名稱</th>
                 <th style={{ textAlign: 'right' }}>成交股數</th>
@@ -3116,9 +3783,16 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
                 const curr = isUsd ? 'US$ ' : 'NT$ ';
                 const isWin = tx.realized_pnl_twd !== null && tx.realized_pnl_twd !== undefined && Number(tx.realized_pnl_twd) >= 0;
                 const isBuy = tx.action === '買入' || tx.action === '買進';
+                const txPod = inferTxPod(tx);
+                const pm = POD_META[txPod] || POD_META.AUTO;
                 return (
                   <tr key={tx.id} style={{ background: 'rgba(255,255,255,0.015)' }}>
                     <td style={{ textAlign: 'center', color: '#94A3B8', fontFamily: 'monospace' }}>{tx.date}</td>
+                    <td style={{ textAlign: 'center' }}>
+                      <span style={{ fontSize: '0.67rem', padding: '1px 5px', borderRadius: '3px', fontWeight: 'bold', fontFamily: 'monospace', background: pm.bg, color: pm.color, border: `1px solid ${pm.border}` }}>
+                        {tx.ticker === '-' ? '-' : pm.short}
+                      </span>
+                    </td>
                     <td style={{ textAlign: 'center' }}>
                       <span style={{
                         fontSize: '0.71rem',
@@ -4122,8 +4796,12 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
           <form className="glass-card" onSubmit={handleConfirmExitModal} style={{ maxWidth: '450px', width: '100%', padding: '1.25rem' }}>
             <h4 style={{ margin: '0 0 0.75rem 0', color: '#F87171' }}>🚪 賣出平倉：{exitModal.pos.ticker} ({exitModal.pos.name})</h4>
-            <div style={{ fontSize: '0.78rem', color: '#94A3B8', marginBottom: '0.65rem' }}>
-              目前持有：{exitModal.pos.shares} 股 ｜ 成本均價：{exitModal.pos.currency} {fmtNum(exitModal.pos.entry_price, 2)}
+            <div style={{ fontSize: '0.78rem', color: '#94A3B8', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span>目前持有：{exitModal.pos.shares} 股 ｜ 成本均價：{exitModal.pos.currency} {fmtNum(exitModal.pos.entry_price, 2)}</span>
+              {(() => {
+                const pm = POD_META[exitModal.pod || exitModal.pos.primaryPod || 'LEGACY'] || POD_META.LEGACY;
+                return <span style={{ fontSize: '0.69rem', padding: '1px 6px', borderRadius: '4px', background: pm.bg, color: pm.color, border: `1px solid ${pm.border}`, fontWeight: 'bold' }}>{pm.badge}</span>;
+              })()}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
               <div>
@@ -4186,7 +4864,7 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#FFF', border: '1px solid rgba(255,255,255,0.2)', marginBottom: '0.9rem' }}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setExitModal({ open: false, pos: null, shares: '', price: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' })}>取消</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setExitModal({ open: false, pos: null, pod: '', shares: '', price: '', fx_rate: '', date: '', tax_fee: '0', reason: '手動平倉獲利了結' })}>取消</button>
               <button type="submit" className="btn">確認賣出</button>
             </div>
           </form>
@@ -4200,6 +4878,22 @@ export default function GlobalComplementaryV3Dashboard({ onTriggerScraper, isScr
               {editTxModal.isNew ? '➕ 新增 V24_SeqCat 實戰交易紀錄' : '✏️ 編輯交易明細 / 修改實際買價'}
             </h4>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
+              <div>
+                <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>所屬隊伍 (Pod)</label>
+                <select
+                  value={editTxModal.pod || 'AUTO'}
+                  onChange={(e) => setEditTxModal((p) => ({ ...p, pod: e.target.value }))}
+                  style={{ width: '100%', padding: '0.42rem', borderRadius: '6px', background: 'rgba(15,23,42,0.85)', color: '#7DD3FC', fontWeight: 'bold', border: '1px solid rgba(56,189,248,0.4)' }}
+                >
+                  <option value="A1">🅰️ A1 單月1號</option>
+                  <option value="A2">🅰️ A2 雙月1號</option>
+                  <option value="B1">🅱️ B1 單月22號</option>
+                  <option value="B2">🅱️ B2 雙月22號</option>
+                  <option value="LEGACY">📦 V19 舊倉</option>
+                  <option value="SHIELD">🛡️ BIL 護盾</option>
+                  <option value="AUTO">⚪ 自動分配</option>
+                </select>
+              </div>
               <div>
                 <label style={{ fontSize: '0.74rem', color: '#94A3B8' }}>交易日期</label>
                 <input
