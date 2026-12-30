@@ -11,7 +11,7 @@ export default function CommandCenterDashboard({ overview, onSelectTab }) {
   const {
     shieldCount = 0,
     offenseCount = 0,
-    totalStrategies = 6,
+    totalStrategies = 4,
     nearestRebal = {},
     strategies = [],
   } = overview || {};
@@ -31,8 +31,8 @@ export default function CommandCenterDashboard({ overview, onSelectTab }) {
             {shieldCount} / {totalStrategies} <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>策略</span>
           </div>
           <div>
-            <span className={`lq-pill ${shieldCount >= 3 ? 'amber' : 'emerald'}`}>
-              {shieldCount >= 3 ? '多數市場進入防禦待機' : '多數市場處於進攻區間'}
+            <span className={`lq-pill ${shieldCount >= 2 ? 'amber' : 'emerald'}`}>
+              {shieldCount >= 2 ? '多數市場進入防禦待機' : '多數市場處於進攻區間'}
             </span>
           </div>
         </div>
@@ -131,6 +131,42 @@ export default function CommandCenterDashboard({ overview, onSelectTab }) {
             </article>
           );
         })}
+      </div>
+
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => onSelectTab && onSelectTab('factor_observatory')}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectTab && onSelectTab('factor_observatory');
+          }
+        }}
+        style={{
+          marginTop: '1rem',
+          padding: '0.85rem 1.15rem',
+          borderRadius: '10px',
+          background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.14))',
+          border: '1px solid rgba(56, 189, 248, 0.4)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+          flexWrap: 'wrap',
+          cursor: 'pointer',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#E2E8F0', fontSize: '0.88rem' }}>
+          <span style={{ fontSize: '1.15rem' }}>🧬</span>
+          <span>
+            <strong style={{ color: '#7DD3FC' }}>因子失效觀測雷達</strong>
+            ：即時檢驗「全球主權泰坦 R28」與「泰坦互補 V24」各底層因子近期 Rank-IC、22Y 分位數與護盾雙巴歸因
+          </span>
+        </div>
+        <span style={{ color: '#38BDF8', fontWeight: 700, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+          進入觀測 →
+        </span>
       </div>
     </div>
   );

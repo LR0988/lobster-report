@@ -313,28 +313,9 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
         print(f"  ✗ 同步全球泰坦互補戰艦 V24_SeqCat 失敗: {e}")
         critical_failures.append(f"complementary_v3_dashboard: {e}")
 
-    # 上傳台股因果泰坦 (大凹洞轉型波段母子艦隊 PIT) 最新數據 (causal_titan_dashboard)
-    try:
-        ct_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "taiwan_causal_titan_data.json")
-        ct_data = _load_fresh_json_if_exists(ct_def_path) if reuse_fresh_json else None
-        if not ct_data:
-            import importlib
-            import tw_titan_pit_service
-            importlib.reload(tw_titan_pit_service)
-            ct_data = tw_titan_pit_service.refresh_live(force_rebuild=False)
-        if ct_data:
-            ct_data["status"] = "ok"
-            sb.execute_commit(
-                _UPSERT_ML_SQL,
-                ("causal_titan_dashboard", _safe_json_dumps(ct_data, ensure_ascii=False)),
-                label="causal_titan_dashboard",
-            )
-            print("  ✓ 台股因果泰坦 (大凹洞母子艦隊 PIT) 最新即時數據同步至 stock_ml_cache 完成")
-    except Exception as e:
-        print(f"  ✗ 同步台股因果泰坦失敗: {e}")
-        critical_failures.append(f"causal_titan_dashboard: {e}")
+    # 台股因果泰坦 (causal_titan_dashboard) 與可轉債狙擊 (tw_asymmetric_alpha_dashboard) 已依指示退役移除
 
-    # 上傳強勢股超賣快打 3.0 最新數據 (oversold_sniper_dashboard)
+    # 上傳強勢股超賣快打 4.1 最新數據 (oversold_sniper_dashboard)
     try:
         os_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultOversoldSniperData.json")
         os_data = _load_fresh_json_if_exists(os_def_path) if reuse_fresh_json else None
@@ -349,38 +330,30 @@ def sync_ml_cache(sb_conn, reuse_fresh_json: bool = False):
                 ("oversold_sniper_dashboard", _safe_json_dumps(os_data, ensure_ascii=False)),
                 label="oversold_sniper_dashboard",
             )
-            print("  ✓ 強勢股超賣快打 3.0 最新即時數據同步至 stock_ml_cache 完成")
+            print("  ✓ 強勢股超賣快打 4.1 最新即時數據同步至 stock_ml_cache 完成")
     except Exception as e:
         print(f"  ✗ 同步強勢股超賣快打失敗: {e}")
         critical_failures.append(f"oversold_sniper_dashboard: {e}")
 
-    # 上傳台股事件與ETF吃豆腐 & 可轉債主力與急跌狙擊最新數據
+    # 上傳雙旗艦因子失效觀測雷達 (factor_observatory_dashboard)
     try:
-        ev_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultTwEventRadarData.json")
-        asym_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultTwAsymmetricAlphaData.json")
-        ev_obj = _load_fresh_json_if_exists(ev_def_path) if reuse_fresh_json else None
-        asym_obj = _load_fresh_json_if_exists(asym_def_path) if reuse_fresh_json else None
-        if not (ev_obj and ev_obj.get("status") == "ok" and asym_obj and asym_obj.get("status") == "ok"):
+        fo_def_path = os.path.join(LOCAL_DIR, "frontend", "src", "data", "defaultFactorObservatoryData.json")
+        fo_data = _load_fresh_json_if_exists(fo_def_path) if reuse_fresh_json else None
+        if not fo_data or fo_data.get("status") != "ok":
             import importlib
-            import tw_special_strategies_service
-            importlib.reload(tw_special_strategies_service)
-            sp_out = tw_special_strategies_service.compute_tw_special_strategies(save_json=True)
-            ev_obj = sp_out.get("tw_event_radar")
-            asym_obj = sp_out.get("tw_asymmetric_alpha")
-        for cache_key, payload_obj in [
-            ("tw_event_radar_dashboard", ev_obj),
-            ("tw_asymmetric_alpha_dashboard", asym_obj),
-        ]:
-            if payload_obj and payload_obj.get("status") == "ok":
-                sb.execute_commit(
-                    _UPSERT_ML_SQL,
-                    (cache_key, _safe_json_dumps(payload_obj, ensure_ascii=False)),
-                    label=cache_key,
-                )
-        print("  ✓ 台股事件吃豆腐與可轉債落難天使好球帶雷達同步至 stock_ml_cache 完成")
+            import factor_observatory_service
+            importlib.reload(factor_observatory_service)
+            fo_data = factor_observatory_service.get_factor_observatory_dashboard_data(force_refresh=False)
+        if fo_data and fo_data.get("status") == "ok":
+            sb.execute_commit(
+                _UPSERT_ML_SQL,
+                ("factor_observatory_dashboard", _safe_json_dumps(fo_data, ensure_ascii=False)),
+                label="factor_observatory_dashboard",
+            )
+            print("  ✓ 雙旗艦因子失效觀測雷達同步至 stock_ml_cache 完成")
     except Exception as e:
-        print(f"  ✗ 同步台股特殊策略失敗: {e}")
-        critical_failures.append(f"tw_special_strategies: {e}")
+        print(f"  ✗ 同步雙旗艦因子失效觀測雷達失敗: {e}")
+        critical_failures.append(f"factor_observatory_dashboard: {e}")
 
     # 上傳全球原物料期貨 CTA 泰坦最新數據 (commodity_cta_dashboard)
     try:

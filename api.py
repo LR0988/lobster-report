@@ -1653,71 +1653,34 @@ def run_scraper_task(task_type: str, lock_acquired: bool = False):
             except Exception as e:
                 _warn("原物料期貨 CTA V6.0 更新失敗", e)
 
-            # Step 8/10: TPEx CB Metadata & Live Quotes
-            set_scraper_progress(
-                task_type, 'tw_stock.db (本機 SQLite)', 'tpex_cb_quotes',
-                '步驟 8/10：櫃買可轉債 (CB/CBAS) 發行條件與等價行情',
-                '步驟 8/10：正在同步櫃買中心 (TPEx) 全市場可轉債發行條件與最新等價成交報價...',
-                8, 10, 72,
-            )
-            try:
-                import sync_tpex_cb_data
-                importlib.reload(sync_tpex_cb_data)
-                conn_cb = sqlite3.connect(DB_NAME, timeout=30.0)
-                sync_tpex_cb_data.init_cb_tables(conn_cb)
-                conn_cb.close()
-                cbs = sync_tpex_cb_data.fetch_tpex_cb_metadata()
-                sync_tpex_cb_data.fetch_real_cb_quotes_for_candidates()
-                add_scraper_log(f"✓ 櫃買可轉債 {len(cbs)} 檔發行條件與核心等價行情已寫入 tpex_cb_metadata / tpex_cb_quotes")
-            except Exception as e:
-                _warn("櫃買可轉債行情更新失敗", e)
+            # Step 8/10: TPEx CB retired (skipped per user request)
+            add_scraper_log("ℹ️ 步驟 8/10：可轉債狙擊 (CB/CBAS) 與台股因果泰坦已退役，略過專屬爬蟲與重算")
 
-            # Step 9/10: All Core Quantitative Strategies
+            # Step 9/10: Active Core Quantitative Strategies
             set_scraper_progress(
                 task_type, 'tw_stock.db (本機 SQLite)', 'titan_signals',
-                '步驟 9/10：重算四大核心量化策略 (台股因果 / 全球泰坦 / V12 / 超賣 / 可轉債)',
-                '步驟 9/10：正在以最新資料庫重算台股因果泰坦 v11.0...',
-                9, 10, 78,
-            )
-            try:
-                import exp264_titan_sync
-                importlib.reload(exp264_titan_sync)
-                add_scraper_log("✓ " + exp264_titan_sync.run(force_rebuild=False))
-            except Exception as e:
-                _warn("台股因果泰坦更新失敗", e)
-
-            set_scraper_progress(
-                task_type, 'tw_stock.db (本機 SQLite)', 'titan_signals',
-                '步驟 9/10：重算全球主權泰坦 R26-GOLD 與 V12 互補戰艦',
-                '步驟 9/10：正在檢查/重算全球泰坦 R26-GOLD (A/B 梯隊自動翻期) 與 V12 五檔精銳...',
-                9, 10, 82,
+                '步驟 9/10：重算全球主權泰坦 R28-CASH0 與 V24 互補戰艦',
+                '步驟 9/10：正在檢查/重算全球泰坦 R28-CASH0 (A/B 梯隊自動翻期) 與 V24 互補戰艦...',
+                9, 10, 80,
             )
             try:
                 _sync_global_titan_and_v12_tranches_if_stale(log_fn=add_scraper_log)
             except Exception as e:
-                _warn("全球主權泰坦或 V12 互補戰艦更新失敗", e)
+                _warn("全球主權泰坦或 V24 互補戰艦更新失敗", e)
 
             set_scraper_progress(
                 task_type, 'tw_stock.db (本機 SQLite)', 'titan_signals',
-                '步驟 9/10：重算超賣快打 3.0 與可轉債 / 個股期軋空雷達',
-                '步驟 9/10：正在更新強勢股極端超賣快打 3.0 與可轉債落難天使雷達...',
+                '步驟 9/10：重算超賣快打 4.1 雷達',
+                '步驟 9/10：正在更新強勢股極端超賣快打 4.1 與法人自救訊號...',
                 9, 10, 89,
             )
             try:
                 import oversold_sniper_service
                 importlib.reload(oversold_sniper_service)
                 oversold_sniper_service.run_full_rescan()
-                add_scraper_log("✓ 強勢股極端超賣快打 3.0 雷達與法人自救訊號已同步刷新")
+                add_scraper_log("✓ 強勢股極端超賣快打 4.1 雷達與法人自救訊號已同步刷新")
             except Exception as e:
-                _warn("超賣快打 3.0 刷新失敗", e)
-
-            try:
-                import tw_special_strategies_service
-                importlib.reload(tw_special_strategies_service)
-                tw_special_strategies_service.compute_tw_special_strategies(save_json=True)
-                add_scraper_log("✓ 台股泰坦Pro、期貨軋空與可轉債落難天使好球帶雷達已同步刷新")
-            except Exception as e:
-                _warn("台股特殊策略與可轉債雷達刷新失敗", e)
+                _warn("超賣快打 4.1 刷新失敗", e)
 
             # Step 10/10: Full Supabase Cloud Sync + Watchlist Alerts
             set_scraper_progress(
@@ -1936,6 +1899,7 @@ def run_scraper_task(task_type: str, lock_acquired: bool = False):
         elif task_type in ['tdcc', 'shareholder_concentration', 'concentration']:
             set_scraper_progress(task_type, 'tw_stock.db (本機 SQLite)', 'shareholder_concentration', '集保股權分散表 (shareholder_concentration)', '步驟 1/2：正在自臺灣集中保管結算所抓取最新集保股權分散籌碼...', 1, 2, 50)
             try:
+                importlib.reload(scraper)
                 tdcc_cnt = scraper.fetch_tdcc_concentration()
                 if tdcc_cnt and tdcc_cnt > 0:
                     add_scraper_log(f"✓ 最新集保股權分散千張大戶籌碼已寫入 shareholder_concentration ({tdcc_cnt:,} 筆)")
@@ -5099,6 +5063,14 @@ def _sync_global_titan_and_v12_tranches_if_stale(log_fn=None, force_v12_rebuild:
         else:
             _log(f"✓ 互補戰艦 V12 快照與當前收盤指紋一致 ({joint_max})")
 
+        try:
+            import factor_observatory_service
+            importlib.reload(factor_observatory_service)
+            factor_observatory_service.compute_factor_observatory_dashboard(save_json=True)
+            _log("✓ 全球泰坦 × V24 互補因子失效觀測雷達已同步更新")
+        except Exception as e_fo:
+            _log(f"⚠️ 因子失效觀測雷達更新失敗: {e_fo}")
+
         _gs_dash_cache["sig"] = None
         _comp_v3_cache["sig"] = None
         return gs_data
@@ -5409,6 +5381,14 @@ def get_tw_asymmetric_alpha_dashboard():
     import tw_special_strategies_service
     importlib.reload(tw_special_strategies_service)
     return tw_special_strategies_service.get_tw_asymmetric_alpha_data()
+
+@app.get("/api/factor_observatory/dashboard")
+def get_factor_observatory_dashboard(refresh: bool = False):
+    """雙旗艦因子失效觀測雷達：檢驗全球泰坦 R28-CASH0 與泰坦互補 V24_SeqCat 之 Gen-2 PIT 滾動 Rank-IC、22Y 分位數與護盾歸因。"""
+    import importlib
+    import factor_observatory_service
+    importlib.reload(factor_observatory_service)
+    return factor_observatory_service.get_factor_observatory_dashboard_data(force_refresh=refresh)
 
 @app.get("/api/commodity_cta/dashboard")
 def get_commodity_cta_dashboard(refresh: bool = False):

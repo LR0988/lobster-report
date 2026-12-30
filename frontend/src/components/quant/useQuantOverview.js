@@ -2,18 +2,14 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   apiGetGlobalSovereignDashboard,
   apiGetComplementaryV3Dashboard,
-  apiGetCausalTitanDashboard,
   apiGetCommodityCtaDashboard,
   apiGetOversoldSniperDashboard,
-  apiGetTwAsymmetricAlphaDashboard,
 } from '../../api';
 
 import defaultGlobalSovereignData from '../../data/defaultGlobalSovereignData.json';
 import defaultComplementaryV3Data from '../../data/defaultComplementaryV3Data.json';
-import defaultTaiwanCausalTitanData from '../../data/taiwan_causal_titan_data.json';
 import defaultCommodityCtaData from '../../data/defaultCommodityCtaData.json';
 import defaultOversoldSniperData from '../../data/defaultOversoldSniperData.json';
-import defaultTwAsymmetricAlphaData from '../../data/defaultTwAsymmetricAlphaData.json';
 import twStockNamesMap from '../../data/tw_stock_names_map.json';
 
 function cleanTickerName(ticker, fallbackName) {
@@ -44,15 +40,13 @@ function calcDaysLeft(targetDateStr, refDateStr) {
 }
 
 function normalizeStrategies(bundle) {
-  const { gs, v19, tw, cta, osn, cb } = bundle;
+  const { gs, v19, cta, osn } = bundle;
 
   const dates = [
     normDateStr(v19?.latest_data_date),
     normDateStr(gs?.official_active_tranches?.updated_at || gs?.latest_data_date),
     normDateStr(cta?.market_date),
     normDateStr(osn?.market_date),
-    normDateStr(cb?.latest_data_date),
-    normDateStr(tw?.curve?.[tw.curve.length - 1]?.date),
   ].filter(Boolean);
   const latestDate = dates.length > 0 ? dates.sort().slice(-1)[0] : '--';
 
@@ -186,53 +180,7 @@ function normalizeStrategies(bundle) {
     raw: gs,
   };
 
-  // 3. Taiwan Causal Titan (台股因果泰坦)
-  const twSig = tw?.live_signal || {};
-  const twExp = Number(twSig.exposure_pct ?? 0);
-  const twPos = Array.isArray(tw?.current_positions) ? tw.current_positions : [];
-  const twPicks = twPos.slice(0, 5).map((p) => {
-    const tk = p.stock_id || p.ticker || '';
-    return {
-      ticker: tk,
-      name: p.name || cleanTickerName(tk),
-      weightPct: Number(Number(p.weight_pct ?? p.target_weight_pct ?? 0).toFixed(1)),
-      action: '續抱',
-    };
-  });
-  const twIsOffense = twExp > 0.5 && twPicks.length > 0;
-  const twShieldText =
-    twSig.global_regime ||
-    twSig.shield ||
-    '全球寬幅或台股瀑布護盾觸發，0050 母艦與子艦全數退場';
-
-  const sTw = {
-    id: 'taiwan_causal_titan',
-    shortName: '台股因果泰坦',
-    fullName: '台股因果泰坦',
-    status: twIsOffense ? 'offense' : 'shield',
-    dotColor: twIsOffense ? 'emerald' : 'amber',
-    statusBadge: twIsOffense
-      ? `進攻持股・曝險 ${twExp.toFixed(0)}%`
-      : '瀑布護盾啟動・0% 曝險',
-    summaryLine: twIsOffense
-      ? `雙引擎動能鎖碼運作中，當前配置 ${twPicks.length} 檔標的`
-      : twShieldText.replace(/^🛡️\s*/, ''),
-    exposurePct: twExp,
-    cashPct: Math.max(0, 100 - twExp),
-    picks: twIsOffense ? twPicks : [],
-    emptyMessage: '明日 09:00 動作：維持空倉觀望 (0 檔)',
-    footerLeft: '每日 13:30 收盤掃描',
-    nextRebalDate: '',
-    nextRebalLabel: '',
-    kpis: [
-      { label: 'CAGR', value: tw?.kpis?.cagr != null ? `${tw.kpis.cagr}%` : '--' },
-      { label: '最大回撤', value: tw?.kpis?.max_drawdown != null ? `${tw.kpis.max_drawdown}%` : '--' },
-      { label: 'Calmar', value: tw?.kpis?.calmar != null ? `${tw.kpis.calmar}` : '--' },
-    ],
-    raw: tw,
-  };
-
-  // 4. Commodity CTA (全球原物料期貨 CTA)
+  // 3. Commodity CTA (全球原物料期貨 CTA)
   const ctaRegime = cta?.macro_regime || {};
   const ctaActiveW = Number(ctaRegime.active_futures_weight_pct ?? 0);
   const ctaBilW = Number(ctaRegime.bil_shield_weight_pct ?? 100);
@@ -315,42 +263,7 @@ function normalizeStrategies(bundle) {
     raw: osn,
   };
 
-  // 6. Tw Asymmetric Alpha (可轉債暴擊 CB/CBAS)
-  const cbBoom = Array.isArray(cb?.cbas_boom_picks) ? cb.cbas_boom_picks : [];
-  const cbHoldings = Array.isArray(cb?.active_holdings) ? cb.active_holdings : [];
-  const cbKpi = cb?.summary_kpi || {};
-  const cbTopPicks = cbBoom.slice(0, 4).map((p) => ({
-    ticker: p.cb_code || p.stock_id || '',
-    name: p.cb_name || p.stock_name || '',
-    weightPct: p.cb_price != null ? Number(p.cb_price) : null,
-    unit: '元',
-    action: '好球帶',
-  }));
-
-  const sCb = {
-    id: 'asymmetric_alpha',
-    shortName: '可轉債暴擊',
-    fullName: '可轉債暴擊 (CB/CBAS)',
-    status: 'radar',
-    dotColor: 'cyan',
-    statusBadge: `好球帶雷達・${cbBoom.length} 檔候選`,
-    summaryLine: '追蹤落難天使高勝率區間，28 天週期輪動與 3 槽位控管',
-    exposurePct: Math.round((cbHoldings.length / 3) * 100),
-    cashPct: Math.max(0, 100 - Math.round((cbHoldings.length / 3) * 100)),
-    picks: cbTopPicks,
-    emptyMessage: `進行中持倉 ${cbHoldings.length} / 3 槽位 · 候選雷達已更新`,
-    footerLeft: `持倉 ${cbHoldings.length} / 3 槽位`,
-    nextRebalDate: '',
-    nextRebalLabel: '',
-    kpis: [
-      { label: 'CBAS CAGR', value: cbKpi.cbas_backtest_cagr_pct != null ? `${cbKpi.cbas_backtest_cagr_pct}%` : '--' },
-      { label: '勝率', value: cbKpi.cbas_win_rate_pct != null ? `${cbKpi.cbas_win_rate_pct}%` : '--' },
-      { label: '盈虧比', value: cbKpi.cbas_payoff_ratio != null ? `${cbKpi.cbas_payoff_ratio}x` : '--' },
-    ],
-    raw: cb,
-  };
-
-  const strategies = [sV19, sGs, sTw, sCta, sOsn, sCb];
+  const strategies = [sV19, sGs, sCta, sOsn];
   const byId = {};
   strategies.forEach((s) => {
     byId[s.id] = s;
@@ -390,29 +303,23 @@ export default function useQuantOverview() {
   const [bundle, setBundle] = useState({
     gs: defaultGlobalSovereignData,
     v19: defaultComplementaryV3Data,
-    tw: defaultTaiwanCausalTitanData,
     cta: defaultCommodityCtaData,
     osn: defaultOversoldSniperData,
-    cb: defaultTwAsymmetricAlphaData,
   });
 
   const refreshAll = useCallback(async () => {
     const results = await Promise.allSettled([
       apiGetGlobalSovereignDashboard(),
       apiGetComplementaryV3Dashboard(false),
-      apiGetCausalTitanDashboard(false),
       apiGetCommodityCtaDashboard(false),
       apiGetOversoldSniperDashboard(),
-      apiGetTwAsymmetricAlphaDashboard(),
     ]);
 
     setBundle((prev) => ({
       gs: results[0].status === 'fulfilled' && results[0].value ? results[0].value : prev.gs,
       v19: results[1].status === 'fulfilled' && results[1].value ? results[1].value : prev.v19,
-      tw: results[2].status === 'fulfilled' && results[2].value ? results[2].value : prev.tw,
-      cta: results[3].status === 'fulfilled' && results[3].value ? results[3].value : prev.cta,
-      osn: results[4].status === 'fulfilled' && results[4].value ? results[4].value : prev.osn,
-      cb: results[5].status === 'fulfilled' && results[5].value ? results[5].value : prev.cb,
+      cta: results[2].status === 'fulfilled' && results[2].value ? results[2].value : prev.cta,
+      osn: results[3].status === 'fulfilled' && results[3].value ? results[3].value : prev.osn,
     }));
   }, []);
 

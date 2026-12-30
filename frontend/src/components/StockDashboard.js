@@ -18,9 +18,8 @@ import etf0020HoldingsData from '../data/etf_0020_holdings.json';
 import defaultPodcastData from '../data/defaultPodcastData.json';
 import GlobalSovereignDashboard from './GlobalSovereignDashboard';
 import GlobalComplementaryV3Dashboard from './GlobalComplementaryV3Dashboard';
-import TaiwanCausalTitanDashboard from './TaiwanCausalTitanDashboard';
+import FactorObservatoryDashboard from './FactorObservatoryDashboard';
 import OversoldSniperDashboard from './OversoldSniperDashboard';
-import TwAsymmetricAlphaDashboard from './TwAsymmetricAlphaDashboard';
 import CommodityCtaDashboard from './CommodityCtaDashboard';
 import { StockChartButton } from './StockChart';
 import defaultGlobalSovereignData from '../data/defaultGlobalSovereignData.json';
@@ -728,32 +727,6 @@ const DEFAULT_DB_TABLES = [
     status: 'active'
   },
   {
-    id: 'tpex_cb_metadata',
-    name: '櫃買可轉債發行條件 (tpex_cb_metadata)',
-    desc: '全市場可轉債母股對照、轉換價、賣回價與流通餘額',
-    category: '可轉債雷達',
-    categoryKey: 'core',
-    frequency: '每日更新',
-    task_type: 'tpex_cb',
-    row_count: 400,
-    latest_date: '-',
-    columns_count: 12,
-    status: 'active'
-  },
-  {
-    id: 'tpex_cb_quotes',
-    name: '櫃買可轉債每日等價報價 (tpex_cb_quotes)',
-    desc: '核心可轉債收盤價、轉換價值 Parity 與轉換溢價率',
-    category: '可轉債雷達',
-    categoryKey: 'core',
-    frequency: '每個交易日盤後',
-    task_type: 'tpex_cb',
-    row_count: 0,
-    latest_date: '-',
-    columns_count: 11,
-    status: 'active'
-  },
-  {
     id: 'global_stock_daily',
     name: '全球旗艦資產行情 (global_stock_daily)',
     desc: '標普 500、那斯達克、道瓊、費半與全球主權資產每日報價庫',
@@ -997,7 +970,7 @@ function StockDashboard() {
 
   const [activeTab, setActiveTab] = useState(() => {
     const saved = localStorage.getItem('active_tab');
-    if (!saved || ['screener', 'ml', 'low_freq', 'portfolio', 'watchlist', 'titan_live', 'tw_event_radar', 'tw_asymmetric_alpha'].includes(saved)) {
+    if (!saved || ['screener', 'ml', 'low_freq', 'portfolio', 'watchlist', 'titan_live', 'tw_event_radar', 'tw_asymmetric_alpha', 'taiwan_causal_titan', 'asymmetric_alpha'].includes(saved)) {
       return 'command_center';
     }
     return saved;
@@ -4379,10 +4352,9 @@ function StockDashboard() {
     { id: 'command_center', label: '今日決策總控台', dotColor: 'cyan' },
     { id: 'global_sovereign', label: '全球主權泰坦', dotColor: quantOverview?.byId?.global_sovereign?.dotColor || 'amber' },
     { id: 'complementary_v3', label: '泰坦互補 V24', dotColor: quantOverview?.byId?.complementary_v3?.dotColor || 'emerald' },
-    { id: 'taiwan_causal_titan', label: '台股因果泰坦', dotColor: quantOverview?.byId?.taiwan_causal_titan?.dotColor || 'amber' },
+    { id: 'factor_observatory', label: '因子失效觀測', dotColor: 'cyan' },
     { id: 'commodity_cta', label: '全球原物料 CTA', dotColor: quantOverview?.byId?.commodity_cta?.dotColor || 'amber' },
     { id: 'oversold_sniper', label: '恐慌快打 4.1', dotColor: quantOverview?.byId?.oversold_sniper?.dotColor || 'slate' },
-    { id: 'asymmetric_alpha', label: '可轉債暴擊', dotColor: quantOverview?.byId?.asymmetric_alpha?.dotColor || 'cyan' },
   ];
 
   const sidebarTools = [
@@ -4403,13 +4375,12 @@ function StockDashboard() {
   ];
 
   const activeMetaMap = {
-    command_center: { title: '今日決策總控台', sub: '每日 5 秒看盤結論 — 6 大策略護盾燈號與買賣清單' },
+    command_center: { title: '今日決策總控台', sub: '每日 5 秒看盤結論 — 4 大核心策略護盾燈號與買賣清單' },
     global_sovereign: { title: '全球主權泰坦', sub: '美台聯合市場動能與純現金防禦護盾' },
     complementary_v3: { title: '全球泰坦互補 V24_SeqCat', sub: '4-Pod 雙月輪動精選與 DualEnv 雙均線控管' },
-    taiwan_causal_titan: { title: '台股因果泰坦', sub: '純產品 GICS 雙引擎鎖碼與 0050 母艦瀑布護盾' },
+    factor_observatory: { title: '雙旗艦因子失效觀測雷達', sub: '全球主權泰坦 R28 × 泰坦互補 V24 全因子滾動 Rank-IC、22Y 分位數與護盾歸因' },
     commodity_cta: { title: '全球原物料 CTA', sub: '19 大期貨期限結構與 BIL 短債生息護盾' },
     oversold_sniper: { title: '台股恐慌快打 4.1', sub: '每日 20:00 極端超賣反轉雷達' },
-    asymmetric_alpha: { title: '可轉債暴擊 (CB/CBAS)', sub: '落難天使好球帶雷達與 28 天 3 槽位輪動' },
     database: { title: '資料庫與爬蟲控制', sub: '10 大模組一鍵更新與本機/Supabase 快照管理' },
     scraper: { title: '資料庫與爬蟲控制', sub: '10 大模組一鍵更新與本機/Supabase 快照管理' },
     schedule: { title: '排程管理', sub: '每日自動化資料抓取與策略結算排程' },
@@ -8043,9 +8014,9 @@ function StockDashboard() {
         })()}
 
 
-        {/* ===== 👑 台股因果量化泰坦旗艦看板 ===== */}
-        {activeTab === 'taiwan_causal_titan' && (
-          <TaiwanCausalTitanDashboard key={scraperLiveStatus?.finished_at || 'init'} />
+        {/* ===== 🧬 雙旗艦因子失效觀測雷達 ===== */}
+        {activeTab === 'factor_observatory' && (
+          <FactorObservatoryDashboard key={scraperLiveStatus?.finished_at || 'init'} />
         )}
 
         {/* ===== 🌍 全球主權泰坦動能看板 ===== */}
@@ -8076,11 +8047,6 @@ function StockDashboard() {
         {/* ===== 🎯 極端超賣快打專屬戰情室 ===== */}
         {activeTab === 'oversold_sniper' && (
           <OversoldSniperDashboard key={scraperLiveStatus?.finished_at || 'init'} />
-        )}
-
-        {/* ===== ⚡ 可轉債主力鎖碼與急跌反彈狙擊戰情室 ===== */}
-        {activeTab === 'asymmetric_alpha' && (
-          <TwAsymmetricAlphaDashboard key={scraperLiveStatus?.finished_at || 'init'} />
         )}
 
         {/* ===== 🗄️ 資料庫與爬蟲戰情中心 (合併全新設計) ===== */}
@@ -8149,9 +8115,9 @@ function StockDashboard() {
                     '④ 指數/P-C/台指1m·5m分K',
                     '⑤ 總經與3-2-1裂解價差',
                     '⑥ 18國ETF與S&P500 PIT',
-                    '⑦ 19大原物料期貨 CTA V6.0',
-                    '⑧ 櫃買可轉債 CB 行情',
-                    '⑨ 重算台股因果/全球泰坦/V12/快打',
+                    '⑦ 19大原物料期貨 CTA V7.0',
+                    '⑧ 重算全球泰坦 R28 / V24 / 快打 4.1',
+                    '⑨ 更新雙旗艦因子失效觀測雷達',
                     '⑩ 同步 Supabase 全表與看板'
                   ].map((stepLabel, idx) => (
                     <span key={idx} style={{
@@ -9543,11 +9509,11 @@ function StockDashboard() {
           </button>
           <button
             type="button"
-            className={`lq-mobile-tab ${['global_sovereign', 'complementary_v3', 'taiwan_causal_titan', 'commodity_cta', 'oversold_sniper', 'asymmetric_alpha'].includes(activeTab) ? 'active' : ''}`}
+            className={`lq-mobile-tab ${['global_sovereign', 'complementary_v3', 'factor_observatory', 'commodity_cta', 'oversold_sniper'].includes(activeTab) ? 'active' : ''}`}
             onClick={() => setMobileNavDrawer('strategies')}
           >
             <span style={{ fontSize: '1.05rem' }}>⚡</span>
-            <span>6 大策略</span>
+            <span>核心策略</span>
           </button>
           <button
             type="button"
