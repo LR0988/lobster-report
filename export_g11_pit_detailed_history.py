@@ -1503,11 +1503,19 @@ def main():
                             holding_tenure.pop(c_i, None)
                         else:
                             deferred_sells.add(c_i)
+                    if is_active_tranche:
+                        ny, nm = (t_date.year + 1, 1) if t_date.month == 12 else (t_date.year, t_date.month + 1)
+                        cand_nxt = pd.Timestamp(year=ny, month=nm, day=(1 if day_target == 1 else 22))
+                        while cand_nxt.weekday() >= 5 or (cand_nxt.month == 1 and cand_nxt.day == 1):
+                            cand_nxt += pd.Timedelta(days=1)
+                        zero_exit_str = f"持有中 (預計 {cand_nxt.strftime('%Y-%m-%d')} 換倉)"
+                    else:
+                        zero_exit_str = str(t_out)[:10]
                     all_tranche_records.append({
                         "year": int(t_date.year),
                         "rebal_date": str(t_date)[:10],
                         "entry_date": str(t_in)[:10],
-                        "exit_date": str(t_out)[:10],
+                        "exit_date": zero_exit_str,
                         "tranche": tranche_name,
                         "exposure_pct": 0.0,
                         "breadth": round(br, 2),
@@ -2624,7 +2632,22 @@ def main():
             prev_note = f"本期 ({act_lg['rebal_date']}) 動態模擬持倉，盤中已執行戰術換馬：{ex_str} ➔ 現持有 {cur_syms}"
         else:
             prev_note = f"上一期 ({prev_lg['rebal_date'] if prev_lg else ''}) 持倉 {prev_syms} 已於 {act_lg['entry_date']} 開盤期滿換倉；本期全成分 PIT 動態建倉 {cur_syms}"
-        nxt_d = act_lg["exit_date"].replace("持有中 (預計 ", "").replace(" 換倉)", "")
+        nxt_d = act_lg["exit_date"].replace("持有中 (預計 ", "").replace(" 換倉)", "").strip()[:10]
+        rb_ts = pd.Timestamp(act_lg["rebal_date"])
+        try:
+            nxt_ts = pd.Timestamp(nxt_d) if len(nxt_d) == 10 else None
+        except Exception:
+            nxt_ts = None
+        if nxt_ts is None or nxt_ts <= rb_ts:
+            ny, nm = (rb_ts.year + 1, 1) if rb_ts.month == 12 else (rb_ts.year, rb_ts.month + 1)
+            nxt_ts = pd.Timestamp(year=ny, month=nm, day=(1 if is_a else 22))
+            while nxt_ts.weekday() >= 5 or (nxt_ts.month == 1 and nxt_ts.day == 1):
+                nxt_ts += pd.Timedelta(days=1)
+            nxt_d = nxt_ts.strftime("%Y-%m-%d")
+        exec_ts = nxt_ts + pd.Timedelta(days=1)
+        while exec_ts.weekday() >= 5 or (exec_ts.month == 1 and exec_ts.day == 1):
+            exec_ts += pd.Timedelta(days=1)
+        exec_d = exec_ts.strftime("%Y-%m-%d")
         return {
             "tranche_id": tid,
             "tranche_name": "🅰️ A 梯隊 (每月 1 號調倉・佔總資金 50%)" if is_a else "🅱️ B 梯隊 (每月 22 號調倉・佔總資金 50%)",
@@ -2633,6 +2656,7 @@ def main():
             "rebal_date": act_lg["rebal_date"],
             "entry_date": act_lg["entry_date"],
             "next_rebal_date": nxt_d,
+            "expected_exec_date": exec_d,
             "exposure_pct": act_lg["exposure_pct"],
             "defense_reason": act_lg["defense_reason"],
             "previous_rebal_note": prev_note,

@@ -749,13 +749,27 @@ def compute_factor_observatory_dashboard(save_json: bool = True) -> dict:
 def get_factor_observatory_dashboard_data(force_refresh: bool = False) -> dict:
     if not force_refresh and os.path.exists(OUT_JSON_PATH):
         try:
+            sig = (os.path.getmtime(OUT_JSON_PATH), os.path.getmtime(__file__))
+            mem = getattr(sys, "_fo_service_fast_cache", None)
+            if isinstance(mem, dict) and mem.get("sig") == sig and isinstance(mem.get("data"), dict):
+                return mem["data"]
             with open(OUT_JSON_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict) and data.get("status") == "ok":
+                sys._fo_service_fast_cache = {"sig": sig, "data": data}
                 return data
         except Exception:
             pass
-    return compute_factor_observatory_dashboard(save_json=True)
+    data = compute_factor_observatory_dashboard(save_json=True)
+    try:
+        if os.path.exists(OUT_JSON_PATH) and isinstance(data, dict):
+            sys._fo_service_fast_cache = {
+                "sig": (os.path.getmtime(OUT_JSON_PATH), os.path.getmtime(__file__)),
+                "data": data,
+            }
+    except Exception:
+        pass
+    return data
 
 
 if __name__ == "__main__":

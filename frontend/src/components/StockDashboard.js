@@ -1,29 +1,16 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, removeAuthToken, removeCurrentUser } from '../api';
 import useQuantOverview from './quant/useQuantOverview';
 import CommandCenterDashboard from './quant/CommandCenterDashboard';
-import defaultMarketMlData from '../data/defaultMarketMlData.json';
-import titanOpenPositionsData from '../data/titan_open_positions.json';
-import titanTradesData from '../data/titan_trades.json';
-import titanCurveData from '../data/titan_curve.json';
-import globalTitanTradesData from '../data/global_titan_trades.json';
-import globalTitanCurveData from '../data/global_titan_curve.json';
-import globalTitanCurveBaseData from '../data/global_titan_curve_base.json';
-import globalTitanSniperTradesData from '../data/global_titan_sniper_trades.json';
-import globalTitanSniperCurveData from '../data/global_titan_sniper_curve.json';
-import pureSniperTradesData from '../data/pure_sniper_trades.json';
-import pureSniperCurveData from '../data/pure_sniper_curve.json';
-import etf0020HoldingsData from '../data/etf_0020_holdings.json';
-import defaultPodcastData from '../data/defaultPodcastData.json';
-import GlobalSovereignDashboard from './GlobalSovereignDashboard';
-import GlobalComplementaryV3Dashboard from './GlobalComplementaryV3Dashboard';
-import FactorObservatoryDashboard from './FactorObservatoryDashboard';
-import OversoldSniperDashboard from './OversoldSniperDashboard';
-import CommodityCtaDashboard from './CommodityCtaDashboard';
 import { StockChartButton } from './StockChart';
-import defaultGlobalSovereignData from '../data/defaultGlobalSovereignData.json';
 import './StockDashboard.css';
+
+const GlobalSovereignDashboard = React.lazy(() => import('./GlobalSovereignDashboard'));
+const GlobalComplementaryV3Dashboard = React.lazy(() => import('./GlobalComplementaryV3Dashboard'));
+const FactorObservatoryDashboard = React.lazy(() => import('./FactorObservatoryDashboard'));
+const OversoldSniperDashboard = React.lazy(() => import('./OversoldSniperDashboard'));
+const CommodityCtaDashboard = React.lazy(() => import('./CommodityCtaDashboard'));
 
 let dynamicApiBase = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
   ? 'http://localhost:8000'
@@ -1179,9 +1166,97 @@ function StockDashboard() {
 
   // ML 預測表格排序狀態
 
-  // ── 大盤 ML 多空波段預測與多模型評估狀態 ──
-  const [marketMlData, setMarketMlData] = useState(() => defaultMarketMlData);
-  const [globalSovereignLive, setGlobalSovereignLive] = useState(() => defaultGlobalSovereignData);
+  // ── 大盤 ML 多空波段預測與多模型評估狀態 (重型靜態資料改為按需動態載入，避免阻塞首屏) ──
+  const [marketMlData, setMarketMlData] = useState({});
+  const [globalSovereignLive, setGlobalSovereignLive] = useState({});
+  const [legacyMarketAssets, setLegacyMarketAssets] = useState({
+    defaultMarketMlData: {},
+    titanOpenPositionsData: [],
+    titanTradesData: [],
+    titanCurveData: [],
+    globalTitanTradesData: [],
+    globalTitanCurveData: [],
+    globalTitanCurveBaseData: [],
+    globalTitanSniperTradesData: [],
+    globalTitanSniperCurveData: [],
+    pureSniperTradesData: [],
+    pureSniperCurveData: [],
+  });
+  const legacyAssetsPromiseRef = useRef(null);
+  const podcastFallbackRef = useRef(null);
+
+  const ensureMarketMlStaticBundleLoaded = async () => {
+    if (!legacyAssetsPromiseRef.current) {
+      legacyAssetsPromiseRef.current = (async () => {
+        try {
+          const [
+            mMl, tOpen, tTrades, tCurve,
+            gtTrades, gtCurve, gtCurveBase,
+            gtsTrades, gtsCurve, psTrades, psCurve,
+          ] = await Promise.all([
+            import('../data/defaultMarketMlData.json'),
+            import('../data/titan_open_positions.json'),
+            import('../data/titan_trades.json'),
+            import('../data/titan_curve.json'),
+            import('../data/global_titan_trades.json'),
+            import('../data/global_titan_curve.json'),
+            import('../data/global_titan_curve_base.json'),
+            import('../data/global_titan_sniper_trades.json'),
+            import('../data/global_titan_sniper_curve.json'),
+            import('../data/pure_sniper_trades.json'),
+            import('../data/pure_sniper_curve.json'),
+          ]);
+          const loaded = {
+            defaultMarketMlData: mMl.default || mMl || {},
+            titanOpenPositionsData: tOpen.default || tOpen || [],
+            titanTradesData: tTrades.default || tTrades || [],
+            titanCurveData: tCurve.default || tCurve || [],
+            globalTitanTradesData: gtTrades.default || gtTrades || [],
+            globalTitanCurveData: gtCurve.default || gtCurve || [],
+            globalTitanCurveBaseData: gtCurveBase.default || gtCurveBase || [],
+            globalTitanSniperTradesData: gtsTrades.default || gtsTrades || [],
+            globalTitanSniperCurveData: gtsCurve.default || gtsCurve || [],
+            pureSniperTradesData: psTrades.default || psTrades || [],
+            pureSniperCurveData: psCurve.default || psCurve || [],
+          };
+          setLegacyMarketAssets(loaded);
+          setMarketMlData((prev) => (prev && Object.keys(prev).length > 0 ? prev : loaded.defaultMarketMlData));
+          return loaded;
+        } catch (err) {
+          legacyAssetsPromiseRef.current = null;
+          console.warn('按需載入大盤 ML 靜態資料失敗:', err);
+          return legacyMarketAssets;
+        }
+      })();
+    }
+    return legacyAssetsPromiseRef.current;
+  };
+
+  const ensurePodcastFallbackLoaded = async () => {
+    if (podcastFallbackRef.current) return podcastFallbackRef.current;
+    try {
+      const mod = await import('../data/defaultPodcastData.json');
+      podcastFallbackRef.current = mod.default || mod || {};
+      return podcastFallbackRef.current;
+    } catch (err) {
+      console.warn('按需載入 Podcast 備援資料失敗:', err);
+      return {};
+    }
+  };
+
+  const {
+    defaultMarketMlData,
+    titanOpenPositionsData,
+    titanTradesData,
+    titanCurveData,
+    globalTitanTradesData,
+    globalTitanCurveData,
+    globalTitanCurveBaseData,
+    globalTitanSniperTradesData,
+    globalTitanSniperCurveData,
+    pureSniperTradesData,
+    pureSniperCurveData,
+  } = legacyMarketAssets;
 
 
   const [marketMlBtData, setMarketMlBtData] = useState(null);
@@ -2268,6 +2343,8 @@ function StockDashboard() {
   const fetchMarketMlData = async () => {
     try {
       setFetchingMarketMl(true);
+      const _assets = await ensureMarketMlStaticBundleLoaded();
+      const _defMarketMl = _assets?.defaultMarketMlData || defaultMarketMlData || {};
       // 同步拉取全球泰坦最新實盤價格 (直接連線資料庫 API 或 Supabase 快取)
       try {
         const gsRes = await stockFetch('/api/global_sovereign/dashboard', { timeout: 6000 });
@@ -2296,7 +2373,7 @@ function StockDashboard() {
             ? JSON.parse(rows[0].payload)
             : rows[0].payload;
           // 深度健全合併 periods，確保 17 因子冠軍等所有模型回測細節完整保留
-          const defPeriods = defaultMarketMlData.backtest_simulation?.periods || {};
+          const defPeriods = _defMarketMl.backtest_simulation?.periods || {};
           const payPeriods = payloadData.backtest_simulation?.periods || payloadData.periods || {};
           const mergedPeriods = {};
           const allPKeys = Array.from(new Set([...Object.keys(defPeriods), ...Object.keys(payPeriods)]));
@@ -2316,16 +2393,16 @@ function StockDashboard() {
           });
 
           const merged = {
-            ...defaultMarketMlData,
+            ..._defMarketMl,
             ...payloadData,
             selected_model: payloadData.selected_model || 'global_liquid_titan_champion_17f',
             best_model_id: payloadData.best_model_id || 'global_liquid_titan_champion_17f',
             models: {
-              ...(defaultMarketMlData.models || {}),
+              ...(_defMarketMl.models || {}),
               ...(payloadData.models || {})
             },
             backtest_simulation: {
-              ...(defaultMarketMlData.backtest_simulation || {}),
+              ...(_defMarketMl.backtest_simulation || {}),
               ...(payloadData.backtest_simulation || {}),
               periods: mergedPeriods
             }
@@ -2347,6 +2424,8 @@ function StockDashboard() {
     if (marketMlBtData || fetchingMarketMlBt) return;
     try {
       setFetchingMarketMlBt(true);
+      const _assets = await ensureMarketMlStaticBundleLoaded();
+      const _defMarketMl = _assets?.defaultMarketMlData || defaultMarketMlData || {};
       const res = await supabaseFetch('/stock_ml_cache?model_type=eq.taiex_macro_bt&select=payload');
       if (res.ok) {
         const rows = await res.json();
@@ -2355,7 +2434,7 @@ function StockDashboard() {
             ? JSON.parse(rows[0].payload)
             : rows[0].payload;
           const incomingBt = payloadData?.backtest_simulation || payloadData;
-          const defPeriods = defaultMarketMlData.backtest_simulation?.periods || {};
+          const defPeriods = _defMarketMl.backtest_simulation?.periods || {};
           const incPeriods = incomingBt?.periods || {};
           const mergedPeriods = {};
           const allPKeys = Array.from(new Set([...Object.keys(defPeriods), ...Object.keys(incPeriods)]));
@@ -2375,7 +2454,7 @@ function StockDashboard() {
           });
 
           const mergedBt = {
-            ...(defaultMarketMlData.backtest_simulation || {}),
+            ...(_defMarketMl.backtest_simulation || {}),
             ...(incomingBt || {}),
             selected_model_id: incomingBt.selected_model_id || 'global_liquid_titan_champion_17f',
             periods: mergedPeriods
@@ -2843,9 +2922,10 @@ function StockDashboard() {
       console.warn('無法讀取 Podcast 頻道列表，啟用離線快取', err);
     }
 
-    // 3. 離線靜態打包備援
-    if (defaultPodcastData?.channels) {
-      setPodcastChannels(defaultPodcastData.channels);
+    // 3. 離線靜態打包備援 (按需動態載入)
+    const fallbackPod = await ensurePodcastFallbackLoaded();
+    if (fallbackPod?.channels) {
+      setPodcastChannels(fallbackPod.channels);
     }
   };
 
@@ -2884,9 +2964,10 @@ function StockDashboard() {
       console.warn('無法讀取 Podcast 單集列表，啟用離線快取', err);
     }
 
-    // 3. 離線靜態打包備援
-    if (defaultPodcastData?.episodes) {
-      const allEps = defaultPodcastData.episodes;
+    // 3. 離線靜態打包備援 (按需動態載入)
+    const fallbackPod = await ensurePodcastFallbackLoaded();
+    if (fallbackPod?.episodes) {
+      const allEps = fallbackPod.episodes;
       const filtered = channelId ? allEps.filter(e => e.channel_id === channelId) : allEps;
       setPodcastEpisodes(sortEpisodesChronologically(filtered));
     }
@@ -3201,6 +3282,7 @@ function StockDashboard() {
     } else if (activeTab === 'low_freq') {
       fetchLowFreqStatus();
     } else if (activeTab === 'market_ml') {
+      ensureMarketMlStaticBundleLoaded();
       fetchMarketMlData();
       fetchMarketMlBtData();
     } else if (activeTab === 'database' || activeTab === 'scraper') {
@@ -8016,37 +8098,47 @@ function StockDashboard() {
 
         {/* ===== 🧬 雙旗艦因子失效觀測雷達 ===== */}
         {activeTab === 'factor_observatory' && (
-          <FactorObservatoryDashboard key={scraperLiveStatus?.finished_at || 'init'} />
+          <Suspense fallback={<div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: '#7DD3FC' }}>⚡ 載入因子失效觀測雷達中...</div>}>
+            <FactorObservatoryDashboard key={scraperLiveStatus?.finished_at || 'init'} />
+          </Suspense>
         )}
 
         {/* ===== 🌍 全球主權泰坦動能看板 ===== */}
         {activeTab === 'global_sovereign' && (
-          <GlobalSovereignDashboard 
-            key={scraperLiveStatus?.finished_at || 'init'} 
-            onTriggerScraper={() => handleTriggerDbScraper('all', '全市場 24 張核心資料表與四大策略訊號', 'all_tables')}
-            isScraperRunning={Boolean(scraperLiveStatus?.is_running)}
-            scraperStatus={scraperLiveStatus}
-          />
+          <Suspense fallback={<div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: '#7DD3FC' }}>⚡ 載入全球主權泰坦戰情室中...</div>}>
+            <GlobalSovereignDashboard
+              key={scraperLiveStatus?.finished_at || 'init'}
+              onTriggerScraper={() => handleTriggerDbScraper('all', '全市場 24 張核心資料表與四大策略訊號', 'all_tables')}
+              isScraperRunning={Boolean(scraperLiveStatus?.is_running)}
+              scraperStatus={scraperLiveStatus}
+            />
+          </Suspense>
         )}
 
         {/* ===== 🛡️ 全球泰坦互補戰艦 V3 看板 ===== */}
         {activeTab === 'complementary_v3' && (
-          <GlobalComplementaryV3Dashboard
-            key={scraperLiveStatus?.finished_at || 'init'}
-            onTriggerScraper={() => handleTriggerDbScraper('all', '全市場 24 張核心資料表與四大策略訊號', 'all_tables')}
-            isScraperRunning={Boolean(scraperLiveStatus?.is_running)}
-            scraperStatus={scraperLiveStatus}
-          />
+          <Suspense fallback={<div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: '#7DD3FC' }}>⚡ 載入泰坦互補 V24 戰情室中...</div>}>
+            <GlobalComplementaryV3Dashboard
+              key={scraperLiveStatus?.finished_at || 'init'}
+              onTriggerScraper={() => handleTriggerDbScraper('all', '全市場 24 張核心資料表與四大策略訊號', 'all_tables')}
+              isScraperRunning={Boolean(scraperLiveStatus?.is_running)}
+              scraperStatus={scraperLiveStatus}
+            />
+          </Suspense>
         )}
 
         {/* ===== 🛢️ 全球原物料期貨 CTA 戰情室 ===== */}
         {activeTab === 'commodity_cta' && (
-          <CommodityCtaDashboard key={scraperLiveStatus?.finished_at || 'init'} />
+          <Suspense fallback={<div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: '#7DD3FC' }}>⚡ 載入原物料期貨 CTA 戰情室中...</div>}>
+            <CommodityCtaDashboard key={scraperLiveStatus?.finished_at || 'init'} />
+          </Suspense>
         )}
 
         {/* ===== 🎯 極端超賣快打專屬戰情室 ===== */}
         {activeTab === 'oversold_sniper' && (
-          <OversoldSniperDashboard key={scraperLiveStatus?.finished_at || 'init'} />
+          <Suspense fallback={<div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: '#7DD3FC' }}>⚡ 載入恐慌快打 4.1 戰情室中...</div>}>
+            <OversoldSniperDashboard key={scraperLiveStatus?.finished_at || 'init'} />
+          </Suspense>
         )}
 
         {/* ===== 🗄️ 資料庫與爬蟲戰情中心 (合併全新設計) ===== */}

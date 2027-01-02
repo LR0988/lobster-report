@@ -6,10 +6,7 @@ import {
   apiGetOversoldSniperDashboard,
 } from '../../api';
 
-import defaultGlobalSovereignData from '../../data/defaultGlobalSovereignData.json';
-import defaultComplementaryV3Data from '../../data/defaultComplementaryV3Data.json';
-import defaultCommodityCtaData from '../../data/defaultCommodityCtaData.json';
-import defaultOversoldSniperData from '../../data/defaultOversoldSniperData.json';
+import defaultQuantOverviewLite from '../../data/defaultQuantOverviewLite.json';
 import twStockNamesMap from '../../data/tw_stock_names_map.json';
 
 function cleanTickerName(ticker, fallbackName) {
@@ -150,7 +147,8 @@ function normalizeStrategies(bundle) {
   const gsNextDates = [normDateStr(gsTrA.next_rebal_date), normDateStr(gsTrB.next_rebal_date)]
     .filter((d) => d && d >= latestDate)
     .sort();
-  const gsNextRebal = gsNextDates[0] || normDateStr(gsTrB.next_rebal_date) || '';
+  const gsNextRebal = gsNextDates[0] || normDateStr(gsTrA.next_rebal_date) || normDateStr(gsTrB.next_rebal_date) || '';
+  const gsNextIsA = Boolean(gsNextRebal && gsNextRebal === normDateStr(gsTrA.next_rebal_date));
   const gsKpi = gs?.kpi?.scheme_a || {};
 
   const sGs = {
@@ -169,9 +167,9 @@ function normalizeStrategies(bundle) {
     cashPct: Math.max(0, 100 - gsTotalExp),
     picks: gsIsOffense ? gsPicks : [],
     emptyMessage: '目前無買進標的 · 資金保留純現金 0% 曝險',
-    footerLeft: gsNextRebal ? `下次檢查 ${gsNextRebal}` : '持續監控美台收盤',
+    footerLeft: gsNextRebal ? `下次結算 ${gsNextRebal} 收盤` : '持續監控美台收盤',
     nextRebalDate: gsNextRebal,
-    nextRebalLabel: '全球主權泰坦調倉',
+    nextRebalLabel: gsNextIsA ? '全球泰坦 A梯結算 (T+1開盤)' : '全球主權泰坦調倉',
     kpis: [
       { label: '22Y CAGR', value: gsKpi.cagr != null ? `${gsKpi.cagr}%` : '--' },
       { label: '最大回撤', value: gsKpi.mdd != null ? `${gsKpi.mdd}%` : '--' },
@@ -300,12 +298,12 @@ function normalizeStrategies(bundle) {
 }
 
 export default function useQuantOverview() {
-  const [bundle, setBundle] = useState({
-    gs: defaultGlobalSovereignData,
-    v19: defaultComplementaryV3Data,
-    cta: defaultCommodityCtaData,
-    osn: defaultOversoldSniperData,
-  });
+  const [bundle, setBundle] = useState(() => ({
+    gs: defaultQuantOverviewLite?.gs || {},
+    v19: defaultQuantOverviewLite?.v19 || {},
+    cta: defaultQuantOverviewLite?.cta || {},
+    osn: defaultQuantOverviewLite?.osn || {},
+  }));
 
   const refreshAll = useCallback(async () => {
     const results = await Promise.allSettled([

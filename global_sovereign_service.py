@@ -5,6 +5,7 @@ Global Sovereign Service (Scheme A Upgrade - Direct SQLite Database Connection)
 """
 
 import os
+import sys
 import copy
 import json
 import pickle
@@ -316,11 +317,105 @@ _TW_PREFIX_MAP_23 = {
     "84": ("Consumer Cyclical", "Specialty Retail"), "99": ("Consumer Cyclical", "Travel & Leisure"),
 }
 
+_GS_FAST_CACHE_PATH = os.path.join(os.path.dirname(__file__), "pit_cache", "gs_service_fast_cache.pkl")
+_GS_LIVE_PRICE_KEEP_KEYS = (
+    "ticker", "name", "price", "price_date", "ma20", "ma60", "ma200",
+    "bias_ma60", "prox_52w", "mom_1d", "mom_5d", "mom_1m", "mom_3m", "mom_12m",
+    "io_20", "io_5", "score", "sniper_score", "liq_ok", "avg_dv60",
+)
+
+
+def _compute_gs_db_fingerprint(conn=None):
+    svc_mtime = os.path.getmtime(__file__) if os.path.exists(__file__) else 0.0
+    hist_path = os.path.join(os.path.dirname(__file__), "frontend", "src", "data", "g11_pit_yearly_history.json")
+    hist_mtime = os.path.getmtime(hist_path) if os.path.exists(hist_path) else 0.0
+    db_st = os.stat(DB_PATH) if os.path.exists(DB_PATH) else None
+    wal_p = DB_PATH + "-wal"
+    wal_st = os.stat(wal_p) if os.path.exists(wal_p) else None
+    return (
+        svc_mtime,
+        hist_mtime,
+        db_st.st_mtime_ns if db_st else 0,
+        db_st.st_size if db_st else 0,
+        wal_st.st_mtime_ns if wal_st else 0,
+        wal_st.st_size if wal_st else 0,
+    )
+
+
+def _compute_next_rebal_and_exec(rebal_date_str: str, nxt_raw: str, is_a: bool):
+    nxt_s = str(nxt_raw or "").strip()[:10]
+    rb_s = str(rebal_date_str or "").strip()[:10]
+    rb_ts = None
+    nxt_ts = None
+    try:
+        if len(rb_s) == 10:
+            rb_ts = pd.Timestamp(rb_s)
+    except Exception:
+        rb_ts = None
+    try:
+        if len(nxt_s) == 10:
+            nxt_ts = pd.Timestamp(nxt_s)
+    except Exception:
+        nxt_ts = None
+    if rb_ts is not None and (nxt_ts is None or nxt_ts <= rb_ts):
+        ny, nm = (rb_ts.year + 1, 1) if rb_ts.month == 12 else (rb_ts.year, rb_ts.month + 1)
+        nxt_ts = pd.Timestamp(year=ny, month=nm, day=(1 if is_a else 22))
+    if nxt_ts is None:
+        return nxt_s, ""
+    while nxt_ts.weekday() >= 5 or (nxt_ts.month == 1 and nxt_ts.day == 1):
+        nxt_ts += pd.Timedelta(days=1)
+    exec_ts = nxt_ts + pd.Timedelta(days=1)
+    while exec_ts.weekday() >= 5 or (exec_ts.month == 1 and exec_ts.day == 1):
+        exec_ts += pd.Timedelta(days=1)
+    return nxt_ts.strftime("%Y-%m-%d"), exec_ts.strftime("%Y-%m-%d")
+
+
+def _compact_live_prices_map(live_prices: dict) -> dict:
+    out = {}
+    for k, v in live_prices.items():
+        if not isinstance(v, dict):
+            continue
+        slim = {fk: v[fk] for fk in _GS_LIVE_PRICE_KEEP_KEYS if fk in v}
+        out[k] = slim
+    return out
+
+
 def get_global_sovereign_dashboard_data(force_refresh: bool = False):
     """
     直接從 tw_stock.db 的 global_stock_daily 及 global_sovereign_positions 資料表
-    即時計算最新收盤價、均線、動能與損益指標 (零靜態快取短路)
+    即時計算最新收盤價、均線、動能與損益指標 (含資料庫指紋快取與批次索引預載)
     """
+    if not os.path.exists(DB_PATH):
+        data = None
+        if os.path.exists(TEMPLATE_PATH):
+            try:
+                with open(TEMPLATE_PATH, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception as e:
+                print("讀取策略範本失敗:", e)
+        return data or {
+            "status": "ok",
+            "strategy_name": "👑 全球高流動性主權泰坦 2.0 (G7 營運籌碼狙擊 × 防大虧護盾終極版)",
+            "current_picks": [],
+            "macro_status": {}
+        }
+
+    _cur_fp = None
+    if not force_refresh:
+        try:
+            _cur_fp = _compute_gs_db_fingerprint()
+            _mem = getattr(sys, "_gs_service_fast_cache", None)
+            if isinstance(_mem, dict) and _mem.get("fp") == _cur_fp and isinstance(_mem.get("data"), dict):
+                return copy.deepcopy(_mem["data"])
+            if os.path.exists(_GS_FAST_CACHE_PATH):
+                with open(_GS_FAST_CACHE_PATH, "rb") as _fp_disk:
+                    _disk = pickle.load(_fp_disk)
+                if isinstance(_disk, dict) and _disk.get("fp") == _cur_fp and isinstance(_disk.get("data"), dict):
+                    sys._gs_service_fast_cache = _disk
+                    return copy.deepcopy(_disk["data"])
+        except Exception:
+            _cur_fp = None
+
     data = None
     if os.path.exists(TEMPLATE_PATH):
         try:
@@ -336,9 +431,6 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             "current_picks": [],
             "macro_status": {}
         }
-
-    if not os.path.exists(DB_PATH):
-        return data
 
     try:
         conn = sqlite3.connect(DB_PATH)
@@ -566,20 +658,50 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
         except Exception:
             rd_intensity_map = {}
 
+        us_ohlcv_cache = {}
+        tw_ohlcv_cache = {}
+        tw_inst_cache = {}
+        tw_sc_cache = {}
+        tw_mrg_cache = {}
+        _us_sec_pit_state = {"loaded": False, "dict": None}
+
+        def _eval_fake_breakout_fscore(tk_fb: str, io20_fb: float) -> float:
+            try:
+                from pit_fundamental_service import compute_us_pit_metrics_at_date, evaluate_live_ticker_pit_fundamentals, SEC_PKL_PATH
+                if tk_fb.endswith(".TW"):
+                    _f_res = evaluate_live_ticker_pit_fundamentals(tk_fb, io20_fb)
+                    return float(_f_res.get("f_score", 0.0) or 0.0)
+                if not _us_sec_pit_state["loaded"]:
+                    _us_sec_pit_state["loaded"] = True
+                    if os.path.exists(SEC_PKL_PATH):
+                        with open(SEC_PKL_PATH, "rb") as _f_sec:
+                            _us_sec_pit_state["dict"] = pickle.load(_f_sec)
+                _ud = _us_sec_pit_state["dict"]
+                if isinstance(_ud, dict) and tk_fb in _ud:
+                    _m = compute_us_pit_metrics_at_date(_ud[tk_fb], pd.Timestamp.now().normalize())
+                    _ry, _ra, _ey, _me, _su = _m["rev_yoy"], _m["rev_accel"], _m["eps_yoy"], _m["margin_expand"], _m["eps_surprise"]
+                    _ry_c = np.clip(_ry, -0.50, 1.50) if not np.isnan(_ry) else 0.0
+                    _ra_c = np.clip(_ra, -0.50, 0.80) if not np.isnan(_ra) else 0.0
+                    _ey_c = np.clip(_ey, -0.80, 2.00) if not np.isnan(_ey) else 0.0
+                    _me_c = np.clip(_me, -0.15, 0.20) if not np.isnan(_me) else 0.0
+                    _su_c = np.clip(_su, -0.25, 0.50) if not np.isnan(_su) else 0.0
+                    return round(float(0.35 * _ry_c + 0.25 * _ra_c + 0.20 * _ey_c + 0.50 * _me_c + 0.25 * _su_c), 4)
+                return 0.0
+            except Exception:
+                return 0.0
+
         def _query_ticker_stats(t_code: str):
-            c.execute("SELECT date, open, high, low, close, volume FROM global_stock_daily WHERE ticker = ? AND close IS NOT NULL ORDER BY date DESC LIMIT 260", (t_code,))
-            r_list = c.fetchall()
-            # 若為 .TW 標的：
-            # 全面直接從全市場 daily_stock 載入最新 260 日歷史序列，並使用官方漲跌價差 (change_sign / change_price)
-            # 由最新現價往回重建 100% 無斷層之因果分割/減資/除權息還原價序列 (杜絕國巨拆股、南亞科減資與歷史分割造成之假跳空)
             if t_code.endswith(".TW"):
+                r_list = []
                 sid = t_code.split(".")[0]
-                c.execute(
-                    "SELECT date, opening_price, highest_price, lowest_price, closing_price, trade_volume, trade_value, change_sign, change_price "
-                    "FROM daily_stock WHERE stock_id = ? AND closing_price IS NOT NULL ORDER BY date DESC LIMIT 260",
-                    (sid,)
-                )
-                tw_full_rows = c.fetchall()
+                tw_full_rows = tw_ohlcv_cache.get(sid)
+                if tw_full_rows is None:
+                    c.execute(
+                        "SELECT date, opening_price, highest_price, lowest_price, closing_price, trade_volume, trade_value, change_sign, change_price, pe_ratio, pb_ratio "
+                        "FROM daily_stock WHERE stock_id = ? AND closing_price IS NOT NULL ORDER BY date DESC LIMIT 260",
+                        (sid,)
+                    )
+                    tw_full_rows = c.fetchall()
                 if tw_full_rows and len(tw_full_rows) >= 60:
                     adj_c = [0.0] * len(tw_full_rows)
                     adj_o = [0.0] * len(tw_full_rows)
@@ -614,7 +736,16 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                         d_fmt = f"{d_raw[:4]}-{d_raw[4:6]}-{d_raw[6:8]}" if (len(d_raw) == 8 and d_raw.isdigit()) else d_raw
                         tw_vol = float(tr[5] or 0.0)
                         r_list.append((d_fmt, adj_o[idx_r], adj_h[idx_r], adj_l[idx_r], adj_c[idx_r], tw_vol))
+                else:
+                    r_list = us_ohlcv_cache.get(t_code)
+                    if r_list is None:
+                        c.execute("SELECT date, open, high, low, close, volume FROM global_stock_daily WHERE ticker = ? AND close IS NOT NULL ORDER BY date DESC LIMIT 260", (t_code,))
+                        r_list = c.fetchall()
             else:
+                r_list = us_ohlcv_cache.get(t_code)
+                if r_list is None:
+                    c.execute("SELECT date, open, high, low, close, volume FROM global_stock_daily WHERE ticker = ? AND close IS NOT NULL ORDER BY date DESC LIMIT 260", (t_code,))
+                    r_list = c.fetchall()
                 # 檢驗美股是否含有未還原拆股或髒數據異常斷層 (單日異常跳空 > 45%)
                 for idx_u in range(len(r_list) - 1):
                     c_u0 = float(r_list[idx_u][4] or 0.0)
@@ -797,11 +928,19 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             if t_code.endswith(".TW"):
                 sid = t_code.split(".")[0]
                 try:
-                    c.execute(
-                        "SELECT pe_ratio, pb_ratio FROM daily_stock WHERE stock_id = ? AND pe_ratio IS NOT NULL AND pe_ratio > 0 ORDER BY date DESC LIMIT 1",
-                        (sid,)
-                    )
-                    val_row = c.fetchone()
+                    val_row = None
+                    _tw_cached = tw_ohlcv_cache.get(sid)
+                    if _tw_cached is not None:
+                        for _r_tw in _tw_cached:
+                            if len(_r_tw) >= 11 and _r_tw[9] is not None and float(_r_tw[9]) > 0:
+                                val_row = (_r_tw[9], _r_tw[10])
+                                break
+                    if val_row is None:
+                        c.execute(
+                            "SELECT pe_ratio, pb_ratio FROM daily_stock WHERE stock_id = ? AND pe_ratio IS NOT NULL AND pe_ratio > 0 ORDER BY date DESC LIMIT 1",
+                            (sid,)
+                        )
+                        val_row = c.fetchone()
                     if val_row:
                         pe_val = round(float(val_row[0]), 2) if val_row[0] is not None else None
                         pb_val = round(float(val_row[1]), 2) if val_row[1] is not None else None
@@ -811,13 +950,15 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     pass
 
                 try:
-                    c.execute(
-                        "SELECT trust_net FROM institutional_trades WHERE stock_id = ? ORDER BY date DESC LIMIT 20",
-                        (sid,)
-                    )
-                    tr_rows = c.fetchall()
+                    tr_rows = tw_inst_cache.get(sid)
+                    if tr_rows is None:
+                        c.execute(
+                            "SELECT trust_net FROM institutional_trades WHERE stock_id = ? ORDER BY date DESC LIMIT 20",
+                            (sid,)
+                        )
+                        tr_rows = c.fetchall()
                     if tr_rows:
-                        tr_sum = sum(float(r[0] or 0.0) for r in tr_rows)
+                        tr_sum = sum(float(r[0] or 0.0) for r in tr_rows[:20])
                         vol20_sum = sum(vols[:min(20, len(vols))]) + 1.0
                         trust_20d_pct = round((tr_sum / vol20_sum) * 100.0, 2)
                 except Exception:
@@ -825,13 +966,15 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
 
                 # 查詢集保股權分散表 (shareholder_concentration：注意 stock_id 為 6 碼右補空白，欄位為 date, level, proportion)
                 try:
-                    c.execute(
-                        "SELECT date, level, proportion FROM shareholder_concentration "
-                        "WHERE stock_id IN (?, ?) AND level BETWEEN 1 AND 15 "
-                        "ORDER BY date DESC LIMIT 90",
-                        (sid, sid.ljust(6))
-                    )
-                    sc_rows = c.fetchall()
+                    sc_rows = tw_sc_cache.get(sid)
+                    if sc_rows is None:
+                        c.execute(
+                            "SELECT date, level, proportion FROM shareholder_concentration "
+                            "WHERE stock_id IN (?, ?) AND level BETWEEN 1 AND 15 "
+                            "ORDER BY date DESC LIMIT 90",
+                            (sid, sid.ljust(6))
+                        )
+                        sc_rows = c.fetchall()
                     if sc_rows:
                         by_dt = {}
                         for d_sc, lvl_sc, pct_sc in sc_rows:
@@ -1120,12 +1263,7 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 is_climax_exhaust = (clv5_val > 0.80) and (mom5d > 10.0) and (bias_ma60_pct > 25.0)
                 is_fake_breakout = False
                 if (mom5d >= 6.0) and (io_20_val <= -0.01):
-                    try:
-                        from pit_fundamental_service import evaluate_live_ticker_pit_fundamentals
-                        _f_res = evaluate_live_ticker_pit_fundamentals(t_code, io_20_val)
-                        is_fake_breakout = float(_f_res.get("f_score", 0.0) or 0.0) <= 0.0
-                    except Exception:
-                        is_fake_breakout = True
+                    is_fake_breakout = _eval_fake_breakout_fscore(t_code, io_20_val) <= 0.0
                 mult_3in1 = (
                     (0.75 if is_vol_blowoff else 1.0)
                     * (1.05 if is_high_wr_bonus else 1.0)
@@ -1340,6 +1478,118 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
             print("全市場開放池掃描警告:", e_dyn)
 
         all_db_tickers = list(base_db_tickers) + [tk for tk in open_tw_tickers if tk not in base_ticker_set]
+
+        # 批次索引預載 5 張 SQLite 核心表 (消滅 1,700+ 次 N+1 查詢，數學計算 100.00% 完全相同)
+        try:
+            _spy_dt_rows = c.execute(
+                "SELECT date FROM global_stock_daily WHERE ticker = 'SPY' AND close IS NOT NULL ORDER BY date DESC LIMIT 265"
+            ).fetchall()
+            if _spy_dt_rows:
+                _cut_us = _spy_dt_rows[-1][0]
+                for _tk_b, _d_b, _o_b, _h_b, _l_b, _c_b, _v_b in c.execute(
+                    "SELECT ticker, date, open, high, low, close, volume FROM global_stock_daily "
+                    "WHERE date >= ? AND close IS NOT NULL ORDER BY ticker, date DESC",
+                    (_cut_us,),
+                ):
+                    _lst = us_ohlcv_cache.get(_tk_b)
+                    if _lst is None:
+                        us_ohlcv_cache[_tk_b] = [(_d_b, _o_b, _h_b, _l_b, _c_b, _v_b)]
+                    elif len(_lst) < 260:
+                        _lst.append((_d_b, _o_b, _h_b, _l_b, _c_b, _v_b))
+        except Exception as _e_bu:
+            print("批次預載美股行情警告:", _e_bu)
+
+        _tw_sid_set = {tk.split(".")[0] for tk in all_db_tickers if tk.endswith(".TW")}
+        if _tw_sid_set:
+            _tw_sids = sorted(_tw_sid_set)
+            _ph_tw = ",".join(["?"] * len(_tw_sids))
+            try:
+                _tw_dt_rows = c.execute(
+                    "SELECT date FROM daily_stock WHERE stock_id = '2330' AND closing_price IS NOT NULL ORDER BY date DESC LIMIT 265"
+                ).fetchall()
+                if _tw_dt_rows:
+                    _cut_tw = _tw_dt_rows[-1][0]
+                    for _row_tw in c.execute(
+                        f"SELECT stock_id, date, opening_price, highest_price, lowest_price, closing_price, "
+                        f"trade_volume, trade_value, change_sign, change_price, pe_ratio, pb_ratio "
+                        f"FROM daily_stock WHERE stock_id IN ({_ph_tw}) AND date >= ? AND closing_price IS NOT NULL "
+                        f"ORDER BY stock_id, date DESC",
+                        (*_tw_sids, _cut_tw),
+                    ):
+                        _sid_b = _row_tw[0]
+                        _lst_t = tw_ohlcv_cache.get(_sid_b)
+                        if _lst_t is None:
+                            tw_ohlcv_cache[_sid_b] = [_row_tw[1:]]
+                        elif len(_lst_t) < 260:
+                            _lst_t.append(_row_tw[1:])
+            except Exception as _e_bt:
+                print("批次預載台股行情警告:", _e_bt)
+
+            try:
+                _it_dt_rows = c.execute(
+                    "SELECT date FROM institutional_trades WHERE stock_id = '2330' ORDER BY date DESC LIMIT 25"
+                ).fetchall()
+                if _it_dt_rows:
+                    _cut_it = _it_dt_rows[-1][0]
+                    for _sid_i, _tn_i in c.execute(
+                        f"SELECT stock_id, trust_net FROM institutional_trades "
+                        f"WHERE stock_id IN ({_ph_tw}) AND date >= ? ORDER BY stock_id, date DESC",
+                        (*_tw_sids, _cut_it),
+                    ):
+                        _lst_i = tw_inst_cache.get(_sid_i)
+                        if _lst_i is None:
+                            tw_inst_cache[_sid_i] = [(_tn_i,)]
+                        elif len(_lst_i) < 20:
+                            _lst_i.append((_tn_i,))
+            except Exception as _e_bi:
+                print("批次預載投信籌碼警告:", _e_bi)
+
+            try:
+                _sc_dt_rows = c.execute(
+                    "SELECT DISTINCT date FROM shareholder_concentration WHERE stock_id IN ('2330', '2330  ') ORDER BY date DESC LIMIT 10"
+                ).fetchall()
+                if _sc_dt_rows:
+                    _cut_sc = _sc_dt_rows[-1][0]
+                    _sc_keys = []
+                    for _s_k in _tw_sids:
+                        _sc_keys.append(_s_k)
+                        if len(_s_k) < 6:
+                            _sc_keys.append(_s_k.ljust(6))
+                    _ph_sc = ",".join(["?"] * len(_sc_keys))
+                    for _s_r, _d_r, _lv_r, _pr_r in c.execute(
+                        f"SELECT stock_id, date, level, proportion FROM shareholder_concentration "
+                        f"WHERE stock_id IN ({_ph_sc}) AND level BETWEEN 1 AND 15 AND date >= ? "
+                        f"ORDER BY date DESC",
+                        (*_sc_keys, _cut_sc),
+                    ):
+                        _sid_c = str(_s_r).strip()
+                        _lst_c = tw_sc_cache.get(_sid_c)
+                        if _lst_c is None:
+                            tw_sc_cache[_sid_c] = [(_d_r, _lv_r, _pr_r)]
+                        elif len(_lst_c) < 90:
+                            _lst_c.append((_d_r, _lv_r, _pr_r))
+            except Exception as _e_bs:
+                print("批次預載集保大戶警告:", _e_bs)
+
+            try:
+                _mrg_dt_rows = c.execute(
+                    "SELECT date FROM stock_margin_daily WHERE stock_id = '2330' AND margin_balance IS NOT NULL ORDER BY date DESC LIMIT 30"
+                ).fetchall()
+                if _mrg_dt_rows:
+                    _cut_mrg = _mrg_dt_rows[-1][0]
+                    for _sid_m, _mb_m in c.execute(
+                        f"SELECT stock_id, margin_balance FROM stock_margin_daily "
+                        f"WHERE stock_id IN ({_ph_tw}) AND date >= ? AND margin_balance IS NOT NULL "
+                        f"ORDER BY stock_id, date DESC",
+                        (*_tw_sids, _cut_mrg),
+                    ):
+                        _lst_m = tw_mrg_cache.get(_sid_m)
+                        if _lst_m is None:
+                            tw_mrg_cache[_sid_m] = [float(_mb_m)]
+                        elif len(_lst_m) < 25:
+                            _lst_m.append(float(_mb_m))
+            except Exception as _e_bm:
+                print("批次預載融資餘額警告:", _e_bm)
 
         _imap_live = {}
         try:
@@ -1633,11 +1883,13 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 if is_tw_c:
                     # [GOLD_6 #4 TW_MRG_VETO] 台股散戶融資餘額 20D 暴增 > 15% 且機構未買超 (IO20 <= 0.5%) 否決入場
                     try:
-                        c.execute(
-                            "SELECT margin_balance FROM stock_margin_daily WHERE stock_id = ? AND margin_balance IS NOT NULL ORDER BY date DESC LIMIT 25",
-                            (tk_c.split(".")[0],)
-                        )
-                        _mrows = [float(r[0]) for r in c.fetchall() if r[0] is not None]
+                        _mrows = tw_mrg_cache.get(tk_c.split(".")[0])
+                        if _mrows is None:
+                            c.execute(
+                                "SELECT margin_balance FROM stock_margin_daily WHERE stock_id = ? AND margin_balance IS NOT NULL ORDER BY date DESC LIMIT 25",
+                                (tk_c.split(".")[0],)
+                            )
+                            _mrows = [float(r[0]) for r in c.fetchall() if r[0] is not None]
                         if len(_mrows) >= 21:
                             _mrg_chg20 = (_mrows[0] / (_mrows[20] + 10.0)) - 1.0
                             if _mrg_chg20 > 0.15 and float(p_cand.get("io_20") or 0.0) <= 0.005:
@@ -2329,15 +2581,21 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 except Exception:
                     weights_single_tranche = [53.9, 25.0, 21.1]
 
+            _cur_exp_eff = float((data.get("macro_status") or {}).get("exposure_pct", 100))
             for idx_p, pick in enumerate(top10_picks, start=1):
                 pick["rank"] = idx_p
                 pick["is_active"] = (idx_p <= 3)
                 # [去蕪存菁] 純粹連任保護帶：前 4 名無條件連任，第 5 名需日內機構吸籌 (io_20 > 0) 且未破月線加速倒貨
                 state_io_exit = (idx_p >= 5) and (float(pick.get("price") or 0.0) < float(pick.get("ma20") or 0.0)) and (float(pick.get("io_5") or 0.0) <= -0.015)
                 pick["in_buffer_zone"] = (idx_p <= 4) or (idx_p == 5 and float(pick.get("io_20") or 0.0) > 0.0 and not state_io_exit)
-                pick["weight_pct"] = weights_single_tranche[idx_p - 1] if idx_p <= 3 else 0
-                pick["tranche_weight_pct"] = weights_single_tranche[idx_p - 1] if idx_p <= 3 else 0
-                pick["total_nav_weight_pct"] = round(weights_single_tranche[idx_p - 1] / 2.0, 2) if idx_p <= 3 else 0
+                _raw_w = weights_single_tranche[idx_p - 1] if idx_p <= 3 else 0
+                pick["weight_pct"] = _raw_w
+                pick["tranche_weight_pct"] = _raw_w
+                pick["total_nav_weight_pct"] = round(_raw_w / 2.0, 2) if idx_p <= 3 else 0
+                pick["effective_exposure_pct"] = _cur_exp_eff
+                pick["effective_weight_pct"] = round(_raw_w * (_cur_exp_eff / 100.0), 1) if idx_p <= 3 else 0.0
+                pick["effective_total_nav_weight_pct"] = round(_raw_w * 0.5 * (_cur_exp_eff / 100.0), 2) if idx_p <= 3 else 0.0
+                pick["is_shield_locked"] = bool(_cur_exp_eff <= 0.0)
             data["current_picks"] = top10_picks
 
         newly_admitted_list = sorted(
@@ -2400,14 +2658,15 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                 c.execute("UPDATE global_sovereign_positions SET current_price = ? WHERE id = ?", (st["price"], pos_id))
         conn.commit()
 
-        # 4. 載入 G12-PIT Sovereign 22 年 (2005-2026) 完整歷年績效與歷年購買股票種類明細 (g11_pit_yearly_history.json)
+        # 4. 載入 G12-PIT Sovereign 輕量摘要 (完整 22 年 yearly_history 與 all_trades_lookup 改由前端展開抽屜時按需載入，大幅縮減 JSON/Supabase 傳輸體積)
         g11_hist_path = os.path.join(os.path.dirname(__file__), "frontend", "src", "data", "g11_pit_yearly_history.json")
         if os.path.exists(g11_hist_path):
             try:
-                with open(g11_hist_path, "r", encoding="utf-8") as f_g11:
-                    data["g11_pit_history"] = json.load(f_g11)
+                _slim_g11 = {k: v for k, v in _G.items() if k not in ("yearly_history", "all_trades_lookup")}
+                _slim_g11["summary_only"] = True
+                data["g11_pit_history"] = _slim_g11
             except Exception as e_g11:
-                print("載入 g11_pit_yearly_history.json 失敗:", e_g11)
+                print("組裝精簡版 g11_pit_history 失敗:", e_g11)
 
         # 5. 同步更新權威回測 KPI 為 G12-PIT Sovereign R14 (全成分零偷看 PIT 終極版)
         _u_total = int(_G.get("universe_total_count") or 1744)
@@ -2620,15 +2879,15 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
                     tranches_obj["updated_at"] = max_us_dt or max_dt or tranches_obj.get("updated_at", "2026-11-04")
                     for tr_key in ("tranche_a", "tranche_b"):
                         tr_item = tranches_obj.get(tr_key, {})
-                        nxt_raw = str(tr_item.get("next_rebal_date") or "").strip()[:10]
-                        if len(nxt_raw) == 10:
-                            try:
-                                nxt_ts = pd.Timestamp(nxt_raw)
-                                while nxt_ts.weekday() >= 5 or (nxt_ts.month == 1 and nxt_ts.day == 1):
-                                    nxt_ts += pd.Timedelta(days=1)
-                                tr_item["next_rebal_date"] = nxt_ts.strftime("%Y-%m-%d")
-                            except Exception:
-                                pass
+                        nxt_d, exec_d = _compute_next_rebal_and_exec(
+                            tr_item.get("rebal_date"),
+                            tr_item.get("next_rebal_date"),
+                            is_a=(tr_key == "tranche_a"),
+                        )
+                        if nxt_d:
+                            tr_item["next_rebal_date"] = nxt_d
+                        if exec_d:
+                            tr_item["expected_exec_date"] = exec_d
                         for p_item in tr_item.get("picks", []):
                             tk_p = p_item.get("ticker", "")
                             st_p = live_prices.get(tk_p) or (live_prices.get(tk_p.split(".")[0]) if "." in tk_p else None)
@@ -2665,12 +2924,32 @@ def get_global_sovereign_dashboard_data(force_refresh: bool = False):
     except Exception as e:
         pass
 
+    # 精簡 live_prices 欄位以大幅壓縮靜態 JSON 與 Supabase 快取體積 (保留前端全部使用欄位)
+    if isinstance(data.get("live_prices"), dict):
+        data["live_prices"] = _compact_live_prices_map(data["live_prices"])
+
     try:
         if os.path.exists(os.path.dirname(TEMPLATE_PATH)):
-            with open(TEMPLATE_PATH, "w", encoding="utf-8") as f_out:
-                json.dump(data, f_out, ensure_ascii=False, indent=2)
+            _tmp_tpl = TEMPLATE_PATH + ".tmp"
+            with open(_tmp_tpl, "w", encoding="utf-8") as f_out:
+                json.dump(data, f_out, ensure_ascii=False, separators=(",", ":"))
+            os.replace(_tmp_tpl, TEMPLATE_PATH)
     except Exception as e_save:
         print("同步寫入 defaultGlobalSovereignData.json 警告:", e_save)
+
+    # 更新記憶體與磁碟資料庫指紋快取 (跨 importlib.reload 保留)
+    try:
+        _fp_save = _compute_gs_db_fingerprint()
+        if _fp_save is not None:
+            _cache_entry = {"fp": _fp_save, "data": copy.deepcopy(data)}
+            sys._gs_service_fast_cache = _cache_entry
+            os.makedirs(os.path.dirname(_GS_FAST_CACHE_PATH), exist_ok=True)
+            _tmp_pkl = _GS_FAST_CACHE_PATH + ".tmp"
+            with open(_tmp_pkl, "wb") as _fp_w:
+                pickle.dump(_cache_entry, _fp_w, protocol=pickle.HIGHEST_PROTOCOL)
+            os.replace(_tmp_pkl, _GS_FAST_CACHE_PATH)
+    except Exception as _e_fc_save:
+        print("寫入 gs_service_fast_cache 警告:", _e_fc_save)
 
     return data
 

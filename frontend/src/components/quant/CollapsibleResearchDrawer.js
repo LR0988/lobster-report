@@ -10,9 +10,18 @@ export default function CollapsibleResearchDrawer({
   subtitle = '日常看盤無須展開，點擊可查閱完整歷史曲線、逐年報酬與風控規則',
   badges = [],
   defaultOpen = false,
+  onToggle,
   children,
 }) {
   const [open, setOpen] = useState(defaultOpen);
+
+  const handleToggle = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (onToggle) onToggle(next);
+      return next;
+    });
+  };
 
   return (
     <div style={{ marginTop: '12px' }}>
@@ -24,7 +33,7 @@ export default function CollapsibleResearchDrawer({
         <button
           type="button"
           className="lq-research-toggle"
-          onClick={() => setOpen((prev) => !prev)}
+          onClick={handleToggle}
           aria-expanded={open}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
