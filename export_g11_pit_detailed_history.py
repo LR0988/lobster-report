@@ -2,11 +2,15 @@
 """
 export_g11_pit_detailed_history.py
 ================================================================================
-【G12-PIT Sovereign R28-CASH0 (Pure-Alpha) 歷年績效與逐筆詳細進出全景資料庫生成器】
+【G12-PIT Sovereign R29-CASH0 (R29-Sovereign) 歷年績效與逐筆詳細進出全景資料庫生成器】
 ================================================================================
 功能：
-1. 完整實裝 G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版) 官方生產模型所有參數與權威指標
-   (9/9 全閘門酷刑審計認證 R28 三核升級 × 5 大族群微結構正交支柱 × 嚴選正交因子 + R14 正交防護 + R13[P1/P2/P4] + 182檔下市美股產業對齊)：
+1. 完整實裝 G12-PIT Sovereign R29-CASH0 (R29-Sovereign 純現金 0% 防守版) 官方生產模型所有參數與權威指標
+   (9/9 全閘門酷刑審計認證 R29 四核正交升級 × R28 三核升級 × 5 大族群微結構正交支柱 × 嚴選正交因子 + R14 正交防護 + R13[P1/P2/P4] + 182檔下市美股產業對齊)：
+   - [R29 Upgrade #1: GRP_CAP_2] (max_per_grp=2, K_cond=1) 前 3 層選股迴圈單一族群上限 2 檔，消除 3-of-3 團滅風險
+   - [R29 Upgrade #2: EXV_DAMP] (beta=0.50, thr=0.40, pow=0.45, K_cond=1) 分數正交化超額波動阻尼
+   - [R29 Upgrade #3: NB20_CALIB] (n_b20>=2 & QQQ<QQQ_MA20 -> min(exp, 0.60), K_cond=2) 校準 Top-5 領頭羊破月線減震
+   - [R29 Upgrade #4: ENDO_DD_13] (63D 回撤 <= -13% -> min(exp, 0.60), K_cond=1) 梯隊內生回撤煞車校準
    - [R28 Upgrade #1: M0_FIX_PFTD_SHOCK] (0 DOF) 修復月內 R13 P2 shock_ok 覆蓋調倉日 R14 P4 (PF-TD) 降倉防線的狀態漏傳
    - [R28 Upgrade #2: P0_PRUNE_CHURN_L05] (-1 DOF) 移除負貢獻舊濾網 L05 churn_exhaustion
    - [R28 Upgrade #3: R28_P1_VF_SCORE85] (K_cond=2) vf_z60 >= 0.35 & io20 <= 0.015 下沉至主排序 score ×0.85 (保護 Slot #0；sec_arr 維持 ×0.90)
@@ -64,7 +68,7 @@ def build_exposure_reason(exp_pct: float, br_val: float, td_triggered: bool = Fa
     elif abs(exp - 65.0) < 1.0:
         return f"全球寬幅 {br_pct}%，觸發 C2 護盾 (QQQ跌破季線 × 科技相對轉弱 × 機構流出) ➔ 降倉至 65%"
     elif abs(exp - 60.0) < 1.0:
-        return f"全球寬幅 {br_pct}%，觸發 C3 護盾 (Top5 領頭羊集體機構出貨 × 大盤破月線) ➔ 降倉至 60%"
+        return f"全球寬幅 {br_pct}%，觸發 C3 護盾 / R29 NB20(Top5≥2破月線×QQQ<20MA) / R29 ENDO_DD_13(梯隊63D回撤≤-13%) ➔ 降倉至 60%"
     elif abs(exp - 50.0) < 1.0:
         if br_pct >= 50.0:
             return f"全球寬幅 {br_pct}%，觸發模組 C 2.0 過熱閥門 (QQQ年線乖離 ≥30% × 10Y美債 ≥3.5%) ➔ 半倉防禦 50%"
@@ -1153,6 +1157,13 @@ def main():
     _t_r28_vf = (vf_z60 >= 0.35) & (io20_arr <= 0.015)
     score_arr = np.where(_t_r28_vf, score_arr * 0.85, score_arr).astype(np.float32)
 
+    # 7. R29_P1_EXV_DAMP (Score-Orthogonalized Excess-Volatility Damper, K_cond=1):
+    #    ex_vol = vol_60d / (1.0 + 0.50 * clip(score_r28, 0.0, 2.5))
+    #    score = score_r28 / max(1.0, (ex_vol / 0.40) ** 0.45)
+    _vol_60d_arr = (stk_adj.pct_change().fillna(0.0).rolling(60, min_periods=20).std() * np.sqrt(252.0)).fillna(0.30).values.astype(np.float32)
+    _ex_vol_arr = (_vol_60d_arr / (1.0 + 0.50 * np.clip(score_arr, 0.0, 2.5))).astype(np.float32)
+    score_arr = (score_arr / np.maximum(1.0, (_ex_vol_arr / 0.40) ** 0.45)).astype(np.float32)
+
     def get_stock_name(tk):
         base = tk.split(".")[0]
         if base in gss.GLOBAL_STOCK_NAME_MAP:
@@ -1261,6 +1272,8 @@ def main():
                 n_below_ma20 = int(np.sum(px_adj_arr[t_pos, t5_slice] < ma20_arr[t_pos, t5_slice]))
                 if n_below_ma20 >= 4 and float(qqq_p_arr[t_pos]) < float(qqq_m20_arr[t_pos]):
                     exposure = min(exposure, 0.45)
+                elif n_below_ma20 >= 2 and float(qqq_p_arr[t_pos]) < float(qqq_m20_arr[t_pos]):
+                    exposure = min(exposure, 0.60)
         daily_sorted[t_pos] = sorted_indices
         daily_exp[t_pos] = exposure
         if len(sorted_indices) > 0:
@@ -1413,6 +1426,10 @@ def main():
         last_rebal_exp = 1.0
         last_rebal_c20 = False
         last_rebal_td = False
+        eq_hist = []
+
+        def _gok(sl_list, cand_ci: int) -> bool:
+            return sum(1 for x_ci in sl_list if _group_list[x_ci] == _group_list[cand_ci]) < 2
 
         for current_dt in all_sim_dates:
             cur_pos = dt_to_pos[current_dt]
@@ -1466,6 +1483,11 @@ def main():
                         exposure = 0.0
                     else:
                         exposure = 0.16
+                # [R29 ENDO_DD_13] 梯隊自身因果 63 日回撤 <= -13% 時曝險上限 60%
+                if exposure > 0 and len(eq_hist) >= 63:
+                    _pk_eq = max(eq_hist[-63:])
+                    if _pk_eq > 0 and (eq_hist[-1] / _pk_eq - 1.0) <= -0.13:
+                        exposure = min(exposure, 0.60)
                 last_rebal_br = br
                 last_rebal_exp = exposure
                 last_rebal_c20 = c20_now
@@ -1516,7 +1538,8 @@ def main():
                         max_t = 4
                         if rk is not None and tenure < max_t:
                             if rk <= 4 or (rk == 5 and float(io20_arr[t_pos, c_i]) > 0.0 and not (cur_c < m20_c and float(io5_arr[t_pos, c_i]) <= -0.015)):
-                                selected_stks.append(c_i)
+                                if _gok(selected_stks, c_i):
+                                    selected_stks.append(c_i)
 
                     # 🌟 Top-5 席次機構吸籌過濾 × 財報雙動能換馬 × R12 族群輪動抗跌真龍頭與 52W 套牢籌碼排雷
                     top5_cands = list(sorted_indices[:pool_k])
@@ -1543,7 +1566,8 @@ def main():
                                 # [R13 P4] 極端拋物線乖離 (Bias60 > 45%) 且無機構吸籌之新倉候選，優先禮讓給 Rank 4~5 乾淨真龍頭
                                 if float(bias60_arr[t_pos, c_i]) > 0.45 and float(io20_arr[t_pos, c_i]) <= 0.005 and (has_star_45 or has_sw_45 or has_rgl_45):
                                     continue
-                                selected_stks.append(c_i)
+                                if _gok(selected_stks, c_i):
+                                    selected_stks.append(c_i)
                             else:
                                 io_ok = float(io20_arr[t_pos, c_i]) >= -0.025
                                 fund_ok = not (has_star_45 and _is_pit_fund_defect(t_pos, c_i))
@@ -1555,7 +1579,7 @@ def main():
                                     fund_ok = False
                                 if float(bias60_arr[t_pos, c_i]) > 0.45 and float(io20_arr[t_pos, c_i]) <= 0.01 and (has_star_45 or has_sw_45 or has_rgl_45):
                                     fund_ok = False
-                                if io_ok and fund_ok:
+                                if io_ok and fund_ok and _gok(selected_stks, c_i):
                                     selected_stks.append(c_i)
 
                     for c_i in sorted_indices:
@@ -1564,7 +1588,7 @@ def main():
                         if (c_i not in old_holdings_set) and (not _can_trade_today(in_pos, c_i)):
                             continue
                         tenure = holding_tenure.get(c_i, 0)
-                        if c_i not in selected_stks and tenure < 4:
+                        if c_i not in selected_stks and tenure < 4 and _gok(selected_stks, c_i):
                             selected_stks.append(c_i)
 
                     for c_i in sorted_indices:
@@ -2131,6 +2155,7 @@ def main():
                 if not np.isnan(px_adj_arr[cur_pos, c_i]):
                     val += hinfo["shares"] * float(px_adj_arr[cur_pos, c_i])
             daily_equity.loc[current_dt] = val
+            eq_hist.append(val)
 
         if len(pending_rebal_dates) > 0:
             t_date = pending_rebal_dates[-1]
@@ -2145,6 +2170,10 @@ def main():
             if (0.40 < exposure <= 0.65) and q_ge20:
                 td_triggered = True
                 exposure = 0.0 if t5_io <= -0.10 else 0.16
+            if exposure > 0 and len(eq_hist) >= 63:
+                _pk_eq = max(eq_hist[-63:])
+                if _pk_eq > 0 and (eq_hist[-1] / _pk_eq - 1.0) <= -0.13:
+                    exposure = min(exposure, 0.60)
 
             cand_entry = t_date + pd.Timedelta(days=1)
             while cand_entry.weekday() >= 5 or (cand_entry.month == 1 and cand_entry.day == 1):
@@ -2179,7 +2208,8 @@ def main():
                     m20_c = float(ma20_arr[t_pos, c_i])
                     if rk is not None and tenure < 4:
                         if rk <= 4 or (rk == 5 and float(io20_arr[t_pos, c_i]) > 0.0 and not (cur_c < m20_c and float(io5_arr[t_pos, c_i]) <= -0.015)):
-                            selected_stks.append(c_i)
+                            if _gok(selected_stks, c_i):
+                                selected_stks.append(c_i)
 
                 top5_cands = list(sorted_indices[:pool_k])
                 has_star_45 = any(_is_pit_fund_star(t_pos, int(x)) and int(x) not in selected_stks for x in top5_cands[3:pool_k]) if len(top5_cands) > 3 else False
@@ -2196,7 +2226,8 @@ def main():
                         if c_i == int(sorted_indices[0]):
                             if float(bias60_arr[t_pos, c_i]) > 0.45 and float(io20_arr[t_pos, c_i]) <= 0.005 and (has_star_45 or has_sw_45 or has_rgl_45):
                                 continue
-                            selected_stks.append(c_i)
+                            if _gok(selected_stks, c_i):
+                                selected_stks.append(c_i)
                         else:
                             io_ok = float(io20_arr[t_pos, c_i]) >= -0.025
                             fund_ok = not (has_star_45 and _is_pit_fund_defect(t_pos, c_i))
@@ -2208,7 +2239,7 @@ def main():
                                 fund_ok = False
                             if float(bias60_arr[t_pos, c_i]) > 0.45 and float(io20_arr[t_pos, c_i]) <= 0.01 and (has_star_45 or has_sw_45 or has_rgl_45):
                                 fund_ok = False
-                            if io_ok and fund_ok:
+                            if io_ok and fund_ok and _gok(selected_stks, c_i):
                                 selected_stks.append(c_i)
 
                 for c_i in sorted_indices:
@@ -2217,7 +2248,7 @@ def main():
                     c_i = int(c_i)
                     if (c_i not in old_holdings_set) and (not _can_trade_today(t_pos, c_i)):
                         continue
-                    if c_i not in selected_stks and holding_tenure.get(c_i, 0) < 4:
+                    if c_i not in selected_stks and holding_tenure.get(c_i, 0) < 4 and _gok(selected_stks, c_i):
                         selected_stks.append(c_i)
 
                 for c_i in sorted_indices:
@@ -2630,7 +2661,7 @@ def main():
 
     out_path = "frontend/src/data/g11_pit_yearly_history.json"
     output_data = {
-        "strategy_version": "G12-PIT Sovereign R28-CASH0 (Pure-Alpha 純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜9/9 全閘門認證 R28 三核升級[VF_DN主排×0.85 + PF-TD月內狀態鎖 + 拔除L05爆量滯漲包袱] × 5 大族群微結構正交支柱[R26_P1×0.82 + R25_P1×0.80 + R25_P2×1.06 + F1d×0.80 + F2c否決] × 嚴選正交因子 + R14[PF-TD/CIE-1/SEC-VOL1] · 2005-2026)",
+        "strategy_version": "G12-PIT Sovereign R29-CASH0 (R29-Sovereign 純現金 0% 防守版・無 GLD/IEF/TBF/BIL｜9/9 全閘門認證 R29 四核正交升級[EXV_DAMP超額波動阻尼 + GRP_CAP_2同族上限2檔 + NB20_CALIB領頭羊破月線60% + ENDO_DD_13內生63D回撤60%] × R28三核[VF_DN主排×0.85 + PF-TD月內狀態鎖 + 拔除L05] × 5 大族群微結構正交支柱 · 2005-2026)",
         "universe_total_count": int(len(us_tickers) + tw_zero["adj_close"].shape[1]),
         "universe_desc": f"{len(us_tickers) + tw_zero['adj_close'].shape[1]:,} 檔真實無生存者偏誤池 ({len(us_tickers)} 檔 S&P 500 官方入選日 PIT [現任 503/503 檔 100% 覆蓋] + {tw_zero['adj_close'].shape[1]} 檔台股 0050∪0051 純上市 PIT 2005-2026 零遺漏池)",
         "cagr": round(_cagr * 100.0, 2),

@@ -161,7 +161,7 @@ export default function CommandCenterDashboard({ overview, onSelectTab }) {
           <span style={{ fontSize: '1.15rem' }}>🧬</span>
           <span>
             <strong style={{ color: '#7DD3FC' }}>因子失效觀測雷達</strong>
-            ：即時檢驗「全球主權泰坦 R28」與「泰坦互補 V24」各底層因子近期 Rank-IC、22Y 分位數與護盾雙巴歸因
+            ：即時檢驗「全球主權泰坦 R29」與「泰坦互補 V24」各底層因子近期 Rank-IC、22Y 分位數與護盾雙巴歸因
           </span>
         </div>
         <span style={{ color: '#38BDF8', fontWeight: 700, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>

@@ -4378,7 +4378,7 @@ function StockDashboard() {
     command_center: { title: '今日決策總控台', sub: '每日 5 秒看盤結論 — 4 大核心策略護盾燈號與買賣清單' },
     global_sovereign: { title: '全球主權泰坦', sub: '美台聯合市場動能與純現金防禦護盾' },
     complementary_v3: { title: '全球泰坦互補 V24_SeqCat', sub: '4-Pod 雙月輪動精選與 DualEnv 雙均線控管' },
-    factor_observatory: { title: '雙旗艦因子失效觀測雷達', sub: '全球主權泰坦 R28 × 泰坦互補 V24 全因子滾動 Rank-IC、22Y 分位數與護盾歸因' },
+    factor_observatory: { title: '雙旗艦因子失效觀測雷達', sub: '全球主權泰坦 R29 × 泰坦互補 V24 全因子滾動 Rank-IC、22Y 分位數與護盾歸因' },
     commodity_cta: { title: '全球原物料 CTA', sub: '19 大期貨期限結構與 BIL 短債生息護盾' },
     oversold_sniper: { title: '台股恐慌快打 4.1', sub: '每日 20:00 極端超賣反轉雷達' },
     database: { title: '資料庫與爬蟲控制', sub: '10 大模組一鍵更新與本機/Supabase 快照管理' },
@@ -8116,7 +8116,7 @@ function StockDashboard() {
                     '⑤ 總經與3-2-1裂解價差',
                     '⑥ 18國ETF與S&P500 PIT',
                     '⑦ 19大原物料期貨 CTA V7.0',
-                    '⑧ 重算全球泰坦 R28 / V24 / 快打 4.1',
+                    '⑧ 重算全球泰坦 R29 / V24 / 快打 4.1',
                     '⑨ 更新雙旗艦因子失效觀測雷達',
                     '⑩ 同步 Supabase 全表與看板'
                   ].map((stepLabel, idx) => (

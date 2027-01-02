@@ -4,7 +4,7 @@
 
 ---
 
-> **🚀 現行線上生產實盤冠軍 (2026-12-25 上線・選項 C `R28-Pure-Alpha`)：`G12-PIT Sovereign R28-CASH0`**（`CAGR 43.36%` / `2,678.9x` / `Ex26 38.31%` / `2x Harsh 41.99%` / `mMDD -22.58%` / `dMDD -27.92%` / `Calmar 1.92` / `Sharpe 1.38` / `Sortino 2.13` / `半月勝率 58.0%` / `勝年 20/22 [90.9%]` / **`9/9 Gates PASS`**，詳見**第十一節**與 `memory/2026-12-25.md`；上一代 `R26-GOLD / R26-CASH0` 詳見下方歷史紀錄）。
+> **🚀 現行線上生產實盤冠軍 (2027-01-02 上線・旗艦 `R29-Sovereign` `nb20_cap=0.60`)：`G12-PIT Sovereign R29-CASH0`**（正式匯出 `CAGR 43.94%` / `2,946.7x` / `mMDD -18.89%` / `dMDD -23.72%` / `Calmar 2.33` / `Sharpe 1.46` / `Sortino 2.28` / `半月勝率 58.2%` / `勝年 21/22 [95.5%]`；9 道刑求參考 `43.91% / 2,932.2x / Ex26 39.00% / 2x Harsh 42.61% / Calmar 2.32` / **`9/9 Gates PASS`**，詳見**第十一節**與 `memory/2027-01-02.md`；上一代 `R28-CASH0` 詳見下方歷史紀錄）。
 
 ## 👑 一、 歷史策略檔案：全球高流動性主權泰坦 2.0 (G7+ 正交金礦版，已由第十一節 `R26-GOLD` 取代)
 - **回測驗證跨度**：2004-01 ~ 2026-10（22.8 年、547 個半月調倉期，無生存者偏誤、含真實台股手續費/0.3%證交稅與美股滑價）
@@ -262,9 +262,12 @@
 
 ---
 
-4. **2026-12-25 升級上線 `G12-PIT Sovereign R28-CASH0`（選項 C `R28-Pure-Alpha`，`1,747` 檔 `2005-01-03 ~ 2026-12-24`，`9/9 Gates PASS`）**：
+4. **2026-12-25 升級上線 `G12-PIT Sovereign R28-CASH0`（選項 C `R28-Pure-Alpha`，已於 2027-01-02 由 `R29-CASH0` 取代）**：
    - 在 `R26-CASH0`（`41.26% / 1,938.7x / -26.29% / -31.51% / Calmar 1.57 / 19/22`）之上執行極簡三核升級（`0` 新因子、`0` 新宏觀指標）：`M0_FIX_PFTD_SHOCK`（0 DOF 狀態鎖修復，消除 `2026-10-07` `-31.51%` 假底追高）、`P0_PRUNE_CHURN_L05`（-1 DOF 拔除舊濾網）、`R28_P1_VF_SCORE85`（`K_cond=2`，將 `VF_DN` 下沉主排 `score ×0.85` 保護 Slot #0）。
-   - 正式實盤成績：**`CAGR 43.36% (+2.10%)` / `2,678.9x` / `Ex26 38.31%` / `2x Harsh 41.99%` / `mMDD -22.58% (+3.71%)` / `dMDD -27.92% (+3.59%)` / `Calmar 1.92` / `Sharpe 1.38` / `Sortino 2.13` / `半月勝率 58.0%` / `勝年 20/22 (90.9%)`**；升級當日 A/B 梯隊皆處 `0.0%` 純現金空手（無實際換倉衝擊）。驗證套件：[`verify_r28_gen2_torture_suite.py`](file:///Users/huanggin-chen/openclaw_test/verify_r28_gen2_torture_suite.py)。
+   - 歷史實盤成績：**`CAGR 43.36% (+2.10%)` / `2,678.9x` / `Ex26 38.31%` / `2x Harsh 41.99%` / `mMDD -22.58% (+3.71%)` / `dMDD -27.92% (+3.59%)` / `Calmar 1.92` / `Sharpe 1.38` / `Sortino 2.13` / `半月勝率 58.0%` / `勝年 20/22 (90.9%)`**。驗證套件：[`verify_r28_gen2_torture_suite.py`](file:///Users/huanggin-chen/openclaw_test/verify_r28_gen2_torture_suite.py)。
+5. **2027-01-02 升級上線 `G12-PIT Sovereign R29-CASH0`（旗艦 `R29-Sovereign`, `nb20_cap=0.60`，`1,747` 檔 `2005-01-03 ~ 2026-12-31`，`9/9 Gates PASS`）**：
+   - 在 `R28-CASH0` 之上疊加四大獨立正交機制：`GRP_CAP_2`（單族上限 2 檔，消除 3-of-3 團滅）、`EXV_DAMP`（分數正交化超額波動軟阻尼，`ex_vol = vol_60d / (1 + 0.50*clip(sc, 0, 2.5))`，`thr=0.40, pow=0.45`，`ρ_tail=-0.0696`）、`NB20_CALIB`（`n_b20>=2 & QQQ<MA20 -> 0.60`）、`ENDO_DD_13`（梯隊 63D 回撤 `<=-13% -> 0.60`）。
+   - 正式實盤成績（`g11_pit_yearly_history.json`）：**`CAGR 43.94%` / `2,946.7x` / `mMDD -18.89%` / `dMDD -23.72%` / `Calmar 2.33` / `Sharpe 1.46` / `Sortino 2.28` / `半月勝率 58.2%` / `勝年 21/22 (95.5%)`**（刑求驗證參考 `43.91% / 2,932.2x / Ex26 39.00% / 2x Harsh 42.61% / Calmar 2.32`，2005–2015 全 11 年 `+0.00%` 一致，僅 `2016-08-22` `PXD/AVGO` Slot #0 順序微差）；升級當日 A/B 梯隊皆處 `0.0%` 純現金空手（零切換摩擦）。驗證套件：[`verify_r29_gen2_torture_suite.py`](file:///Users/huanggin-chen/openclaw_test/verify_r29_gen2_torture_suite.py)。
 
 ## 🏆 十一、 2026-11-15 `G12-PIT Sovereign R26-GOLD` 五大族群微結構正交支柱上線實盤與 `R27` 帕累托邊界 (`🪦 #102`，已於 2026-12-25 由 `R28-CASH0` 升級取代)
 

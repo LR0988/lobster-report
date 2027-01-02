@@ -242,13 +242,13 @@ export default function FactorObservatoryDashboard() {
       <div className="glass-card" style={{ padding: '1rem 1.2rem', borderTop: '3px solid #38BDF8', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
           <h3 style={{ margin: 0, color: '#7DD3FC', fontSize: '1.18rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            🧬 雙旗艦因子失效觀測雷達（R28-CASH0 × V24_T24_SeqCat）
+            🧬 雙旗艦因子失效觀測雷達（R29-CASH0 × V24_T24_SeqCat）
             <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '99px', background: 'rgba(16,185,129,0.18)', color: '#6EE7B7', border: '1px solid rgba(16,185,129,0.38)' }}>
               100% Gen-2 PIT 零偏誤唯讀健檢
             </span>
           </h3>
           <div style={{ fontSize: '0.75rem', color: '#94A3B8', marginTop: '0.25rem', display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
-            <span>R28 行情至 <code style={{ color: '#E2E8F0' }}>{data?.latest_gs_date || '--'}</code></span>
+            <span>R29 行情至 <code style={{ color: '#E2E8F0' }}>{data?.latest_gs_date || '--'}</code></span>
             <span>V24 快取至 <code style={{ color: '#E2E8F0' }}>{data?.latest_v24_date || '--'}</code></span>
             <span>
               資料源：<code>{sourceBadge === 'local_api' ? '本機 API' : sourceBadge === 'supabase_cache' ? 'Supabase 雲端' : '靜態快照'}</code>
@@ -292,7 +292,7 @@ export default function FactorObservatoryDashboard() {
           {/* Card 1: R28 */}
           <div style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(248,113,113,0.35)', borderRadius: '8px', padding: '0.85rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-              <strong style={{ color: '#FCA5A5', fontSize: '0.9rem' }}>🌍 全球主權泰坦 R28-CASH0</strong>
+              <strong style={{ color: '#FCA5A5', fontSize: '0.9rem' }}>🌍 全球主權泰坦 R29-CASH0</strong>
               <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '4px', background: 'rgba(245,158,11,0.2)', color: '#FDE047', fontWeight: 'bold' }}>
                 實盤曝險 {summaryR28.current_exposure_pct ?? 0}%
               </span>
@@ -365,13 +365,13 @@ export default function FactorObservatoryDashboard() {
               📊 2. 全因子滾動 Rank-IC 與 Top 分位超額熱力矩陣（點擊任一列繪製累積 IC 曲線）
             </h4>
             <div style={{ fontSize: '0.73rem', color: '#94A3B8', marginTop: '2px' }}>
-              嚴格使用 T+1 開盤成交計算前瞻報酬；R28 採半月 <code>H=15D (Top 5% 超額)</code>，V24 採正交池 <code>Top 10% 超額</code>（可切換 2M 實盤 / 1M 敏捷）。
+              嚴格使用 T+1 開盤成交計算前瞻報酬；R29 採半月 <code>H=15D (Top 5% 超額)</code>，V24 採正交池 <code>Top 10% 超額</code>（可切換 2M 實盤 / 1M 敏捷）。
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
             {[
               ['ALL', '🌟 雙戰艦總覽 (21)'],
-              ['R28', '🌍 全球泰坦 R28 (12)'],
+              ['R28', '🌍 全球泰坦 R29 (12)'],
               ['V24', '🛡️ 泰坦互補 V24 (9)'],
             ].map(([id, lbl]) => (
               <button
@@ -444,7 +444,7 @@ export default function FactorObservatoryDashboard() {
                         background: f.strategy === 'R28' ? 'rgba(59,130,246,0.2)' : f.market === 'TW' ? 'rgba(234,179,8,0.2)' : 'rgba(16,185,129,0.2)',
                         color: f.strategy === 'R28' ? '#93C5FD' : f.market === 'TW' ? '#FDE047' : '#6EE7B7',
                       }}>
-                        {f.strategy === 'R28' ? 'R28 全球' : f.market === 'TW' ? 'V24 台股' : 'V24 美股'}
+                        {f.strategy === 'R28' ? 'R29 全球' : f.market === 'TW' ? 'V24 台股' : 'V24 美股'}
                       </span>
                     </td>
                     <td>
@@ -541,7 +541,7 @@ export default function FactorObservatoryDashboard() {
         <div className="glass-card" style={{ padding: '1rem 1.1rem', borderTop: '3px solid #3B82F6', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div>
             <h4 style={{ margin: '0 0 0.35rem 0', color: '#93C5FD', fontSize: '0.98rem' }}>
-              🛡️ 3A. 全球泰坦 R28 離散排雷濾網「條件期望值」
+              🛡️ 3A. 全球泰坦 R29 離散排雷濾網「條件期望值」 (5)
             </h4>
             <div style={{ fontSize: '0.71rem', color: '#94A3B8', marginBottom: '0.45rem' }}>
               排雷／降權濾網（期望值 <strong>&lt; 0%</strong> 代表觸發股跑輸合格池，成功避雷）；加分濾網（期望值 <strong>&gt; 0%</strong> 代表成功加碼）。
@@ -583,7 +583,7 @@ export default function FactorObservatoryDashboard() {
 
           <div>
             <h5 style={{ margin: '0 0 0.4rem 0', color: '#7DD3FC', fontSize: '0.9rem' }}>
-              近 12 期半月調倉：裸奔 G5 Top-5 vs R28 實盤護盾
+              近 12 期半月調倉：裸奔 G5 Top-5 vs R29 實盤護盾
             </h5>
             <div style={{ overflowX: 'auto' }}>
               <table className="custom-table" style={{ width: '100%', fontSize: '0.72rem' }}>
@@ -591,7 +591,7 @@ export default function FactorObservatoryDashboard() {
                   <tr>
                     <th>調倉日</th>
                     <th style={{ textAlign: 'right' }}>寬幅</th>
-                    <th style={{ textAlign: 'right' }}>R28 曝險</th>
+                    <th style={{ textAlign: 'right' }}>R29 曝險</th>
                     <th style={{ textAlign: 'right' }}>G5 IC</th>
                     <th style={{ textAlign: 'right' }}>裸奔 Top5 / 池均</th>
                     <th>裸奔前3</th>

@@ -1659,8 +1659,8 @@ def run_scraper_task(task_type: str, lock_acquired: bool = False):
             # Step 9/10: Active Core Quantitative Strategies
             set_scraper_progress(
                 task_type, 'tw_stock.db (本機 SQLite)', 'titan_signals',
-                '步驟 9/10：重算全球主權泰坦 R28-CASH0 與 V24 互補戰艦',
-                '步驟 9/10：正在檢查/重算全球泰坦 R28-CASH0 (A/B 梯隊自動翻期) 與 V24 互補戰艦...',
+                '步驟 9/10：重算全球主權泰坦 R29-CASH0 與 V24 互補戰艦',
+                '步驟 9/10：正在檢查/重算全球泰坦 R29-CASH0 (A/B 梯隊自動翻期) 與 V24 互補戰艦...',
                 9, 10, 80,
             )
             try:
@@ -5384,7 +5384,7 @@ def get_tw_asymmetric_alpha_dashboard():
 
 @app.get("/api/factor_observatory/dashboard")
 def get_factor_observatory_dashboard(refresh: bool = False):
-    """雙旗艦因子失效觀測雷達：檢驗全球泰坦 R28-CASH0 與泰坦互補 V24_SeqCat 之 Gen-2 PIT 滾動 Rank-IC、22Y 分位數與護盾歸因。"""
+    """雙旗艦因子失效觀測雷達：檢驗全球泰坦 R29-CASH0 與泰坦互補 V24_SeqCat 之 Gen-2 PIT 滾動 Rank-IC、22Y 分位數與護盾歸因。"""
     import importlib
     import factor_observatory_service
     importlib.reload(factor_observatory_service)
